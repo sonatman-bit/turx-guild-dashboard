@@ -14,16 +14,23 @@ export const dynamic = 'force-dynamic'
 export async function GET() {
   try {
     if (!blobConfigured()) {
-      return NextResponse.json({ siteCopy: {} }, { headers: { 'Cache-Control': 'no-store' } })
+      return NextResponse.json(
+        { siteCopy: {} },
+        { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate' } },
+      )
     }
-    const store = await loadGuildStore()
+    // Always force-refresh from Redis/Blob so edits on any serverless instance are immediately visible globally
+    const store = await loadGuildStore(true)
     return NextResponse.json(
       { siteCopy: normalizeSiteCopy(store.siteCopy) },
-      { headers: { 'Cache-Control': 'no-store' } },
+      { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate' } },
     )
   } catch (err) {
     console.error('site-copy GET', err)
-    return NextResponse.json({ siteCopy: {} }, { headers: { 'Cache-Control': 'no-store' } })
+    return NextResponse.json(
+      { siteCopy: {} },
+      { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate' } },
+    )
   }
 }
 

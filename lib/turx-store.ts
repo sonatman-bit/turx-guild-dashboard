@@ -625,6 +625,15 @@ export function mergeGuildStores(current: GuildStore, incoming: Partial<GuildSto
           ? target.armoryAudit
           : base.armoryAudit
         : target.armoryAudit || base.armoryAudit || null,
+    armoryRankMappings:
+      Array.isArray(target.armoryRankMappings) && target.armoryRankMappings.length > 0
+        ? target.armoryRankMappings
+        : base.armoryRankMappings,
+    progressTracker: target.progressTracker ?? base.progressTracker ?? null,
+    siteCopy:
+      target.siteCopy && Object.keys(target.siteCopy).length > 0
+        ? normalizeSiteCopy(target.siteCopy)
+        : normalizeSiteCopy(base.siteCopy),
   }
 }
 
@@ -646,8 +655,9 @@ async function recoverFromRecentSnapshots(
       if (!snap) continue
       const prevApps = merged.applications.length
       const prevUsers = merged.users.length
-      merged = mergeGuildStores(merged, snap)
-      if (merged.applications.length > prevApps || merged.users.length > prevUsers) {
+      const candidate = mergeGuildStores(merged, snap)
+      if (candidate.applications.length > prevApps || candidate.users.length > prevUsers) {
+        merged = candidate
         changed = true
       }
     } catch {
@@ -660,8 +670,9 @@ async function recoverFromRecentSnapshots(
     } catch {
       // ignore write error during recovery
     }
+    return merged
   }
-  return merged
+  return current
 }
 
 async function fetchStoreFromBackend(forceRefresh = false): Promise<GuildStore> {

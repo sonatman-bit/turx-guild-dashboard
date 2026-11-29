@@ -50,6 +50,24 @@ export function SiteCopyProvider({ children }: { children: React.ReactNode }) {
 
   const isGm = Boolean(user && (isGuildMasterEmail(user.email) || isGuildMasterRole(user.role)))
 
+  const fetchLatestCopy = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/site-copy?t=${Date.now()}`, { cache: 'no-store' })
+      if (!res.ok) return
+      const json = (await res.json().catch(() => ({}))) as { siteCopy?: Record<string, string> }
+      if (!json.siteCopy) return
+      const clean = normalizeSiteCopy(json.siteCopy)
+      setOverrides(clean)
+      try {
+        localStorage.setItem(CACHE_KEY, JSON.stringify(clean))
+      } catch {
+        // ignore storage quota
+      }
+    } catch {
+      // keep existing cache
+    }
+  }, [])
+
   useEffect(() => {
     try {
       const cached = localStorage.getItem(CACHE_KEY)
@@ -60,26 +78,18 @@ export function SiteCopyProvider({ children }: { children: React.ReactNode }) {
       // ignore invalid cache
     }
 
-    let cancelled = false
-    fetch('/api/site-copy', { cache: 'no-store' })
-      .then(async (res) => {
-        if (!res.ok) return
-        const json = (await res.json().catch(() => ({}))) as { siteCopy?: Record<string, string> }
-        if (cancelled || !json.siteCopy) return
-        const clean = normalizeSiteCopy(json.siteCopy)
-        setOverrides(clean)
-        try {
-          localStorage.setItem(CACHE_KEY, JSON.stringify(clean))
-        } catch {
-          // ignore storage quota
-        }
-      })
-      .catch(() => undefined)
+    void fetchLatestCopy()
 
-    return () => {
-      cancelled = true
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void fetchLatestCopy()
+      }
     }
-  }, [])
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
+  }, [fetchLatestCopy])
 
   const copy = useCallback((key: string) => resolveSiteCopy(overrides, key), [overrides])
 
@@ -143,7 +153,8 @@ export function SiteCopyProvider({ children }: { children: React.ReactNode }) {
       const res = await fetch('/api/site-copy', {
         method: 'POST',
         credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json', ...authHeaders() },
+        cache: 'no-store',
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({
           action: 'save_page',
           pageId: editingPageId,
@@ -192,7 +203,8 @@ export function SiteCopyProvider({ children }: { children: React.ReactNode }) {
       const res = await fetch('/api/site-copy', {
         method: 'POST',
         credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json', ...authHeaders() },
+        cache: 'no-store',
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ action: 'reset_page', pageId: editingPageId }),
       })
       const json = (await res.json().catch(() => ({}))) as {

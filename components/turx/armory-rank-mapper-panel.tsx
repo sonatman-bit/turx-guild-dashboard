@@ -110,7 +110,7 @@ export function ArmoryRankMapperPanel({ isGm }: { isGm: boolean }) {
       const res = await fetch('/api/admin/armory-ranks', {
         method: 'POST',
         credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json', ...authHeaders() },
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({
           mappings: cleaned,
           syncFromArmory,

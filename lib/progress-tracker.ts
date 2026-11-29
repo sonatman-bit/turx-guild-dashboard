@@ -1,5 +1,5 @@
 import type { WowClass } from './guild-data'
-import { normalizeRaidSystemStore, RAID_CATALOG } from './raid-loot-system'
+import { normalizeRaidSystemStore, PHASE1_RAID_UNLOCK_ISO, RAID_CATALOG } from './raid-loot-system'
 import type { GuildStore } from './turx-store'
 import {
   foreverArmorySlug,
@@ -14,6 +14,7 @@ export type RaidProgressEntry = {
   size: 10 | 20 | 40
   bosses: number
   killed: number
+  manualOverride?: boolean
   attunementRequired: boolean
   attunementLabel: string
 }
@@ -62,23 +63,38 @@ export function defaultRaidProgressEntries(): RaidProgressEntry[] {
 function inferKillsFromRaidSystem(store: GuildStore): Map<string, number> {
   const rs = normalizeRaidSystemStore(store.raidSystem)
   const bossesByRaid = new Map<string, Set<string>>()
+  const unlockMs = new Date(PHASE1_RAID_UNLOCK_ISO).getTime()
 
-  // Any loot item that has been awarded in at least 1 round implies that boss was killed
+  // Do not auto-infer boss kills before Phase 1 raids actually unlock (prevents demo/test loot awards from showing kills)
+  if (Date.now() < unlockMs) {
+    return new Map<string, number>()
+  }
+
+  // Any loot item awarded on or after Phase 1 unlock implies that boss was killed
   for (const item of rs.lootItems || []) {
-    const hasAward = (item.rounds || []).some(
-      (r) =>
-        (Array.isArray(r.slots) && r.slots.some(Boolean)) ||
-        (Array.isArray(r.tierAwards) && r.tierAwards.some((arr) => Array.isArray(arr) && arr.length > 0)),
-    )
-    if (!hasAward) continue
+    const hasPostUnlockAward = (item.rounds || []).some((r) => {
+      const slotHit =
+        Array.isArray(r.slots) &&
+        r.slots.some((aw) => Boolean(aw) && (!aw?.awardedAt || new Date(aw.awardedAt).getTime() >= unlockMs))
+      const tierHit =
+        Array.isArray(r.tierAwards) &&
+        r.tierAwards.some(
+          (arr) =>
+            Array.isArray(arr) &&
+            arr.some((aw) => Boolean(aw) && (!aw?.awardedAt || new Date(aw.awardedAt).getTime() >= unlockMs)),
+        )
+      return slotHit || tierHit
+    })
+    if (!hasPostUnlockAward) continue
     const set = bossesByRaid.get(item.raidId) || new Set<string>()
     if (item.bossName?.trim()) set.add(item.bossName.trim().toLowerCase())
     bossesByRaid.set(item.raidId, set)
   }
 
-  // Also check archived raid events (e.g. if Onyxia was archived with attendees -> 1/1)
+  // Also check archived raid events scheduled on or after Phase 1 unlock
   for (const ev of rs.events || []) {
     if (ev.status !== 'ARCHIVED') continue
+    if (new Date(ev.scheduledAt).getTime() < unlockMs) continue
     const attended = ev.signups.some(
       (s) => s.attendanceOutcome === 'ATTENDED' || s.attendanceFlags?.attended,
     )
@@ -103,16 +119,26 @@ export function computeLiveProgressSnapshot(
 ): GuildProgressTrackerState {
   const prev = store.progressTracker
   const inferredKills = inferKillsFromRaidSystem(store)
+  const beforeUnlock = Date.now() < new Date(PHASE1_RAID_UNLOCK_ISO).getTime()
 
   const raids = defaultRaidProgressEntries().map((base) => {
     const prevRaid = prev?.raids?.find((r) => r.raidId === base.raidId)
-    const killed = Math.min(
-      base.bosses,
-      Math.max(prevRaid?.killed || 0, inferredKills.get(base.raidId) || 0),
-    )
+    let killed: number
+    if (prevRaid?.manualOverride) {
+      killed = Math.max(0, Math.min(base.bosses, prevRaid.killed || 0))
+    } else if (beforeUnlock) {
+      // Before Phase 1 raids open on Dec 9, 2026, ignore pre-launch test/inferred kills unless explicitly overridden
+      killed = 0
+    } else {
+      killed = Math.min(
+        base.bosses,
+        Math.max(prevRaid?.killed || 0, inferredKills.get(base.raidId) || 0),
+      )
+    }
     return {
       ...base,
       killed,
+      ...(prevRaid?.manualOverride ? { manualOverride: true } : {}),
     }
   })
 

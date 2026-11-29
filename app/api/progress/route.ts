@@ -35,12 +35,15 @@ export async function GET() {
     }
 
     const [store, rosterMap] = await Promise.all([
-      loadGuildStore(),
+      loadGuildStore(true),
       loadTurxGuildRosterRanks().catch(() => undefined),
     ])
 
     const progress = computeLiveProgressSnapshot(store, rosterMap)
-    return NextResponse.json({ ok: true, progress }, { headers: { 'Cache-Control': 'no-store' } })
+    return NextResponse.json(
+      { ok: true, progress },
+      { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate' } },
+    )
   } catch (err) {
     console.error('progress GET', err)
     return NextResponse.json({ error: 'Progress verisi alınamadı.' }, { status: 500 })
@@ -77,7 +80,11 @@ export async function POST(request: Request) {
         const snap = computeLiveProgressSnapshot(store)
         snap.raids = snap.raids.map((r) =>
           r.raidId === body.raidId
-            ? { ...r, killed: Math.max(0, Math.min(r.bosses, Math.floor(Number(body.killed) || 0))) }
+            ? {
+                ...r,
+                killed: Math.max(0, Math.min(r.bosses, Math.floor(Number(body.killed) || 0))),
+                manualOverride: true,
+              }
             : r,
         )
         snap.lastSyncedAt = new Date().toISOString()

@@ -134,7 +134,8 @@ function ProgressTracker() {
       const res = await fetch('/api/progress', {
         method: 'POST',
         credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json', ...authHeaders() },
+        cache: 'no-store',
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ action: 'sync' }),
       })
       const json = (await res.json().catch(() => ({}))) as { progress?: GuildProgressTrackerState; error?: string }
@@ -160,12 +161,19 @@ function ProgressTracker() {
       const res = await fetch('/api/progress', {
         method: 'POST',
         credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json', ...authHeaders() },
+        cache: 'no-store',
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ action: 'update_kills', raidId, killed: nextKilled }),
       })
       const json = (await res.json().catch(() => ({}))) as { progress?: GuildProgressTrackerState; error?: string }
       if (res.ok && json.progress) {
         setProgress(json.progress)
+      } else {
+        toast({
+          variant: 'error',
+          title: 'Güncellenemedi',
+          description: json.error || 'Boss sayısı güncellenemedi.',
+        })
       }
     } finally {
       setSyncing(false)

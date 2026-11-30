@@ -96,7 +96,7 @@ export async function GET(request: Request) {
         : NextResponse.json({ members: [] })
     }
 
-    const store = await loadGuildStore()
+    const store = await loadGuildStore(true)
 
     // Public summary for Guild Başvuru page (no member PII exposed)
     if (summaryOnly) {

@@ -122,7 +122,7 @@ export async function PUT(request: Request) {
     const staffInterests = sanitizeStaffInterests(body.staffInterests)
 
     // Pre-read current user characters to verify Main character on WoW Forever Armory outside store lock
-    const currentStore = await loadGuildStore()
+    const currentStore = await loadGuildStore(true)
     const currentUser = currentStore.users.find(
       (item) => item.username.toLowerCase() === session.username.toLowerCase(),
     )

@@ -179,6 +179,20 @@ export async function POST(request: Request) {
           ...(store.deletedUsers || {}),
           [target.username.toLowerCase()]: new Date().toISOString(),
         }
+        const removedLower = target.username.toLowerCase()
+        if (store.raidSystem?.events) {
+          for (const ev of store.raidSystem.events) {
+            if (ev.status === 'ARCHIVED') continue
+            ev.signups = ev.signups.filter((s) => s.username.toLowerCase() !== removedLower)
+          }
+        }
+        if (store.raidStates) {
+          for (const state of Object.values(store.raidStates)) {
+            if (Array.isArray(state.signups)) {
+              state.signups = state.signups.filter((s) => s.username.toLowerCase() !== removedLower)
+            }
+          }
+        }
         if (store.armoryAudit) {
           store.armoryAudit = {
             ...store.armoryAudit,
@@ -263,6 +277,22 @@ export async function POST(request: Request) {
 
       store.users = nextUsers
       store.deletedUsers = deleted
+      if (removedUsers.length > 0) {
+        const removedSet = new Set(removedUsers.map((r) => r.username.toLowerCase()))
+        if (store.raidSystem?.events) {
+          for (const ev of store.raidSystem.events) {
+            if (ev.status === 'ARCHIVED') continue
+            ev.signups = ev.signups.filter((s) => !removedSet.has(s.username.toLowerCase()))
+          }
+        }
+        if (store.raidStates) {
+          for (const state of Object.values(store.raidStates)) {
+            if (Array.isArray(state.signups)) {
+              state.signups = state.signups.filter((s) => !removedSet.has(s.username.toLowerCase()))
+            }
+          }
+        }
+      }
       store.armoryAudit = {
         lastCheckedAt: nowIso,
         source: 'manual',

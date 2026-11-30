@@ -23,7 +23,7 @@ export async function GET(request: Request) {
     const session = sessionFromRequest(request)
     const selfLower = excludeUsernameParam || session?.username?.trim().toLowerCase() || ''
 
-    const store = await loadGuildStore()
+    const store = await loadGuildStore(true)
 
     let nicknameTaken = false
     if (nickname) {

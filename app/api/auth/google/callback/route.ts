@@ -64,6 +64,9 @@ export async function GET(request: Request) {
       )
       if (existing) {
         resolvedUsername = existing.username
+        if (store.deletedUsers?.[existing.username.toLowerCase()]) {
+          delete store.deletedUsers[existing.username.toLowerCase()]
+        }
         const prof = (existing.profile || null) as OnboardingProfile | null
         const chars = (existing.characters || []) as OnboardingCharacter[]
         needsOnboarding = !hasRequiredOnboarding(prof, chars)
@@ -88,6 +91,9 @@ export async function GET(request: Request) {
         characters: [],
         onboardingComplete: false,
       })
+      if (store.deletedUsers?.[username.toLowerCase()]) {
+        delete store.deletedUsers[username.toLowerCase()]
+      }
     })
 
     const token = createSessionToken(resolvedUsername)

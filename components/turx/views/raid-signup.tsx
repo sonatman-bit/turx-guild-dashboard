@@ -297,12 +297,27 @@ function CompactAssignControl({
   event,
   busy,
   onAssign,
+  onRemove,
 }: {
   signup: RaidEventSignup
   event: RaidEvent
   busy: boolean
   onAssign: (signupId: string, assignment: string) => void
+  onRemove?: (signup: RaidEventSignup) => void
 }) {
+  const removeBtn =
+    onRemove && event.status !== 'ARCHIVED' ? (
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => onRemove(signup)}
+        title={`${signup.characterName} imzasını etkinlikten kaldır`}
+        className="cursor-pointer rounded border border-border/60 bg-[#081524] p-0.5 text-muted-foreground transition hover:border-rose-400/60 hover:bg-rose-500/10 hover:text-rose-300 disabled:cursor-default disabled:opacity-50"
+      >
+        <Trash2 className="size-3" />
+      </button>
+    ) : null
+
   if (event.rosters.length <= 2) {
     return (
       <div className="inline-flex shrink-0 items-center gap-1">
@@ -351,28 +366,32 @@ function CompactAssignControl({
             Havuz
           </button>
         )}
+        {removeBtn}
       </div>
     )
   }
 
   return (
-    <div className="relative inline-flex shrink-0 items-center">
-      <ArrowRightLeft className="pointer-events-none absolute left-2 size-3 text-muted-foreground/75" />
-      <select
-        disabled={busy}
-        value={signup.assignment}
-        onChange={(e) => onAssign(signup.id, e.target.value)}
-        aria-label={`${signup.characterName} grup ataması`}
-        className="w-[116px] cursor-pointer truncate rounded-md border border-border/80 bg-[#091829] py-1 pr-2 pl-6 text-[11px] font-medium text-silver transition hover:border-neon/50 focus:border-neon focus:outline-none"
-      >
-        <option value="POOL">Havuz</option>
-        {event.rosters.map((r, idx) => (
-          <option key={r.id} value={r.id}>
-            {shortRosterLabel(r.name, idx)}
-          </option>
-        ))}
-        <option value="BENCH">Bench</option>
-      </select>
+    <div className="inline-flex shrink-0 items-center gap-1">
+      <div className="relative inline-flex shrink-0 items-center">
+        <ArrowRightLeft className="pointer-events-none absolute left-2 size-3 text-muted-foreground/75" />
+        <select
+          disabled={busy}
+          value={signup.assignment}
+          onChange={(e) => onAssign(signup.id, e.target.value)}
+          aria-label={`${signup.characterName} grup ataması`}
+          className="w-[116px] cursor-pointer truncate rounded-md border border-border/80 bg-[#091829] py-1 pr-2 pl-6 text-[11px] font-medium text-silver transition hover:border-neon/50 focus:border-neon focus:outline-none"
+        >
+          <option value="POOL">Havuz</option>
+          {event.rosters.map((r, idx) => (
+            <option key={r.id} value={r.id}>
+              {shortRosterLabel(r.name, idx)}
+            </option>
+          ))}
+          <option value="BENCH">Bench</option>
+        </select>
+      </div>
+      {removeBtn}
     </div>
   )
 }
@@ -930,6 +949,13 @@ export function RaidSignupView() {
               'Oyuncu ataması güncellendi.',
             )
           }
+          onRemoveSignup={(signup) => {
+            if (!window.confirm(`${signup.characterName} imzasını bu etkinlikten kaldırmak istiyor musunuz?`)) return
+            void runAction(
+              { action: 'officer_remove_signup', eventId: selectedEvent.id, signupId: signup.id },
+              `${signup.characterName} imzası etkinlikten kaldırıldı.`,
+            )
+          }}
           onPublish={() =>
             void runAction(
               { action: 'publish_rosters', eventId: selectedEvent.id },
@@ -1642,6 +1668,7 @@ function EventWorkspace({
   onUpdateRoster,
   onRemoveRoster,
   onAssign,
+  onRemoveSignup,
   onPublish,
   onSetOutcome,
   onBatchSetOutcome,
@@ -1678,6 +1705,7 @@ function EventWorkspace({
   onUpdateRoster: (rosterId: string, updates: { name?: string; color?: string }) => void
   onRemoveRoster: (rosterId: string) => void
   onAssign: (signupId: string, assignment: string) => void
+  onRemoveSignup: (signup: RaidEventSignup) => void
   onPublish: () => void
   onSetOutcome: (signupId: string, flags: AttendanceFlags) => void
   onBatchSetOutcome: (updates: { signupId: string; flags: AttendanceFlags }[], successMsg: string) => void
@@ -2262,6 +2290,7 @@ function EventWorkspace({
                                         event={event}
                                         busy={busy}
                                         onAssign={onAssign}
+                                        onRemove={onRemoveSignup}
                                       />
                                     </div>
                                   )}
@@ -2333,6 +2362,7 @@ function EventWorkspace({
                               event={event}
                               busy={busy}
                               onAssign={onAssign}
+                              onRemove={onRemoveSignup}
                             />
                           ) : (
                             <ConfirmDot
@@ -2416,6 +2446,7 @@ function EventWorkspace({
                               event={event}
                               busy={busy}
                               onAssign={onAssign}
+                              onRemove={onRemoveSignup}
                             />
                           )}
                         </div>

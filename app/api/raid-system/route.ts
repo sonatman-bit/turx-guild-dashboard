@@ -289,7 +289,7 @@ export async function GET(request: Request) {
       )
     }
 
-    const store = await loadGuildStore()
+    const store = await loadGuildStore(true)
     const rs = normalizeRaidSystemStore(store.raidSystem)
     const caller = getCallerInfo(session?.username, store)
 
@@ -445,7 +445,7 @@ export async function POST(request: Request) {
     // Live WoW Armory Level 60 gate before signup / manual armory level refresh
     let verifiedArmoryLevel: number | null = null
     if (action === 'signup' || action === 'refresh_my_armory_level') {
-      const preStore = await loadGuildStore()
+      const preStore = await loadGuildStore(true)
       const preCaller = getCallerInfo(session.username, preStore)
       if (!preCaller.account) {
         return NextResponse.json({ error: 'Kullanıcı hesabı bulunamadı.' }, { status: 404 })
@@ -897,6 +897,19 @@ export async function POST(request: Request) {
               officerNote: 'Yetkili tarafından eklendi',
             })
           }
+          break
+        }
+
+        case 'officer_remove_signup': {
+          requireOfficer()
+          const eventId = String(body.eventId || '')
+          const signupId = String(body.signupId || '')
+          const ev = rs.events.find((e) => e.id === eventId)
+          if (!ev) throw new Error('EVENT_NOT_FOUND')
+          if (ev.status === 'ARCHIVED') throw new Error('EVENT_ARCHIVED')
+          const before = ev.signups.length
+          ev.signups = ev.signups.filter((s) => s.id !== signupId)
+          if (ev.signups.length === before) throw new Error('SIGNUP_NOT_FOUND')
           break
         }
 

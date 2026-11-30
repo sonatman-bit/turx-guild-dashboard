@@ -41,7 +41,7 @@ interface AuthContextType {
   signup: (username: string, email: string, password: string) => Promise<void>
   updateUser: (username: string, email: string) => void
   resetPasswordForEmail: (email: string, password: string, token?: string) => Promise<boolean>
-  hydrateFromServerSession: () => Promise<{ user: UserAccount; profileComplete: boolean } | null>
+  hydrateFromServerSession: (options?: { preferCookie?: boolean }) => Promise<{ user: UserAccount; profileComplete: boolean } | null>
   hydratingSession: boolean
   profileComplete: boolean
   refreshProfileGate: () => Promise<void>
@@ -140,15 +140,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   })
   const [hydratingSession, setHydratingSession] = useState(false)
   const hydrateInFlightRef = useRef<Promise<{ user: UserAccount; profileComplete: boolean } | null> | null>(null)
+  const hydrateInFlightPreferCookieRef = useRef(false)
 
-  const hydrateFromServerSession = async (): Promise<{ user: UserAccount; profileComplete: boolean } | null> => {
-    if (hydrateInFlightRef.current) return hydrateInFlightRef.current
+  const hydrateFromServerSession = async (
+    options?: { preferCookie?: boolean },
+  ): Promise<{ user: UserAccount; profileComplete: boolean } | null> => {
+    const preferCookie = Boolean(options?.preferCookie)
+    if (hydrateInFlightRef.current && (!preferCookie || hydrateInFlightPreferCookieRef.current)) {
+      return hydrateInFlightRef.current
+    }
+    hydrateInFlightPreferCookieRef.current = preferCookie
     const run = (async () => {
       setHydratingSession(true)
       try {
         const response = await fetch('/api/auth/me', {
           credentials: 'same-origin',
-          headers: authHeaders(),
+          headers: preferCookie ? undefined : authHeaders(),
           cache: 'no-store',
         })
         if (!response.ok) {
@@ -177,6 +184,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } finally {
         setHydratingSession(false)
         hydrateInFlightRef.current = null
+        hydrateInFlightPreferCookieRef.current = false
       }
     })()
     hydrateInFlightRef.current = run
@@ -184,11 +192,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   useEffect(() => {
-    const token = getSessionToken()
-    if (token) setSessionToken(token)
     const googleAuthOk = new URLSearchParams(window.location.search).get('google_auth') === 'ok'
-    if (!user && (token || googleAuthOk)) {
-      void hydrateFromServerSession()
+    if (googleAuthOk) {
+      // Do NOT let a stale localStorage token overwrite the brand-new Google OAuth cookie
+      void hydrateFromServerSession({ preferCookie: true })
+    } else {
+      const token = getSessionToken()
+      if (token) setSessionToken(token)
+      if (!user && token) {
+        void hydrateFromServerSession()
+      }
     }
     void pushLocalAccountsToServer()
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -568,7 +581,7 @@ export function AuthNavbarWidget({
     }
 
     if (googleStatus === 'ok') {
-      hydrateFromServerSession().then((hydrated) => {
+      hydrateFromServerSession({ preferCookie: true }).then((hydrated) => {
         cleanUrl()
         if (!hydrated) {
           toast({

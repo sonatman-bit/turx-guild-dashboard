@@ -17,6 +17,7 @@ import {
   loadTurxGuildRosterRanks,
   type ArmorySnapshot,
 } from '@/lib/wow-armory'
+import { roleForWowSpec } from '@/lib/wow-specs'
 
 export const dynamic = 'force-dynamic'
 
@@ -24,6 +25,7 @@ type StoredCharacter = {
   firstName?: string
   lastName?: string
   wowClass?: string
+  spec?: string
   role?: string
   isMain?: boolean
   armoryRankId?: number | null
@@ -63,7 +65,7 @@ function buildPublicSummary(users: Awaited<ReturnType<typeof loadGuildStore>>['u
       if (character.isMain) {
         mainCount += 1
         mainClasses[wowClass] += 1
-        const role = (character.role || 'MELEE').toUpperCase()
+        const role = roleForWowSpec(wowClass, character.spec, character.role)
         if (role === 'TANK') tank += 1
         else if (role === 'HEALER') healer += 1
         else dps += 1
@@ -254,6 +256,7 @@ export async function GET(request: Request) {
           const resolvedRank = resolveArmoryDisplayRank(rawRankId, store.armoryRankMappings, fallbackRank)
           return {
             ...character,
+            role: roleForWowSpec(wowClass, character.spec, character.role),
             armory,
             armoryRankId: resolvedRank.armoryRankId,
             armoryRankLabel: resolvedRank.label,

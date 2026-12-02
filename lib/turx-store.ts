@@ -167,6 +167,38 @@ export type StoredArmoryAuditState = {
   flaggedUsers: StoredArmoryFlaggedUser[]
 }
 
+export type MainChangeRequestType = 'SPEC_CHANGE' | 'MAIN_CHAR_CHANGE'
+export type MainChangeRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED'
+
+export type StoredMainChangeSnapshot = {
+  characterId?: string
+  firstName: string
+  lastName: string
+  wowClass: string
+  race?: string
+  spec: string
+  offSpec?: string
+  role: 'TANK' | 'HEALER' | 'MELEE' | 'RANGED'
+  armoryLevel?: number | null
+  armoryGuild?: string | null
+}
+
+export type StoredMainChangeRequest = {
+  id: string
+  username: string
+  type: MainChangeRequestType
+  currentMain: StoredMainChangeSnapshot
+  requestedMain: StoredMainChangeSnapshot
+  targetCharacterId?: string
+  reason?: string
+  status: MainChangeRequestStatus
+  createdAt: string
+  reviewedBy?: string
+  reviewedAt?: string
+  reviewNote?: string
+  updatedOpenRaids?: boolean
+}
+
 export type GuildStore = {
   users: StoredAccount[]
   deletedUsers?: Record<string, string>
@@ -185,6 +217,7 @@ export type GuildStore = {
   armoryRankMappings?: ArmoryRankMapping[]
   progressTracker?: GuildProgressTrackerState | null
   siteCopy?: Record<string, string>
+  mainChangeRequests?: StoredMainChangeRequest[]
 }
 
 const PATH = 'turx-guild-store.json'
@@ -226,6 +259,7 @@ export function emptyStore(): GuildStore {
     armoryRankMappings: DEFAULT_ARMORY_RANK_MAPPINGS.map((m) => ({ ...m })),
     progressTracker: null,
     siteCopy: {},
+    mainChangeRequests: [],
   }
 }
 
@@ -288,6 +322,7 @@ function normalizeStore(data: Partial<GuildStore> | null | undefined): GuildStor
     armoryRankMappings: normalizeArmoryRankMappings(data.armoryRankMappings),
     progressTracker: data.progressTracker ?? null,
     siteCopy: normalizeSiteCopy(data.siteCopy),
+    mainChangeRequests: Array.isArray(data.mainChangeRequests) ? data.mainChangeRequests : [],
   }
 }
 
@@ -604,6 +639,14 @@ export function mergeGuildStores(current: GuildStore, incoming: Partial<GuildSto
     b.createdAt.localeCompare(a.createdAt),
   )
 
+  const mainChangeReqMap = new Map<string, StoredMainChangeRequest>()
+  for (const r of [...(base.mainChangeRequests || []), ...(target.mainChangeRequests || [])]) {
+    if (r?.id) mainChangeReqMap.set(r.id, r)
+  }
+  const mergedMainChangeRequests = [...mainChangeReqMap.values()].sort((a, b) =>
+    (b.createdAt || '').localeCompare(a.createdAt || ''),
+  )
+
   return {
     users: [...userMap.values()],
     deletedUsers,
@@ -634,6 +677,7 @@ export function mergeGuildStores(current: GuildStore, incoming: Partial<GuildSto
       target.siteCopy && Object.keys(target.siteCopy).length > 0
         ? normalizeSiteCopy(target.siteCopy)
         : normalizeSiteCopy(base.siteCopy),
+    mainChangeRequests: mergedMainChangeRequests,
   }
 }
 

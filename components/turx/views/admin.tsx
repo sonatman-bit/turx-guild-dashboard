@@ -58,6 +58,7 @@ import type { PublicModuleFlags } from '@/lib/raid-loot-system'
 import { DEFAULT_RECRUITMENT_MATRIX, RECRUIT_NEEDS, type RecruitClassNeed, type RecruitNeed } from '@/lib/recruitment'
 import { STAFF_ROLES, type StaffRoleId } from '@/lib/staff-roles'
 import type { GuildRank } from '@/lib/turx-identity'
+import { roleDisplayLabel, type ExtendedRole } from '@/lib/wow-specs'
 import { cn } from '@/lib/utils'
 import { StaffRoleBadge } from '../staff-role-icons'
 import { useToast } from '../toast'
@@ -487,8 +488,45 @@ interface PersistedArmoryAudit {
   flaggedUsers: PersistedFlaggedUser[]
 }
 
+interface AdminMainChangeRequestDto {
+  id: string
+  username: string
+  type: 'SPEC_CHANGE' | 'MAIN_CHAR_CHANGE'
+  currentMain: {
+    firstName: string
+    lastName: string
+    wowClass: WowClass
+    spec: string
+    role: ExtendedRole
+    armoryLevel?: number | null
+  }
+  requestedMain: {
+    firstName: string
+    lastName: string
+    wowClass: WowClass
+    spec: string
+    offSpec?: string
+    role: ExtendedRole
+    armoryLevel?: number | null
+  }
+  reason?: string
+  status: 'PENDING' | 'APPROVED' | 'REJECTED'
+  createdAt: string
+  reviewedBy?: string
+  reviewedAt?: string
+  reviewNote?: string
+  updatedOpenRaids?: boolean
+  openRaidCount?: number
+  openRaidNames?: string[]
+}
+
   // 1. Üye Matrisi (Hesap/Profil tabanlı, ana karakter detaylı)
   const [members, setMembers] = useState<MemberItem[]>([])
+  const [mainChangeRequests, setMainChangeRequests] = useState<AdminMainChangeRequestDto[]>([])
+  const [mainChangeBusyId, setMainChangeBusyId] = useState<string | null>(null)
+  const [mainChangeNotes, setMainChangeNotes] = useState<Record<string, string>>({})
+  const [mainChangeUpdateRaids, setMainChangeUpdateRaids] = useState<Record<string, boolean>>({})
+  const [showChangeHistory, setShowChangeHistory] = useState(false)
   const [editingMemberUsername, setEditingMemberUsername] = useState<string | null>(null)
   const [persistedAudit, setPersistedAudit] = useState<PersistedArmoryAudit | null>(null)
   const [armoryAudit, setArmoryAudit] = useState<ArmoryAuditReport | null>(null)
@@ -543,8 +581,8 @@ interface PersistedArmoryAudit {
       .finally(() => setAttendanceLoading(false))
   }
 
-  useEffect(() => {
-    fetch('/api/roster', { credentials: 'same-origin', headers: authHeaders() })
+  const reloadMembersList = () => {
+    fetch('/api/roster', { credentials: 'same-origin', headers: authHeaders(), cache: 'no-store' })
       .then(async (response) => {
         const data = (await response.json().catch(() => ({}))) as {
           members?: Array<{
@@ -572,6 +610,71 @@ interface PersistedArmoryAudit {
         }
       })
       .catch(() => undefined)
+  }
+
+  const loadMainChangeRequests = () => {
+    fetch('/api/main-change-requests?scope=all', {
+      credentials: 'same-origin',
+      headers: authHeaders(),
+      cache: 'no-store',
+    })
+      .then(async (response) => {
+        const data = (await response.json().catch(() => ({}))) as {
+          requests?: AdminMainChangeRequestDto[]
+        }
+        if (response.ok && Array.isArray(data.requests)) {
+          setMainChangeRequests(data.requests)
+        }
+      })
+      .catch(() => undefined)
+  }
+
+  const handleMainChangeDecision = async (
+    req: AdminMainChangeRequestDto,
+    decision: 'APPROVED' | 'REJECTED',
+  ) => {
+    setMainChangeBusyId(req.id)
+    try {
+      const res = await fetch('/api/main-change-requests', {
+        method: 'PATCH',
+        credentials: 'same-origin',
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          id: req.id,
+          decision,
+          reviewNote: (mainChangeNotes[req.id] || '').trim(),
+          updateOpenRaids: Boolean(mainChangeUpdateRaids[req.id]),
+        }),
+      })
+      const data = (await res.json().catch(() => ({}))) as { error?: string }
+      if (!res.ok) {
+        toast({
+          variant: 'error',
+          title: 'İşlem Başarısız',
+          description: data.error || 'Talep işlenemedi.',
+        })
+        return
+      }
+      loadMainChangeRequests()
+      if (decision === 'APPROVED') reloadMembersList()
+      window.dispatchEvent(new CustomEvent('turx:admin-tasks-updated'))
+      toast({
+        title: decision === 'APPROVED' ? 'Talep Onaylandı ✅' : 'Talep Reddedildi',
+        description:
+          decision === 'APPROVED'
+            ? `${req.username} hesabının Main karakter / spec değişikliği site genelinde güncellendi ve oyuncuya bildirim gönderildi.`
+            : `${req.username} hesabının talebi reddedildi ve oyuncuya bildirim gönderildi.`,
+      })
+    } catch {
+      toast({ variant: 'error', title: 'Bağlantı Hatası', description: 'Sunucuya ulaşılamadı.' })
+    } finally {
+      setMainChangeBusyId(null)
+    }
+  }
+
+  useEffect(() => {
+    reloadMembersList()
+    loadMainChangeRequests()
 
     fetch('/api/applications')
       .then(async (response) => {
@@ -1434,6 +1537,31 @@ interface PersistedArmoryAudit {
         </div>
       )}
 
+      {mainChangeRequests.some((r) => r.status === 'PENDING') && activeTab !== 'members' && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gold/60 bg-gradient-to-r from-amber-950/45 via-gold/10 to-card px-4 py-3.5 shadow-[0_0_24px_rgba(212,175,55,0.16)]">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="relative flex size-9 shrink-0 items-center justify-center rounded-lg border border-gold/50 bg-gold/20 text-gold">
+              <RefreshCw className="size-4.5" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-gold">
+                {mainChangeRequests.filter((r) => r.status === 'PENDING').length} Main Karakter / Spec Değişikliği Onay Bekliyor
+              </p>
+              <p className="text-xs text-silver/80">
+                Üyeler &amp; Rütbe sekmesinin en üstünden inceleyip onaylayabilir veya reddedebilirsiniz.
+              </p>
+            </div>
+          </div>
+          <GoldButton
+            type="button"
+            onClick={() => setActiveTab('members')}
+            className="text-xs py-1.5 px-3.5 shrink-0 cursor-pointer"
+          >
+            Talepleri İncele
+          </GoldButton>
+        </div>
+      )}
+
       {isGm && publicModules && (
         <Panel className="border-purple-500/35">
           <PanelTitle
@@ -1517,9 +1645,11 @@ interface PersistedArmoryAudit {
                 id: 'members' as const,
                 label: 'Üyeler & Rütbe',
                 icon: Users,
-                count: members.length,
-                highlight: false,
-                urgent: false,
+                count: mainChangeRequests.some((r) => r.status === 'PENDING')
+                  ? mainChangeRequests.filter((r) => r.status === 'PENDING').length
+                  : members.length,
+                highlight: mainChangeRequests.some((r) => r.status === 'PENDING'),
+                urgent: mainChangeRequests.some((r) => r.status === 'PENDING'),
               },
               {
                 id: 'applications' as const,
@@ -1630,6 +1760,236 @@ interface PersistedArmoryAudit {
       {/* SEKME 1: ÜYE & RÜTBE YÖNETİMİ (Hesap ve Ana Karakter Odaklı) */}
       {activeTab === 'members' && (
         <div className="flex flex-col gap-6">
+          {/* ONAY BEKLEYEN MAIN KARAKTER / MAIN SPEC DEĞİŞİKLİK TALEPLERİ */}
+          {(mainChangeRequests.length > 0) && (() => {
+            const pendingReqs = mainChangeRequests.filter((r) => r.status === 'PENDING')
+            const historyReqs = mainChangeRequests.filter((r) => r.status !== 'PENDING').slice(0, 6)
+            return (
+              <Panel
+                className={cn(
+                  'flex flex-col gap-4',
+                  pendingReqs.length > 0
+                    ? 'border-2 border-gold/65 bg-gradient-to-br from-amber-950/35 via-[#131d2b] to-card shadow-[0_0_24px_rgba(212,175,55,0.16)]'
+                    : 'border-border/80 bg-card/90',
+                )}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+                  <div>
+                    <h3 className="font-display text-base font-bold text-gold flex flex-wrap items-center gap-2">
+                      <RefreshCw className="size-4 text-gold" />
+                      Main Karakter &amp; Main Spec Değişiklik Talepleri
+                      {pendingReqs.length > 0 ? (
+                        <Badge className="border-gold/60 bg-gold/20 text-gold text-[10px]">
+                          {pendingReqs.length} Onay Bekliyor
+                        </Badge>
+                      ) : (
+                        <Badge className="border-emerald-500/40 bg-emerald-500/10 text-emerald-300 text-[10px]">
+                          Bekleyen Talep Yok
+                        </Badge>
+                      )}
+                    </h3>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      Oyuncuların Main karakter veya Main Spec değişiklikleri onaylanana kadar kadroya ve raidlere yansımaz.
+                    </p>
+                  </div>
+                  {historyReqs.length > 0 && (
+                    <GhostButton
+                      type="button"
+                      onClick={() => setShowChangeHistory((v) => !v)}
+                      className="text-xs py-1 px-2.5"
+                    >
+                      {showChangeHistory ? 'Geçmişi Gizle' : `Son Kararlar (${historyReqs.length})`}
+                    </GhostButton>
+                  )}
+                </div>
+
+                {pendingReqs.length > 0 && (
+                  <div className="flex flex-col gap-3">
+                    {pendingReqs.map((req) => {
+                      const busy = mainChangeBusyId === req.id
+                      const updateRaidsChecked = Boolean(mainChangeUpdateRaids[req.id])
+                      return (
+                        <div
+                          key={req.id}
+                          className="flex flex-col gap-3 rounded-xl border border-gold/40 bg-[#081524]/90 p-4"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-bold text-sm text-silver">{req.username}</span>
+                              <Badge
+                                className={
+                                  req.type === 'MAIN_CHAR_CHANGE'
+                                    ? 'border-purple-400/50 bg-purple-500/15 text-purple-200 text-[10px]'
+                                    : 'border-neon/50 bg-neon/10 text-neon text-[10px]'
+                                }
+                              >
+                                {req.type === 'MAIN_CHAR_CHANGE'
+                                  ? 'Main Karakter Değişikliği'
+                                  : 'Main Spec Değişikliği'}
+                              </Badge>
+                              {(req.openRaidCount ?? 0) > 0 && (
+                                <Badge className="border-amber-500/50 bg-amber-500/15 text-amber-200 text-[10px]">
+                                  <AlertTriangle className="size-3 mr-1" />
+                                  {req.openRaidCount} Açık Raid İmzası Var
+                                </Badge>
+                              )}
+                            </div>
+                            <span className="text-[11px] text-muted-foreground">
+                              {new Date(req.createdAt).toLocaleString('tr-TR', {
+                                day: '2-digit',
+                                month: 'short',
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })}
+                            </span>
+                          </div>
+
+                          <div className="grid gap-3 sm:grid-cols-2">
+                            <div className="rounded-lg border border-border/70 bg-background/50 p-3">
+                              <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                                Mevcut Main
+                              </p>
+                              <p
+                                className="mt-0.5 text-sm font-bold"
+                                style={{ color: CLASS_COLORS[req.currentMain.wowClass] || '#fff' }}
+                              >
+                                {req.currentMain.firstName} {req.currentMain.lastName}
+                              </p>
+                              <p className="text-xs text-silver/90">
+                                {req.currentMain.wowClass} · {req.currentMain.spec} (
+                                {roleDisplayLabel(req.currentMain.role)})
+                              </p>
+                            </div>
+                            <div className="rounded-lg border border-gold/45 bg-gold/[0.06] p-3">
+                              <p className="text-[10px] font-bold uppercase tracking-wider text-gold">
+                                Talep Edilen Yeni Main
+                              </p>
+                              <p
+                                className="mt-0.5 text-sm font-bold"
+                                style={{ color: CLASS_COLORS[req.requestedMain.wowClass] || '#fff' }}
+                              >
+                                {req.requestedMain.firstName} {req.requestedMain.lastName}
+                                {req.requestedMain.armoryLevel ? (
+                                  <span className="ml-1.5 text-[11px] font-normal text-silver">
+                                    Lv{req.requestedMain.armoryLevel}
+                                  </span>
+                                ) : null}
+                              </p>
+                              <p className="text-xs text-silver">
+                                {req.requestedMain.wowClass} ·{' '}
+                                <strong className="text-neon">{req.requestedMain.spec}</strong> (
+                                {roleDisplayLabel(req.requestedMain.role)})
+                              </p>
+                            </div>
+                          </div>
+
+                          {req.reason && (
+                            <p className="rounded-lg border border-border/50 bg-background/40 px-3 py-2 text-xs text-silver/90">
+                              <strong className="text-muted-foreground">Oyuncu Notu:</strong> {req.reason}
+                            </p>
+                          )}
+
+                          {(req.openRaidCount ?? 0) > 0 && (
+                            <label className="flex items-start gap-2 rounded-lg border border-amber-500/35 bg-amber-500/[0.06] px-3 py-2 text-xs text-amber-100 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={updateRaidsChecked}
+                                onChange={(e) =>
+                                  setMainChangeUpdateRaids((prev) => ({
+                                    ...prev,
+                                    [req.id]: e.target.checked,
+                                  }))
+                                }
+                                className="mt-0.5 accent-gold"
+                              />
+                              <span>
+                                <strong>Açık raid imzalarını da yeni spec/karaktere güncelle</strong>{' '}
+                                <span className="text-amber-200/80">
+                                  ({(req.openRaidNames || []).join(', ')} — işaretlemezseniz mevcut imzalar eski spec ile kilitli kalır)
+                                </span>
+                              </span>
+                            </label>
+                          )}
+
+                          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                            <input
+                              type="text"
+                              maxLength={250}
+                              value={mainChangeNotes[req.id] || ''}
+                              onChange={(e) =>
+                                setMainChangeNotes((prev) => ({ ...prev, [req.id]: e.target.value }))
+                              }
+                              placeholder="Yönetici notu / red gerekçesi (opsiyonel)..."
+                              className={cn(inputClass, 'flex-1 min-w-[200px] text-xs py-1.5')}
+                            />
+                            <div className="flex items-center gap-2 shrink-0">
+                              <GhostButton
+                                type="button"
+                                disabled={busy}
+                                onClick={() => void handleMainChangeDecision(req, 'REJECTED')}
+                                className="text-xs py-1.5 px-3 border-rose-500/45 text-rose-300 hover:bg-rose-500/10"
+                              >
+                                <XCircle className="size-3.5" />
+                                Reddet
+                              </GhostButton>
+                              <GoldButton
+                                type="button"
+                                disabled={busy}
+                                onClick={() => void handleMainChangeDecision(req, 'APPROVED')}
+                                className="text-xs py-1.5 px-3.5"
+                              >
+                                {busy ? (
+                                  <Loader2 className="size-3.5 animate-spin" />
+                                ) : (
+                                  <CheckCircle2 className="size-3.5" />
+                                )}
+                                Onayla &amp; Uygula
+                              </GoldButton>
+                            </div>
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+
+                {showChangeHistory && historyReqs.length > 0 && (
+                  <div className="flex flex-col gap-2 border-t border-border/60 pt-3">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                      Son Sonuçlandırılan Talepler
+                    </p>
+                    {historyReqs.map((req) => (
+                      <div
+                        key={req.id}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/50 bg-background/40 px-3 py-2 text-xs"
+                      >
+                        <span className="text-silver">
+                          <strong>{req.username}</strong>:{' '}
+                          {req.currentMain.firstName} ({req.currentMain.spec}) →{' '}
+                          {req.requestedMain.firstName} ({req.requestedMain.spec})
+                        </span>
+                        <span className="flex items-center gap-2 text-[11px]">
+                          <Badge
+                            className={
+                              req.status === 'APPROVED'
+                                ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300 text-[10px]'
+                                : 'border-rose-500/40 bg-rose-500/15 text-rose-300 text-[10px]'
+                            }
+                          >
+                            {req.status === 'APPROVED' ? 'Onaylandı' : 'Reddedildi'}
+                          </Badge>
+                          {req.reviewedBy && (
+                            <span className="text-muted-foreground">{req.reviewedBy}</span>
+                          )}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </Panel>
+            )
+          })()}
+
           {/* WOW ARMORY RANK EŞLEŞTİRME ŞABLONU (EN ÜSTTE) */}
           <ArmoryRankMapperPanel isGm={isGm} />
 

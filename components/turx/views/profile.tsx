@@ -26,6 +26,7 @@ import { openPositionsLabel, STAFF_ROLES, type StaffRoleId } from '@/lib/staff-r
 import { cn } from '@/lib/utils'
 import { foreverArmoryUrl, type ArmoryVerificationResult } from '@/lib/wow-armory'
 import { getAvatarName, getAvatarSrc, WOW_AVATARS, WOW_AVATAR_CATEGORIES, type WowAvatarCategory } from '@/lib/wow-avatars'
+import { roleDisplayLabel, roleForWowSpec, type ExtendedRole } from '@/lib/wow-specs'
 import { StaffRoleBadge } from '../staff-role-icons'
 import { WowArmoryLogo } from '../wow-armory-badge'
 import { useAuth } from '../auth-provider'
@@ -62,7 +63,57 @@ import {
   UserCheck,
 } from 'lucide-react'
 
-type ExtendedRole = 'TANK' | 'HEALER' | 'MELEE' | 'RANGED'
+interface MainChangeRequestDto {
+  id: string
+  username: string
+  type: 'SPEC_CHANGE' | 'MAIN_CHAR_CHANGE'
+  currentMain: {
+    firstName: string
+    lastName: string
+    wowClass: WowClass
+    spec: string
+    role: ExtendedRole
+  }
+  requestedMain: {
+    firstName: string
+    lastName: string
+    wowClass: WowClass
+    spec: string
+    offSpec?: string
+    role: ExtendedRole
+    armoryLevel?: number | null
+  }
+  targetCharacterId?: string
+  reason?: string
+  status: 'PENDING' | 'APPROVED' | 'REJECTED'
+  createdAt: string
+  reviewedBy?: string
+  reviewedAt?: string
+  reviewNote?: string
+}
+
+interface PendingChangeDraft {
+  type: 'SPEC_CHANGE' | 'MAIN_CHAR_CHANGE'
+  targetCharacterId?: string
+  currentMain: {
+    firstName: string
+    lastName: string
+    wowClass: WowClass
+    spec: string
+    role: ExtendedRole
+  }
+  requestedMain: {
+    firstName: string
+    lastName: string
+    wowClass: WowClass
+    race?: string
+    spec: string
+    offSpec?: string
+    role: ExtendedRole
+  }
+  reason: string
+  nonCriticalCharsToSave?: GuildCharacter[]
+}
 
 interface GuildCharacter {
   id: string
@@ -926,6 +977,12 @@ export function ProfileView() {
   const [armoryChecking, setArmoryChecking] = useState(false)
   const [armoryFeedback, setArmoryFeedback] = useState<ArmoryVerificationResult | null>(null)
 
+  // Main character / Main Spec GM approval request state
+  const [pendingMainChange, setPendingMainChange] = useState<MainChangeRequestDto | null>(null)
+  const [changeDraft, setChangeDraft] = useState<PendingChangeDraft | null>(null)
+  const [changeSubmitting, setChangeSubmitting] = useState(false)
+  const [changeWithdrawing, setChangeWithdrawing] = useState(false)
+
   const [editingCharId, setEditingCharId] = useState<string | null>(null)
   const [avatarModalOpen, setAvatarModalOpen] = useState(false)
   const [savingAvailability, setSavingAvailability] = useState(false)
@@ -1059,6 +1116,20 @@ export function ProfileView() {
         if (!hasVerifiedTurxMain(serverChars)) {
           setActiveStep(1)
         }
+      })
+      .catch(() => undefined)
+
+    fetch('/api/main-change-requests?scope=mine', {
+      credentials: 'same-origin',
+      headers: authHeaders(),
+      cache: 'no-store',
+    })
+      .then(async (res) => {
+        const data = (await res.json().catch(() => ({}))) as {
+          pendingRequest?: MainChangeRequestDto | null
+        }
+        if (!res.ok || cancelled) return
+        setPendingMainChange(data.pendingRequest || null)
       })
       .catch(() => undefined)
 
@@ -1433,6 +1504,96 @@ export function ProfileView() {
     }
   }
 
+  const handleSubmitMainChangeRequest = async () => {
+    if (!changeDraft) return
+    setChangeSubmitting(true)
+    try {
+      // Save any simultaneous non-critical edits (offSpec, race, professions, attunements) immediately
+      if (changeDraft.nonCriticalCharsToSave) {
+        setCharacters(changeDraft.nonCriticalCharsToSave)
+        await persistGate(profile, changeDraft.nonCriticalCharsToSave)
+      }
+
+      const res = await fetch('/api/main-change-requests', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          targetCharacterId: changeDraft.targetCharacterId,
+          firstName: changeDraft.requestedMain.firstName,
+          lastName: changeDraft.requestedMain.lastName,
+          wowClass: changeDraft.requestedMain.wowClass,
+          race: changeDraft.requestedMain.race,
+          spec: changeDraft.requestedMain.spec,
+          offSpec: changeDraft.requestedMain.offSpec,
+          reason: changeDraft.reason.trim(),
+        }),
+      })
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean
+        request?: MainChangeRequestDto
+        error?: string
+      }
+      if (!res.ok || !data.request) {
+        toast({
+          variant: 'error',
+          title: 'Talep Gönderilemedi',
+          description: data.error || 'Main değişiklik talebi oluşturulamadı.',
+        })
+        return
+      }
+      setPendingMainChange(data.request)
+      setChangeDraft(null)
+      setEditingCharId(null)
+      window.dispatchEvent(new CustomEvent('turx:admin-tasks-updated'))
+      toast({
+        title: 'GM / Görevli Onayına Gönderildi',
+        description:
+          'Main karakter / spec değişiklik talebiniz GM Kontrol Paneline iletildi. Onaylanana kadar mevcut Main bilginiz korunacaktır.',
+      })
+    } catch {
+      toast({
+        variant: 'error',
+        title: 'Bağlantı Hatası',
+        description: 'Talep gönderilirken sunucuya ulaşılamadı.',
+      })
+    } finally {
+      setChangeSubmitting(false)
+    }
+  }
+
+  const handleWithdrawMainChangeRequest = async () => {
+    if (!pendingMainChange) return
+    setChangeWithdrawing(true)
+    try {
+      const res = await fetch(
+        `/api/main-change-requests?id=${encodeURIComponent(pendingMainChange.id)}`,
+        {
+          method: 'DELETE',
+          credentials: 'same-origin',
+          headers: authHeaders(),
+        },
+      )
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string }
+        toast({
+          variant: 'error',
+          title: 'Geri Çekilemedi',
+          description: data.error || 'Talep iptal edilemedi.',
+        })
+        return
+      }
+      setPendingMainChange(null)
+      window.dispatchEvent(new CustomEvent('turx:admin-tasks-updated'))
+      toast({
+        title: 'Talep Geri Çekildi',
+        description: 'Bekleyen Main değişiklik talebiniz iptal edildi.',
+      })
+    } finally {
+      setChangeWithdrawing(false)
+    }
+  }
+
   const handleSetMain = async (id: string) => {
     const target = characters.find((c) => c.id === id)
     if (!target) return
@@ -1445,9 +1606,39 @@ export function ProfileView() {
       })
       return
     }
+
+    const currentMain = characters.find(
+      (c) => c.isMain && c.armoryVerified === true && c.firstName?.trim() && c.lastName?.trim(),
+    )
+    if (currentMain && currentMain.id !== target.id) {
+      setChangeDraft({
+        type: 'MAIN_CHAR_CHANGE',
+        targetCharacterId: target.id,
+        currentMain: {
+          firstName: currentMain.firstName,
+          lastName: currentMain.lastName,
+          wowClass: currentMain.wowClass,
+          spec: currentMain.spec,
+          role: roleForWowSpec(currentMain.wowClass, currentMain.spec, currentMain.role),
+        },
+        requestedMain: {
+          firstName: target.firstName,
+          lastName: target.lastName,
+          wowClass: target.wowClass,
+          race: target.race,
+          spec: target.spec,
+          offSpec: target.offSpec,
+          role: roleForWowSpec(target.wowClass, target.spec, target.role),
+        },
+        reason: '',
+      })
+      return
+    }
+
     const nextCharacters = characters.map((char) => ({
       ...char,
       isMain: char.id === id,
+      role: roleForWowSpec(char.wowClass, char.spec, char.role),
       ...(char.id === id
         ? {
             armoryVerified: true,
@@ -1487,8 +1678,82 @@ export function ProfileView() {
       return
     }
 
+    const nameChanged =
+      first.toLowerCase() !== target.firstName.trim().toLowerCase() ||
+      last.toLowerCase() !== target.lastName.trim().toLowerCase()
+    const specChanged = editSpec.trim().toLowerCase() !== (target.spec || '').trim().toLowerCase()
+    const isVerifiedMain = target.isMain && target.armoryVerified === true
+
+    // Verified Main character name or Main Spec changes require GM/Officer approval
+    if (isVerifiedMain && (nameChanged || specChanged)) {
+      if (nameChanged) {
+        const armoryRes = await verifyCharacterViaApi(first, last, target.wowClass)
+        if (!armoryRes.ok) {
+          toast({
+            variant: 'error',
+            title: 'TURX WoW Armory Doğrulaması Başarısız',
+            description: armoryRes.message,
+          })
+          return
+        }
+      }
+
+      // Check if any non-critical fields also changed so we can persist them right away
+      const nonCriticalChanged =
+        editRace !== target.race ||
+        editOffSpec !== target.offSpec ||
+        editProf1 !== (target.professions?.[0] || 'Yok') ||
+        editProf2 !== (target.professions?.[1] || 'Yok') ||
+        editAttOny !== Boolean(target.attunements?.onyxia) ||
+        editAttMc !== Boolean(target.attunements?.mc) ||
+        editAttBwl !== Boolean(target.attunements?.bwl) ||
+        editAttNaxx !== Boolean(target.attunements?.naxx)
+
+      const nonCriticalCharsToSave = nonCriticalChanged
+        ? characters.map((char) =>
+            char.id === id
+              ? {
+                  ...char,
+                  race: editRace,
+                  offSpec: editOffSpec,
+                  professions: [editProf1, editProf2] as [string, string],
+                  attunements: {
+                    onyxia: editAttOny,
+                    mc: editAttMc,
+                    bwl: editAttBwl,
+                    naxx: editAttNaxx,
+                  },
+                }
+              : char,
+          )
+        : undefined
+
+      setChangeDraft({
+        type: nameChanged ? 'MAIN_CHAR_CHANGE' : 'SPEC_CHANGE',
+        currentMain: {
+          firstName: target.firstName,
+          lastName: target.lastName,
+          wowClass: target.wowClass,
+          spec: target.spec,
+          role: roleForWowSpec(target.wowClass, target.spec, target.role),
+        },
+        requestedMain: {
+          firstName: first,
+          lastName: last,
+          wowClass: target.wowClass,
+          race: editRace,
+          spec: editSpec,
+          offSpec: editOffSpec === editSpec ? 'Yok' : editOffSpec,
+          role: roleForWowSpec(target.wowClass, editSpec),
+        },
+        reason: '',
+        nonCriticalCharsToSave,
+      })
+      return
+    }
+
     let verifiedPatch: Partial<GuildCharacter> = {}
-    if (target.isMain) {
+    if (target.isMain && (!target.armoryVerified || nameChanged)) {
       const armoryRes = await verifyCharacterViaApi(first, last, target.wowClass)
       if (!armoryRes.ok) {
         toast({
@@ -1506,6 +1771,7 @@ export function ProfileView() {
       }
     }
 
+    const nextRole = roleForWowSpec(target.wowClass, editSpec, target.role)
     const nextCharacters = characters.map((char) => {
       if (char.id === id) {
         return {
@@ -1515,7 +1781,8 @@ export function ProfileView() {
           lastName: last,
           race: editRace,
           spec: editSpec,
-          offSpec: editOffSpec,
+          offSpec: editOffSpec === editSpec ? 'Yok' : editOffSpec,
+          role: nextRole,
           professions: [editProf1, editProf2] as [string, string],
           attunements: {
             onyxia: editAttOny,
@@ -1534,6 +1801,16 @@ export function ProfileView() {
   }
 
   const handleDeleteCharacter = (id: string) => {
+    const target = characters.find((c) => c.id === id)
+    if (target?.isMain && target.armoryVerified === true) {
+      toast({
+        variant: 'error',
+        title: 'Main Karakter Doğrudan Silinemez',
+        description:
+          'Main karakterinizi değiştirmek için yeni karakterinizi ekleyip "Main Yap" ile GM / Görevli onayına gönderin.',
+      })
+      return
+    }
     if (characters.length <= 1) {
       toast({ variant: 'error', title: 'Silinemez', description: 'En az bir karakteriniz kalmalıdır.' })
       return
@@ -2061,6 +2338,54 @@ export function ProfileView() {
                     </a>
                   )}
                 </div>
+              </div>
+            </div>
+          )}
+
+          {/* Pending GM/Officer Approval Banner for Main Character / Spec Change */}
+          {pendingMainChange && (
+            <div className="flex flex-col gap-3 rounded-xl border border-gold/55 bg-gold/[0.08] p-4 shadow-sm">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex items-start gap-2.5">
+                  <Clock className="mt-0.5 size-4.5 shrink-0 text-gold" />
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-wider text-gold">
+                      GM / Görevli Onayı Bekleyen{' '}
+                      {pendingMainChange.type === 'MAIN_CHAR_CHANGE'
+                        ? 'Main Karakter Değişikliği'
+                        : 'Main Spec Değişikliği'}
+                    </p>
+                    <p className="mt-1 text-xs text-silver">
+                      <span className="font-semibold">
+                        {pendingMainChange.currentMain.firstName} {pendingMainChange.currentMain.lastName}
+                      </span>{' '}
+                      ({pendingMainChange.currentMain.spec} · {roleDisplayLabel(pendingMainChange.currentMain.role)})
+                      {' → '}
+                      <span className="font-bold text-gold">
+                        {pendingMainChange.requestedMain.firstName} {pendingMainChange.requestedMain.lastName}
+                      </span>{' '}
+                      <span className="font-semibold text-neon">
+                        ({pendingMainChange.requestedMain.spec} · {roleDisplayLabel(pendingMainChange.requestedMain.role)})
+                      </span>
+                    </p>
+                    {pendingMainChange.reason && (
+                      <p className="mt-1 text-[11px] italic text-muted-foreground">
+                        Notunuz: &ldquo;{pendingMainChange.reason}&rdquo;
+                      </p>
+                    )}
+                    <p className="mt-1 text-[11px] text-muted-foreground">
+                      Talep onaylanana kadar Guild Kadrosu ve Raid Kayıt sisteminde mevcut Main bilginiz korunur.
+                    </p>
+                  </div>
+                </div>
+                <GhostButton
+                  type="button"
+                  disabled={changeWithdrawing}
+                  onClick={() => void handleWithdrawMainChangeRequest()}
+                  className="text-xs py-1 px-2.5 shrink-0 border-red-500/40 text-red-300 hover:bg-red-500/10"
+                >
+                  {changeWithdrawing ? 'İptal Ediliyor...' : 'Talebi Geri Çek'}
+                </GhostButton>
               </div>
             </div>
           )}
@@ -3461,6 +3786,99 @@ export function ProfileView() {
                   {linkingBusy ? 'Bağlanıyor...' : 'Bağla & Kaydet'}
                 </GoldButton>
               </div>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {changeDraft && (
+        <Modal
+          open={Boolean(changeDraft)}
+          onClose={() => !changeSubmitting && setChangeDraft(null)}
+          title={
+            changeDraft.type === 'MAIN_CHAR_CHANGE'
+              ? 'Main Karakter Değişiklik Talebi'
+              : 'Main Spec Değişiklik Talebi'
+          }
+          description="Main karakter veya Main Spec değişiklikleri lonca raid dengesini etkilediği için GM / Görevli onayı ile devreye alınır."
+        >
+          <div className="flex flex-col gap-4">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="rounded-xl border border-border bg-background/60 p-3">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                  Mevcut Main
+                </p>
+                <p
+                  className="mt-1 text-sm font-bold"
+                  style={{ color: CLASS_COLORS[changeDraft.currentMain.wowClass] || '#fff' }}
+                >
+                  {changeDraft.currentMain.firstName} {changeDraft.currentMain.lastName}
+                </p>
+                <p className="text-xs text-silver">
+                  {changeDraft.currentMain.wowClass} · {changeDraft.currentMain.spec} (
+                  {roleDisplayLabel(changeDraft.currentMain.role)})
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-gold/50 bg-gold/[0.08] p-3">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-gold">
+                  Talep Edilen Yeni Main
+                </p>
+                <p
+                  className="mt-1 text-sm font-bold"
+                  style={{ color: CLASS_COLORS[changeDraft.requestedMain.wowClass] || '#fff' }}
+                >
+                  {changeDraft.requestedMain.firstName} {changeDraft.requestedMain.lastName}
+                </p>
+                <p className="text-xs text-silver">
+                  {changeDraft.requestedMain.wowClass} ·{' '}
+                  <strong className="text-neon">{changeDraft.requestedMain.spec}</strong> (
+                  {roleDisplayLabel(changeDraft.requestedMain.role)})
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <label className="text-xs font-semibold text-silver">
+                Değişiklik Sebebi / Not (Opsiyonel)
+              </label>
+              <textarea
+                rows={3}
+                maxLength={350}
+                value={changeDraft.reason}
+                onChange={(e) => setChangeDraft({ ...changeDraft, reason: e.target.value })}
+                placeholder="Örn: Guild raid ihtiyacına göre Fury DPS'e geçmek istiyorum..."
+                className={cn(inputClass, 'min-h-[72px] resize-y py-2')}
+              />
+            </div>
+
+            <div className="rounded-lg border border-neon/25 bg-neon/[0.05] px-3 py-2 text-[11px] text-silver/90">
+              GM veya Görevli talebinizi onayladığında değişiklik <strong>Guild Kadrosu</strong>,{' '}
+              <strong>Raid Kayıt</strong> ve <strong>Devam Takibi</strong> ekranlarına otomatik olarak yansır ve size bildirim gönderilir.
+            </div>
+
+            <div className="flex justify-end gap-2 border-t border-border pt-3">
+              <GhostButton
+                type="button"
+                disabled={changeSubmitting}
+                onClick={() => setChangeDraft(null)}
+              >
+                İptal
+              </GhostButton>
+              <GoldButton
+                type="button"
+                disabled={changeSubmitting}
+                onClick={() => void handleSubmitMainChangeRequest()}
+              >
+                {changeSubmitting ? (
+                  <>
+                    <Loader2 className="size-3.5 animate-spin" />
+                    Gönderiliyor...
+                  </>
+                ) : (
+                  'GM / Görevli Onayına Gönder'
+                )}
+              </GoldButton>
             </div>
           </div>
         </Modal>

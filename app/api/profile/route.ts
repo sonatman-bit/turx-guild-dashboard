@@ -18,6 +18,7 @@ import {
 import { sanitizeStaffInterests } from '@/lib/staff-roles'
 import { blobConfigured, loadGuildStore, mutateGuildStore } from '@/lib/turx-store'
 import type { ArmoryVerificationResult } from '@/lib/wow-armory'
+import { roleForWowSpec } from '@/lib/wow-specs'
 
 export const dynamic = 'force-dynamic'
 
@@ -160,8 +161,57 @@ export async function PUT(request: Request) {
       currentUser.characters || [],
       { forceCheck: Boolean(body.forceArmoryCheck) },
     )
-    const verifiedCharacters = syncedArmory.characters
+    const verifiedCharacters = syncedArmory.characters.map((ch) => {
+      const raw = ch as Record<string, unknown>
+      return {
+        ...ch,
+        role: roleForWowSpec(
+          typeof raw.wowClass === 'string' ? raw.wowClass : undefined,
+          typeof raw.spec === 'string' ? raw.spec : undefined,
+          typeof raw.role === 'string' ? raw.role : undefined,
+        ),
+      }
+    })
     const armoryResult: ArmoryVerificationResult | null = syncedArmory.armoryResult
+
+    // Enforce GM/Officer approval whenever an account with an already-verified Main tries to change Main character or Main Spec
+    const prevChars = Array.isArray(currentUser.characters)
+      ? (currentUser.characters as Array<Record<string, unknown>>)
+      : []
+    const prevVerifiedMain = prevChars.find(
+      (c) =>
+        c.isMain === true &&
+        c.armoryVerified === true &&
+        typeof c.firstName === 'string' &&
+        c.firstName.trim() &&
+        typeof c.lastName === 'string' &&
+        c.lastName.trim(),
+    )
+    if (prevVerifiedMain) {
+      const nextMain = (verifiedCharacters as Array<Record<string, unknown>>).find((c) => c.isMain === true)
+      const prevFull = `${String(prevVerifiedMain.firstName || '').trim()} ${String(prevVerifiedMain.lastName || '').trim()}`.toLowerCase()
+      const nextFull = nextMain
+        ? `${String(nextMain.firstName || '').trim()} ${String(nextMain.lastName || '').trim()}`.toLowerCase()
+        : ''
+      const prevClass = String(prevVerifiedMain.wowClass || '').trim().toLowerCase()
+      const nextClass = String(nextMain?.wowClass || '').trim().toLowerCase()
+      const prevSpec = String(prevVerifiedMain.spec || '').trim().toLowerCase()
+      const nextSpec = String(nextMain?.spec || '').trim().toLowerCase()
+
+      const mainChanged = !nextMain || prevFull !== nextFull || prevClass !== nextClass
+      const specChanged = Boolean(prevSpec) && prevSpec !== nextSpec
+
+      if (mainChanged || specChanged) {
+        return json(
+          {
+            error:
+              'Main karakter veya Main Spec değişiklikleri GM / Görevli onayı gerektirir. Lütfen değişiklik talebi gönderin.',
+            code: 'MAIN_APPROVAL_REQUIRED',
+          },
+          403,
+        )
+      }
+    }
 
     await mutateGuildStore((store) => {
       const found = store.users.find((item) => item.username.toLowerCase() === session.username.toLowerCase())

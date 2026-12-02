@@ -50,6 +50,11 @@ export type RaidEventSignup = {
   wowClass: WowClass
   spec: string
   role: RaidRoleType
+  /** True when a GM/Officer switched this signup to the player's Off-Spec for this raid */
+  isOffSpec?: boolean
+  mainSpec?: string
+  mainRole?: RaidRoleType
+  offSpec?: string
   level: number
   signedAt: string
   /** 'POOL' | 'BENCH' | roster.id */

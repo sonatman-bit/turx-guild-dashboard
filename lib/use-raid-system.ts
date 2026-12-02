@@ -18,6 +18,8 @@ export type GuildMainMember = {
   wowClass: WowClass
   spec: string
   role: RaidRoleType
+  offSpec?: string | null
+  offRole?: RaidRoleType | null
   level: number
   guildRank: string
   armoryRankId?: number | null

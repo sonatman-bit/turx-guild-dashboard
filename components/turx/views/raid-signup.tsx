@@ -73,6 +73,7 @@ import {
 import { WeeklyRaidTimeline } from '../weekly-raid-timeline'
 
 type RankMeta = { label: string; color?: ArmoryRankColorId; armoryRankId?: number | null }
+type OffSpecMeta = { offSpec: string; offRole: RaidRoleType }
 
 type SameWeekConflict = {
   eventId: string
@@ -298,13 +299,41 @@ function CompactAssignControl({
   busy,
   onAssign,
   onRemove,
+  offSpecInfo,
+  onToggleOffSpec,
 }: {
   signup: RaidEventSignup
   event: RaidEvent
   busy: boolean
   onAssign: (signupId: string, assignment: string) => void
   onRemove?: (signup: RaidEventSignup) => void
+  offSpecInfo?: OffSpecMeta | null
+  onToggleOffSpec?: (signup: RaidEventSignup) => void
 }) {
+  const canToggleOs = Boolean(
+    onToggleOffSpec && event.status !== 'ARCHIVED' && (offSpecInfo || signup.isOffSpec),
+  )
+  const offSpecBtn = canToggleOs ? (
+    <button
+      type="button"
+      disabled={busy}
+      onClick={() => onToggleOffSpec!(signup)}
+      title={
+        signup.isOffSpec
+          ? `Off-Spec aktif (${signup.spec}) — Tek tıkla Ana Spec'e döndür${signup.mainSpec ? ` (${signup.mainSpec})` : ''}`
+          : `Tek tıkla Off-Spec'e geçir: ${offSpecInfo!.offSpec} (${ROLE_META[offSpecInfo!.offRole].label})`
+      }
+      className={cn(
+        'cursor-pointer rounded border px-1.5 py-0.5 text-[10px] font-bold transition disabled:cursor-default disabled:opacity-50',
+        signup.isOffSpec
+          ? 'border-purple-400/75 bg-purple-500/25 text-purple-200 shadow-[0_0_8px_rgba(168,85,247,0.3)] hover:bg-purple-500/35'
+          : 'border-border/70 bg-[#081524] text-muted-foreground hover:border-purple-400/60 hover:bg-purple-500/10 hover:text-purple-200',
+      )}
+    >
+      {signup.isOffSpec ? 'OS ✓' : 'OS'}
+    </button>
+  ) : null
+
   const removeBtn =
     onRemove && event.status !== 'ARCHIVED' ? (
       <button
@@ -321,6 +350,7 @@ function CompactAssignControl({
   if (event.rosters.length <= 2) {
     return (
       <div className="inline-flex shrink-0 items-center gap-1">
+        {offSpecBtn}
         {event.rosters.map((r, idx) => {
           const active = signup.assignment === r.id
           return (
@@ -373,6 +403,7 @@ function CompactAssignControl({
 
   return (
     <div className="inline-flex shrink-0 items-center gap-1">
+      {offSpecBtn}
       <div className="relative inline-flex shrink-0 items-center">
         <ArrowRightLeft className="pointer-events-none absolute left-2 size-3 text-muted-foreground/75" />
         <select
@@ -486,6 +517,19 @@ export function RaidSignupView() {
         color: m.armoryRankColor,
         armoryRankId: m.armoryRankId,
       })
+    }
+    return map
+  }, [guildMembers])
+
+  const offSpecByUser = useMemo(() => {
+    const map = new Map<string, OffSpecMeta>()
+    for (const m of guildMembers) {
+      if (m.offSpec && m.offRole) {
+        map.set(m.username.toLowerCase(), {
+          offSpec: m.offSpec,
+          offRole: m.offRole,
+        })
+      }
     }
     return map
   }, [guildMembers])
@@ -905,6 +949,7 @@ export function RaidSignupView() {
           allEvents={rs.events}
           pointsByUser={pointsByUser}
           rankByUser={rankByUser}
+          offSpecByUser={offSpecByUser}
           isOfficer={isOfficer}
           busy={busy}
           currentUsername={user?.username || null}
@@ -954,6 +999,16 @@ export function RaidSignupView() {
             void runAction(
               { action: 'officer_remove_signup', eventId: selectedEvent.id, signupId: signup.id },
               `${signup.characterName} imzası etkinlikten kaldırıldı.`,
+            )
+          }}
+          onToggleOffSpec={(signup) => {
+            const os = offSpecByUser.get(signup.username.toLowerCase())
+            const msg = signup.isOffSpec
+              ? `${signup.characterName} tekrar Ana Spec'ine${signup.mainSpec ? ` (${signup.mainSpec})` : ''} döndürüldü.`
+              : `${signup.characterName} bu raid için Off-Spec'ine${os ? ` (${os.offSpec})` : ''} geçirildi.`
+            void runAction(
+              { action: 'toggle_signup_offspec', eventId: selectedEvent.id, signupId: signup.id },
+              msg,
             )
           }}
           onPublish={() =>
@@ -1654,6 +1709,7 @@ function EventWorkspace({
   allEvents,
   pointsByUser,
   rankByUser,
+  offSpecByUser,
   isOfficer,
   busy,
   currentUsername,
@@ -1669,6 +1725,7 @@ function EventWorkspace({
   onRemoveRoster,
   onAssign,
   onRemoveSignup,
+  onToggleOffSpec,
   onPublish,
   onSetOutcome,
   onBatchSetOutcome,
@@ -1682,6 +1739,7 @@ function EventWorkspace({
   allEvents: RaidEvent[]
   pointsByUser: Map<string, number>
   rankByUser: Map<string, RankMeta>
+  offSpecByUser: Map<string, OffSpecMeta>
   isOfficer: boolean
   busy: boolean
   currentUsername: string | null
@@ -1706,6 +1764,7 @@ function EventWorkspace({
   onRemoveRoster: (rosterId: string) => void
   onAssign: (signupId: string, assignment: string) => void
   onRemoveSignup: (signup: RaidEventSignup) => void
+  onToggleOffSpec: (signup: RaidEventSignup) => void
   onPublish: () => void
   onSetOutcome: (signupId: string, flags: AttendanceFlags) => void
   onBatchSetOutcome: (updates: { signupId: string; flags: AttendanceFlags }[], successMsg: string) => void
@@ -2250,10 +2309,18 @@ function EventWorkspace({
                                     />
                                   </div>
                                   <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
-                                    <span className="text-muted-foreground">
-                                      {s.spec}
+                                    <span className="inline-flex flex-wrap items-center gap-1 text-muted-foreground">
+                                      <span>{s.spec}</span>
+                                      {s.isOffSpec && (
+                                        <span
+                                          className="rounded border border-purple-400/50 bg-purple-500/15 px-1 py-0.2 text-[9px] font-bold uppercase tracking-wide text-purple-200"
+                                          title={`Bu raid için Off-Spec atandı${s.mainSpec ? ` (Ana Spec: ${s.mainSpec})` : ''}`}
+                                        >
+                                          Off-Spec
+                                        </span>
+                                      )}
                                       {s.level < 60 && (
-                                        <span className="ml-1 text-amber-300">· Lv{s.level}</span>
+                                        <span className="text-amber-300">· Lv{s.level}</span>
                                       )}
                                     </span>
                                     <span className="inline-flex items-center gap-1">
@@ -2291,6 +2358,8 @@ function EventWorkspace({
                                         busy={busy}
                                         onAssign={onAssign}
                                         onRemove={onRemoveSignup}
+                                        offSpecInfo={offSpecByUser.get(s.username.toLowerCase()) || null}
+                                        onToggleOffSpec={onToggleOffSpec}
                                       />
                                     </div>
                                   )}
@@ -2352,9 +2421,19 @@ function EventWorkspace({
                           </span>
                         </div>
                         <div className="mt-1.5 flex items-center justify-between gap-2">
-                          <span className="text-[11px] text-muted-foreground">
-                            {s.spec} · {ROLE_META[s.role].label.split(' ')[0]}
-                            {s.level < 60 && <span className="ml-1 text-amber-300">· Lv{s.level}</span>}
+                          <span className="inline-flex flex-wrap items-center gap-1 text-[11px] text-muted-foreground">
+                            <span>
+                              {s.spec} · {ROLE_META[s.role].label.split(' ')[0]}
+                            </span>
+                            {s.isOffSpec && (
+                              <span
+                                className="rounded border border-purple-400/50 bg-purple-500/15 px-1 text-[9px] font-bold uppercase text-purple-200"
+                                title={`Bu raid için Off-Spec atandı${s.mainSpec ? ` (Ana Spec: ${s.mainSpec})` : ''}`}
+                              >
+                                Off-Spec
+                              </span>
+                            )}
+                            {s.level < 60 && <span className="text-amber-300">· Lv{s.level}</span>}
                           </span>
                           {isOfficer ? (
                             <CompactAssignControl
@@ -2363,6 +2442,8 @@ function EventWorkspace({
                               busy={busy}
                               onAssign={onAssign}
                               onRemove={onRemoveSignup}
+                              offSpecInfo={offSpecByUser.get(s.username.toLowerCase()) || null}
+                              onToggleOffSpec={onToggleOffSpec}
                             />
                           ) : (
                             <ConfirmDot
@@ -2431,10 +2512,18 @@ function EventWorkspace({
                           </span>
                         </div>
                         <div className="mt-1.5 flex items-center justify-between gap-2">
-                          <span className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                          <span className="inline-flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
                             <span>
                               {s.spec} · {ROLE_META[s.role].label.split(' ')[0]}
                             </span>
+                            {s.isOffSpec && (
+                              <span
+                                className="rounded border border-purple-400/50 bg-purple-500/15 px-1 text-[9px] font-bold uppercase text-purple-200"
+                                title={`Bu raid için Off-Spec atandı${s.mainSpec ? ` (Ana Spec: ${s.mainSpec})` : ''}`}
+                              >
+                                Off-Spec
+                              </span>
+                            )}
                             <ConfirmDot
                               status={s.confirmStatus}
                               published={event.status === 'ROSTERS_PUBLISHED'}
@@ -2447,6 +2536,8 @@ function EventWorkspace({
                               busy={busy}
                               onAssign={onAssign}
                               onRemove={onRemoveSignup}
+                              offSpecInfo={offSpecByUser.get(s.username.toLowerCase()) || null}
+                              onToggleOffSpec={onToggleOffSpec}
                             />
                           )}
                         </div>

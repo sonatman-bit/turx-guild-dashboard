@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic'
 
 export type AdminActionItem = {
   id: string
-  category: 'armory' | 'applications' | 'bank' | 'raids' | 'anonymous'
+  category: 'armory' | 'applications' | 'bank' | 'raids' | 'anonymous' | 'main_change'
   severity: 'high' | 'medium' | 'info'
   title: string
   description: string
@@ -35,7 +35,7 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: 'Oturum gerekli.' }, { status: 401 })
     }
 
-    const store = await loadGuildStore()
+    const store = await loadGuildStore(true)
     const caller = store.users.find((u) => u.username.toLowerCase() === session.username.toLowerCase())
     if (!caller || !canAccessAdminPanel(resolveUserRole(caller))) {
       return NextResponse.json({ error: 'Yetki yok.' }, { status: 403 })
@@ -64,6 +64,27 @@ export async function GET(request: Request) {
           const scopeTag = m.recipientScope === 'GM_ONLY' ? ' · Sadece GM' : ''
           return `${m.topic}${scopeTag}`
         }),
+      })
+    }
+
+    // 0b. Onay bekleyen Main Karakter / Main Spec değişiklik talepleri
+    const pendingMainChanges = (store.mainChangeRequests || []).filter((r) => r.status === 'PENDING')
+    if (pendingMainChanges.length > 0) {
+      items.push({
+        id: 'pending-main-changes',
+        category: 'main_change',
+        severity: 'high',
+        title: `${pendingMainChanges.length} Main Karakter / Spec değişikliği onay bekliyor`,
+        description:
+          'Oyuncuların Main karakter veya Main Spec değişiklik talepleri GM Kontrol Panelinde onayınızı bekliyor.',
+        count: pendingMainChanges.length,
+        targetTab: 'admin',
+        targetSubTab: 'members',
+        previewItems: pendingMainChanges.slice(0, 6).map((r) =>
+          r.type === 'MAIN_CHAR_CHANGE'
+            ? `${r.username}: ${r.currentMain.firstName} → ${r.requestedMain.firstName} ${r.requestedMain.lastName} (${r.requestedMain.spec})`
+            : `${r.username} (${r.currentMain.firstName}): ${r.currentMain.spec} → ${r.requestedMain.spec}`,
+        ),
       })
     }
 

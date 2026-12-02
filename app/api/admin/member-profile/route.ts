@@ -6,6 +6,7 @@ import {
   publicLinks,
 } from '@/lib/account-links'
 import { syncMainCharacterArmory } from '@/lib/armory-account'
+import { roleForWowSpec } from '@/lib/wow-specs'
 import { sessionFromRequest } from '@/lib/auth-email'
 import { normalizeAvailability } from '@/lib/availability'
 import {
@@ -197,6 +198,17 @@ export async function PUT(request: Request) {
       })
       finalCharacters = synced.characters
     }
+    finalCharacters = finalCharacters.map((ch) => {
+      const raw = ch as Record<string, unknown>
+      return {
+        ...ch,
+        role: roleForWowSpec(
+          typeof raw.wowClass === 'string' ? raw.wowClass : undefined,
+          typeof raw.spec === 'string' ? raw.spec : undefined,
+          typeof raw.role === 'string' ? raw.role : undefined,
+        ),
+      }
+    })
 
     let updatedSummary: {
       username: string

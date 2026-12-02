@@ -408,7 +408,7 @@ export function openTurxAuthModal() {
 
 type AdminActionItemDto = {
   id: string
-  category: 'armory' | 'applications' | 'bank' | 'raids' | 'anonymous'
+  category: 'armory' | 'applications' | 'bank' | 'raids' | 'anonymous' | 'main_change'
   severity: 'high' | 'medium' | 'info'
   title: string
   description: string

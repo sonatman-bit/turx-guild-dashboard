@@ -56,6 +56,7 @@ import {
   loadTurxGuildRosterRanks,
   type ArmoryGuildRosterMember,
 } from '@/lib/wow-armory'
+import { hasValidOffSpec, roleForWowSpec } from '@/lib/wow-specs'
 
 export const dynamic = 'force-dynamic'
 
@@ -65,6 +66,7 @@ type StoredCharacter = {
   lastName?: string
   wowClass?: string
   spec?: string
+  offSpec?: string
   role?: string
   level?: number
   armoryLevel?: number | null
@@ -88,16 +90,8 @@ function getCallerInfo(username: string | null | undefined, store: GuildStore) {
   return { account, isGm, isOfficer, role }
 }
 
-function normalizeRole(role?: string, spec?: string): RaidRoleType {
-  const r = (role || '').toUpperCase()
-  if (r === 'TANK' || r === 'HEALER' || r === 'MELEE' || r === 'RANGED') return r
-  const s = (spec || '').toLowerCase()
-  if (s.includes('tank') || s.includes('prot')) return 'TANK'
-  if (s.includes('holy') || s.includes('resto') || s.includes('heal') || s.includes('disc')) return 'HEALER'
-  if (s.includes('mage') || s.includes('warlock') || s.includes('hunter') || s.includes('shadow') || s.includes('bal') || s.includes('ele')) {
-    return 'RANGED'
-  }
-  return 'MELEE'
+function normalizeRole(role?: string, spec?: string, wowClass?: string): RaidRoleType {
+  return roleForWowSpec(wowClass, spec, role)
 }
 
 function extractGuildMainMembers(
@@ -112,7 +106,13 @@ function extractGuildMainMembers(
     const charName = main ? `${firstName} ${lastName}`.trim() || u.username : u.username
     const wowClass = (main?.wowClass || 'Warrior') as WowClass
     const spec = main?.spec || 'DPS'
-    const role = normalizeRole(main?.role, spec)
+    const role = normalizeRole(main?.role, spec, wowClass)
+    const rawOffSpec = (main?.offSpec || '').trim()
+    const offSpec =
+      hasValidOffSpec(rawOffSpec) && rawOffSpec.toLowerCase() !== spec.trim().toLowerCase()
+        ? rawOffSpec
+        : null
+    const offRole = offSpec ? roleForWowSpec(wowClass, offSpec) : null
     const armoryMatch =
       firstName && lastName && armoryRosterMap
         ? armoryRosterMap.get(foreverArmorySlug(firstName, lastName))
@@ -135,6 +135,8 @@ function extractGuildMainMembers(
       wowClass,
       spec,
       role,
+      offSpec,
+      offRole,
       level,
       guildRank: siteRank,
       armoryRankId: resolvedRank.armoryRankId,
@@ -562,15 +564,32 @@ export async function POST(request: Request) {
             (s) => s.username.toLowerCase() === session.username.toLowerCase(),
           )
 
+          const acctChars = Array.isArray(caller.account.characters)
+            ? (caller.account.characters as StoredCharacter[])
+            : []
+          const acctMain = acctChars.find((c) => c.isMain) || acctChars[0]
+          const mainSpecLabel = (acctMain?.spec || char.spec || 'DPS').trim()
+          const mainClass = (acctMain?.wowClass || char.wowClass || 'Warrior') as WowClass
+          const mainRoleVal = normalizeRole(acctMain?.role || char.role, mainSpecLabel, mainClass)
+          const rawOff = (acctMain?.offSpec || '').trim()
+          const validOff =
+            hasValidOffSpec(rawOff) && rawOff.toLowerCase() !== mainSpecLabel.toLowerCase()
+              ? rawOff
+              : undefined
+
           if (existingIdx >= 0) {
             const prev = ev.signups[existingIdx]
             ev.signups[existingIdx] = {
               ...prev,
               characterId: char.id || prev.characterId,
               characterName: char.name,
-              wowClass: char.wowClass || prev.wowClass,
-              spec: char.spec || prev.spec,
-              role: normalizeRole(char.role, char.spec),
+              wowClass: mainClass,
+              spec: mainSpecLabel,
+              role: mainRoleVal,
+              isOffSpec: false,
+              mainSpec: mainSpecLabel,
+              mainRole: mainRoleVal,
+              offSpec: validOff,
               level: resolvedLevel,
             }
           } else {
@@ -579,9 +598,13 @@ export async function POST(request: Request) {
               username: session.username,
               characterId: char.id || `${session.username}-main`,
               characterName: char.name,
-              wowClass: char.wowClass || 'Warrior',
-              spec: char.spec || 'DPS',
-              role: normalizeRole(char.role, char.spec),
+              wowClass: mainClass,
+              spec: mainSpecLabel,
+              role: mainRoleVal,
+              isOffSpec: false,
+              mainSpec: mainSpecLabel,
+              mainRole: mainRoleVal,
+              offSpec: validOff,
               level: resolvedLevel,
               signedAt: nowIso,
               assignment: 'POOL',
@@ -888,6 +911,10 @@ export async function POST(request: Request) {
               wowClass: member.wowClass,
               spec: member.spec,
               role: member.role,
+              isOffSpec: false,
+              mainSpec: member.spec,
+              mainRole: member.role,
+              offSpec: member.offSpec || undefined,
               level: member.level,
               signedAt: nowIso,
               assignment,
@@ -910,6 +937,50 @@ export async function POST(request: Request) {
           const before = ev.signups.length
           ev.signups = ev.signups.filter((s) => s.id !== signupId)
           if (ev.signups.length === before) throw new Error('SIGNUP_NOT_FOUND')
+          break
+        }
+
+        case 'toggle_signup_offspec': {
+          requireOfficer()
+          const eventId = String(body.eventId || '')
+          const signupId = String(body.signupId || '')
+          const ev = rs.events.find((e) => e.id === eventId)
+          if (!ev) throw new Error('EVENT_NOT_FOUND')
+          if (ev.status === 'ARCHIVED') throw new Error('EVENT_ARCHIVED')
+          const entry = ev.signups.find((s) => s.id === signupId)
+          if (!entry) throw new Error('SIGNUP_NOT_FOUND')
+
+          const memberAccount = store.users.find(
+            (u) => u.username.toLowerCase() === entry.username.toLowerCase(),
+          )
+          const memberChars = Array.isArray(memberAccount?.characters)
+            ? (memberAccount.characters as StoredCharacter[])
+            : []
+          const liveMain = memberChars.find((c) => c.isMain) || memberChars[0]
+
+          const resolvedMainSpec = (entry.mainSpec || liveMain?.spec || entry.spec || 'DPS').trim()
+          const resolvedMainRole =
+            entry.mainRole || roleForWowSpec(entry.wowClass, resolvedMainSpec, liveMain?.role || entry.role)
+          const liveOffSpec = hasValidOffSpec(liveMain?.offSpec) ? liveMain!.offSpec!.trim() : ''
+          const storedOffSpec = hasValidOffSpec(entry.offSpec) ? entry.offSpec!.trim() : ''
+          const resolvedOffSpec = liveOffSpec || storedOffSpec
+
+          if (!entry.isOffSpec) {
+            if (!resolvedOffSpec || resolvedOffSpec.toLowerCase() === resolvedMainSpec.toLowerCase()) {
+              throw new Error('NO_OFFSPEC')
+            }
+            entry.mainSpec = resolvedMainSpec
+            entry.mainRole = resolvedMainRole
+            entry.offSpec = resolvedOffSpec
+            entry.spec = resolvedOffSpec
+            entry.role = roleForWowSpec(entry.wowClass, resolvedOffSpec)
+            entry.isOffSpec = true
+          } else {
+            entry.spec = resolvedMainSpec
+            entry.role = resolvedMainRole
+            entry.isOffSpec = false
+            if (resolvedOffSpec) entry.offSpec = resolvedOffSpec
+          }
           break
         }
 
@@ -1591,6 +1662,7 @@ export async function POST(request: Request) {
       LAST_ROSTER: ['En az bir roster grubu kalmalıdır.', 400],
       ROSTER_NOT_FOUND: ['Grup bulunamadı.', 404],
       SIGNUP_NOT_FOUND: ['Kayıtlı oyuncu bulunamadı.', 404],
+      NO_OFFSPEC: ['Bu oyuncunun profilinde kayıtlı bir Off-Spec bulunmuyor.', 400],
       MEMBER_NOT_FOUND: ['Guild üyesi bulunamadı.', 404],
       LOOT_FIELDS_REQUIRED: ['Item adı, boss adı ve en az 1 öncelik sırası zorunludur.', 400],
       LOOT_NOT_FOUND: ['Loot kaydı bulunamadı.', 404],

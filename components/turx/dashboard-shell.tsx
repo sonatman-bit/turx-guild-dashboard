@@ -8,6 +8,7 @@ import { canAccessAdminPanel } from '@/lib/turx-identity'
 import { useAuth } from './auth-provider'
 import { GuildPresenceBar } from './guild-presence-bar'
 import { Header, Sidebar, type TabId } from './navigation'
+import { RankPreviewBanner } from './rank-preview-controls'
 import { SiteCopyProvider } from './site-copy-provider'
 import { ToastProvider, useToast } from './toast'
 import { AdminDashboardView } from './views/admin'
@@ -46,7 +47,7 @@ const MODULE_TAB_MAP: Partial<Record<TabId, keyof PublicModuleFlags>> = {
 }
 
 function DashboardShellInner() {
-  const { user, profileComplete } = useAuth()
+  const { user, profileComplete, isPreviewMode } = useAuth()
   const toast = useToast()
   const [mounted, setMounted] = useState(false)
   const navigationLocked = mounted && Boolean(user && !profileComplete)
@@ -228,7 +229,7 @@ function DashboardShellInner() {
             {tab === 'admin' && canOpenAdmin && <AdminDashboardView />}
           </main>
 
-          <footer className="border-t border-border px-6 py-5 text-center text-xs text-muted-foreground">
+          <footer className={isPreviewMode ? 'border-t border-border px-6 pt-5 pb-24 text-center text-xs text-muted-foreground' : 'border-t border-border px-6 py-5 text-center text-xs text-muted-foreground'}>
             <div className="mx-auto max-w-4xl space-y-2">
               <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
                 <span>TURX · TURX FOREVER · Alliance PvE (EU) — WoW: Forever lonca paneli</span>
@@ -251,6 +252,7 @@ function DashboardShellInner() {
           </footer>
         </div>
       </div>
+      <RankPreviewBanner />
     </div>
   )
 }

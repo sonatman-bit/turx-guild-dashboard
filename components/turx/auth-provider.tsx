@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useRef, createContext, useContext, ReactNode } from 'react'
+import { useState, useEffect, useRef, useMemo, useCallback, createContext, useContext, ReactNode } from 'react'
 import Image from 'next/image'
 import { User, Pencil, Bell, ShieldAlert, ShieldCheck, ArrowRight, RefreshCw, Loader2, CheckCircle2 } from 'lucide-react'
 import { authHeaders, getSessionToken, setSessionToken } from '@/lib/client-session'
@@ -14,12 +14,22 @@ import {
   type OnboardingProfile,
 } from '@/lib/profile-gate'
 import { hashPassword, MIN_PASSWORD_LENGTH, randomSalt, verifyPassword } from '@/lib/password'
-import { canAccessAdminPanel, isGuildMasterEmail, wipeLegacyTurxData, type GuildRank } from '@/lib/turx-identity'
+import {
+  canAccessAdminPanel,
+  isGuildMasterEmail,
+  isGuildMasterRole,
+  PRIMARY_GUILD_RANKS,
+  wipeLegacyTurxData,
+  type GuildRank,
+  type PrimaryGuildRank,
+} from '@/lib/turx-identity'
 import { cn } from '@/lib/utils'
 import { GoldButton, GhostButton, Modal, Field, inputClass } from './ui'
 import { useToast } from './toast'
 
-export type { GuildRank }
+export type { GuildRank, PrimaryGuildRank }
+export type PreviewRankMode = null | 'guest' | PrimaryGuildRank
+const PREVIEW_STORAGE_KEY = 'turx_preview_state_v1'
 type AuthStep = 'form' | 'verify' | 'forgot' | 'reset'
 type LoginResult = 'ok' | 'not_found' | 'bad_password' | 'store_down' | 'server_error'
 
@@ -36,6 +46,14 @@ interface StoredAccount extends UserAccount {
 
 interface AuthContextType {
   user: UserAccount | null
+  realUser: UserAccount | null
+  canPreviewRanks: boolean
+  previewRank: PreviewRankMode
+  previewOnboardingLocked: boolean
+  isPreviewMode: boolean
+  setPreviewRank: (mode: PreviewRankMode) => void
+  setPreviewOnboardingLocked: (locked: boolean) => void
+  clearPreviewRank: () => void
   login: (username: string, password: string) => Promise<LoginResult>
   logout: () => void
   signup: (username: string, email: string, password: string) => Promise<void>
@@ -132,15 +150,111 @@ async function apiJson(path: string, body: Record<string, string>) {
   return data
 }
 
+function isValidPreviewRank(value: unknown): value is PreviewRankMode {
+  if (value === null || value === 'guest') return true
+  return typeof value === 'string' && (PRIMARY_GUILD_RANKS as readonly string[]).includes(value)
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<UserAccount | null>(() => readStoredUser())
-  const [profileComplete, setProfileComplete] = useState(() => {
+  const [realUser, setRealUser] = useState<UserAccount | null>(() => readStoredUser())
+  const [realProfileComplete, setRealProfileComplete] = useState(() => {
     const stored = readStoredUser()
     return stored ? isOnboardingComplete(stored.username) : true
   })
+  const [previewRankState, setPreviewRankState] = useState<PreviewRankMode>(null)
+  const [previewOnboardingLockedState, setPreviewOnboardingLockedState] = useState(false)
   const [hydratingSession, setHydratingSession] = useState(false)
   const hydrateInFlightRef = useRef<Promise<{ user: UserAccount; profileComplete: boolean } | null> | null>(null)
   const hydrateInFlightPreferCookieRef = useRef(false)
+
+  const canPreviewRanks = Boolean(realUser && isGuildMasterRole(realUser.role, realUser.email))
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    try {
+      const raw = sessionStorage.getItem(PREVIEW_STORAGE_KEY)
+      if (!raw) return
+      const parsed = JSON.parse(raw) as { rank?: unknown; onboardingLocked?: unknown }
+      if (isValidPreviewRank(parsed.rank)) {
+        setPreviewRankState(parsed.rank)
+      }
+      if (typeof parsed.onboardingLocked === 'boolean') {
+        setPreviewOnboardingLockedState(parsed.onboardingLocked)
+      }
+    } catch {
+      // ignore corrupted sessionStorage
+    }
+  }, [])
+
+  const persistPreviewState = useCallback((rank: PreviewRankMode, onboardingLocked: boolean) => {
+    if (typeof window === 'undefined') return
+    try {
+      if (rank === null && !onboardingLocked) {
+        sessionStorage.removeItem(PREVIEW_STORAGE_KEY)
+      } else {
+        sessionStorage.setItem(PREVIEW_STORAGE_KEY, JSON.stringify({ rank, onboardingLocked }))
+      }
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [])
+
+  const setPreviewRank = useCallback(
+    (mode: PreviewRankMode) => {
+      if (!canPreviewRanks) return
+      if (mode === null) {
+        setPreviewRankState(null)
+        setPreviewOnboardingLockedState(false)
+        persistPreviewState(null, false)
+        return
+      }
+      if (mode === 'guest') {
+        setPreviewRankState('guest')
+        setPreviewOnboardingLockedState(false)
+        persistPreviewState('guest', false)
+        return
+      }
+      setPreviewRankState(mode)
+      persistPreviewState(mode, previewOnboardingLockedState)
+    },
+    [canPreviewRanks, persistPreviewState, previewOnboardingLockedState],
+  )
+
+  const setPreviewOnboardingLocked = useCallback(
+    (locked: boolean) => {
+      if (!canPreviewRanks) return
+      if (locked) {
+        const nextRank: PreviewRankMode =
+          previewRankState === null || previewRankState === 'guest' ? 'Turx' : previewRankState
+        setPreviewRankState(nextRank)
+        setPreviewOnboardingLockedState(true)
+        persistPreviewState(nextRank, true)
+      } else {
+        setPreviewOnboardingLockedState(false)
+        persistPreviewState(previewRankState, false)
+      }
+    },
+    [canPreviewRanks, persistPreviewState, previewRankState],
+  )
+
+  const clearPreviewRank = useCallback(() => {
+    setPreviewRankState(null)
+    setPreviewOnboardingLockedState(false)
+    persistPreviewState(null, false)
+  }, [persistPreviewState])
+
+  const previewRank: PreviewRankMode = canPreviewRanks ? previewRankState : null
+  const previewOnboardingLocked = Boolean(canPreviewRanks && previewRank !== 'guest' && previewOnboardingLockedState)
+  const isPreviewMode = Boolean(canPreviewRanks && (previewRank !== null || previewOnboardingLocked))
+
+  const user = useMemo<UserAccount | null>(() => {
+    if (!realUser) return null
+    if (!canPreviewRanks || previewRank === null) return realUser
+    if (previewRank === 'guest') return null
+    return { ...realUser, role: previewRank }
+  }, [realUser, canPreviewRanks, previewRank])
+
+  const profileComplete = previewOnboardingLocked && user ? false : realProfileComplete
 
   const hydrateFromServerSession = async (
     options?: { preferCookie?: boolean },
@@ -176,8 +290,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (data.profile || data.characters) {
           saveOnboardingSnapshot(data.user.username, data.profile || {}, data.characters || [])
         }
-        setUser(data.user)
-        setProfileComplete(Boolean(data.profileComplete))
+        setRealUser(data.user)
+        setRealProfileComplete(Boolean(data.profileComplete))
         return { user: data.user, profileComplete: Boolean(data.profileComplete) }
       } catch {
         return null
@@ -199,7 +313,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } else {
       const token = getSessionToken()
       if (token) setSessionToken(token)
-      if (!user && token) {
+      if (!realUser && token) {
         void hydrateFromServerSession()
       }
     }
@@ -208,37 +322,37 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   useEffect(() => {
-    if (user) {
-      localStorage.setItem('turx_auth_user', JSON.stringify(user))
+    if (realUser) {
+      localStorage.setItem('turx_auth_user', JSON.stringify(realUser))
     }
-  }, [user])
+  }, [realUser])
 
   const refreshProfileGate = async () => {
-    if (!user) {
-      setProfileComplete(true)
+    if (!realUser) {
+      setRealProfileComplete(true)
       return
     }
     if (!getSessionToken()) {
-      setProfileComplete(isOnboardingComplete(user.username))
+      setRealProfileComplete(isOnboardingComplete(realUser.username))
       return
     }
     try {
       const response = await fetch('/api/profile', { credentials: 'same-origin', headers: authHeaders() })
       const data = (await response.json().catch(() => ({}))) as { profileComplete?: boolean }
       if (response.ok && typeof data.profileComplete === 'boolean') {
-        setProfileComplete(data.profileComplete)
+        setRealProfileComplete(data.profileComplete)
         return
       }
     } catch {
       // fall back to local snapshot
     }
-    setProfileComplete(isOnboardingComplete(user.username))
+    setRealProfileComplete(isOnboardingComplete(realUser.username))
   }
 
   useEffect(() => {
-    if (user) void refreshProfileGate()
+    if (realUser) void refreshProfileGate()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.username])
+  }, [realUser?.username])
 
   const applyServerSession = async (response: Response) => {
     const data = (await response.json()) as {
@@ -252,8 +366,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (data.profile || data.characters) {
       saveOnboardingSnapshot(data.user.username, data.profile || {}, data.characters || [])
     }
-    setUser(data.user)
-    setProfileComplete(Boolean(data.profileComplete))
+    setRealUser(data.user)
+    setRealProfileComplete(Boolean(data.profileComplete))
     return 'ok' as const
   }
 
@@ -302,10 +416,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = () => {
     if (typeof window !== 'undefined') {
       localStorage.removeItem('turx_auth_user')
+      sessionStorage.removeItem(PREVIEW_STORAGE_KEY)
     }
     setSessionToken(null)
-    setUser(null)
-    setProfileComplete(true)
+    setRealUser(null)
+    setRealProfileComplete(true)
+    setPreviewRankState(null)
+    setPreviewOnboardingLockedState(false)
   }
 
   const signup = async (username: string, email: string, password: string) => {
@@ -337,17 +454,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (response.ok) {
       const data = (await response.json()) as { user?: UserAccount; token?: string }
       if (data.token) setSessionToken(data.token)
-      setUser(data.user || publicUser(stored))
+      setRealUser(data.user || publicUser(stored))
     } else {
-      setUser(publicUser(stored))
+      setRealUser(publicUser(stored))
     }
-    setProfileComplete(false)
+    setRealProfileComplete(false)
   }
 
   const updateUser = (username: string, email: string) => {
-    if (user) {
-      const updated = { ...user, username, email, role: roleForEmail(email) }
-      setUser(updated)
+    if (realUser) {
+      const updated = { ...realUser, username, email, role: roleForEmail(email) }
+      setRealUser(updated)
     }
   }
 
@@ -376,6 +493,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     <AuthContext.Provider
       value={{
         user,
+        realUser,
+        canPreviewRanks,
+        previewRank,
+        previewOnboardingLocked,
+        isPreviewMode,
+        setPreviewRank,
+        setPreviewOnboardingLocked,
+        clearPreviewRank,
         login,
         logout,
         signup,

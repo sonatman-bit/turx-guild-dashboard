@@ -1223,11 +1223,21 @@ interface AdminMainChangeRequestDto {
     }
   }, [activeTab])
 
+  const visibleAnonymousMessages = useMemo(
+    () => (isGm ? anonymousMessages : anonymousMessages.filter((m) => m.recipientScope !== 'GM_ONLY')),
+    [anonymousMessages, isGm],
+  )
+
+  const visibleAnonymousUnreadCount = useMemo(
+    () => (isGm ? anonymousUnreadCount : visibleAnonymousMessages.filter((m) => !m.isRead).length),
+    [isGm, anonymousUnreadCount, visibleAnonymousMessages],
+  )
+
   const filteredAnonymousMessages = useMemo(() => {
-    if (anonymousFilter === 'unread') return anonymousMessages.filter((m) => !m.isRead)
-    if (anonymousFilter === 'read') return anonymousMessages.filter((m) => m.isRead)
-    return anonymousMessages
-  }, [anonymousMessages, anonymousFilter])
+    if (anonymousFilter === 'unread') return visibleAnonymousMessages.filter((m) => !m.isRead)
+    if (anonymousFilter === 'read') return visibleAnonymousMessages.filter((m) => m.isRead)
+    return visibleAnonymousMessages
+  }, [visibleAnonymousMessages, anonymousFilter])
 
   const handleToggleAnonymousRead = async (msgId: string, markRead: boolean) => {
     setAnonymousBusyId(msgId)
@@ -1507,7 +1517,7 @@ interface AdminMainChangeRequestDto {
         </div>
       </div>
 
-      {anonymousUnreadCount > 0 && activeTab !== 'anonymous' && (
+      {visibleAnonymousUnreadCount > 0 && activeTab !== 'anonymous' && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-500/60 bg-gradient-to-r from-red-950/50 via-red-900/20 to-card px-4 py-3.5 shadow-[0_0_24px_rgba(239,68,68,0.16)]">
           <div className="flex items-center gap-3 min-w-0">
             <span className="relative flex size-9 shrink-0 items-center justify-center rounded-lg border border-red-400/50 bg-red-500/20 text-red-200">
@@ -1519,7 +1529,7 @@ interface AdminMainChangeRequestDto {
             </span>
             <div className="min-w-0">
               <p className="text-sm font-bold text-red-200">
-                {anonymousUnreadCount} Okunmamış Anonim Mesaj Var
+                {visibleAnonymousUnreadCount} Okunmamış Anonim Mesaj Var
               </p>
               <p className="text-xs text-silver/80">
                 Anonim Mesaj Kutusundan gönderilen yeni mesajlar GM Kontrol Panelinde okunmayı bekliyor.
@@ -1664,13 +1674,13 @@ interface AdminMainChangeRequestDto {
                 label: 'Anonim Mesajlar',
                 icon: MessageSquareLock,
                 count:
-                  anonymousUnreadCount > 0
-                    ? anonymousUnreadCount
-                    : anonymousMessages.length > 0
-                      ? anonymousMessages.length
+                  visibleAnonymousUnreadCount > 0
+                    ? visibleAnonymousUnreadCount
+                    : visibleAnonymousMessages.length > 0
+                      ? visibleAnonymousMessages.length
                       : null,
-                highlight: anonymousUnreadCount > 0,
-                urgent: anonymousUnreadCount > 0,
+                highlight: visibleAnonymousUnreadCount > 0,
+                urgent: visibleAnonymousUnreadCount > 0,
               },
               {
                 id: 'recruitment' as const,
@@ -3357,7 +3367,7 @@ interface AdminMainChangeRequestDto {
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              {anonymousUnreadCount > 0 && (
+              {visibleAnonymousUnreadCount > 0 && (
                 <GoldButton
                   type="button"
                   onClick={() => void handleMarkAllAnonymousRead()}
@@ -3365,7 +3375,7 @@ interface AdminMainChangeRequestDto {
                   className="text-xs py-1.5 px-3 cursor-pointer"
                 >
                   <CheckCheck className="size-3.5" />
-                  {anonymousMarkAllBusy ? 'İşaretleniyor...' : `Tümünü Okundu İşaretle (${anonymousUnreadCount})`}
+                  {anonymousMarkAllBusy ? 'İşaretleniyor...' : `Tümünü Okundu İşaretle (${visibleAnonymousUnreadCount})`}
                 </GoldButton>
               )}
               <GhostButton
@@ -3384,9 +3394,9 @@ interface AdminMainChangeRequestDto {
             <div className="flex flex-wrap items-center gap-1.5">
               {(
                 [
-                  { id: 'all' as const, label: 'Tümü', count: anonymousMessages.length },
-                  { id: 'unread' as const, label: 'Okunmamış', count: anonymousUnreadCount },
-                  { id: 'read' as const, label: 'Okunmuş', count: anonymousMessages.length - anonymousUnreadCount },
+                  { id: 'all' as const, label: 'Tümü', count: visibleAnonymousMessages.length },
+                  { id: 'unread' as const, label: 'Okunmamış', count: visibleAnonymousUnreadCount },
+                  { id: 'read' as const, label: 'Okunmuş', count: visibleAnonymousMessages.length - visibleAnonymousUnreadCount },
                 ]
               ).map((filterItem) => (
                 <button

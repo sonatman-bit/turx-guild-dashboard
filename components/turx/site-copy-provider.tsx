@@ -39,7 +39,7 @@ export function useSiteCopy() {
 }
 
 export function SiteCopyProvider({ children }: { children: React.ReactNode }) {
-  const { user } = useAuth()
+  const { user, isPreviewMode } = useAuth()
   const toast = useToast()
 
   const [overrides, setOverrides] = useState<Record<string, string>>({})
@@ -48,7 +48,12 @@ export function SiteCopyProvider({ children }: { children: React.ReactNode }) {
   const [searchQuery, setSearchQuery] = useState('')
   const [saving, setSaving] = useState(false)
 
-  const isGm = Boolean(user && (isGuildMasterEmail(user.email) || isGuildMasterRole(user.role)))
+  const isGm = Boolean(
+    user &&
+      (isPreviewMode
+        ? user.role === 'Guild Master'
+        : isGuildMasterEmail(user.email) || isGuildMasterRole(user.role)),
+  )
 
   const fetchLatestCopy = useCallback(async () => {
     try {

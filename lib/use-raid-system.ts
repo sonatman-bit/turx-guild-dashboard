@@ -1,6 +1,7 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useAuth } from '@/components/turx/auth-provider'
 import type { ArmoryRankColorId } from '@/lib/armory-ranks'
 import { authHeaders } from '@/lib/client-session'
 import type { WowClass } from '@/lib/guild-data'
@@ -10,6 +11,7 @@ import type {
   RaidRoleType,
   RaidSystemStore,
 } from '@/lib/raid-loot-system'
+import { canAccessAdminPanel } from '@/lib/turx-identity'
 
 export type GuildMainMember = {
   username: string
@@ -39,7 +41,8 @@ export type RaidSystemApiPayload = {
 }
 
 export function useRaidSystem(phaseId?: string) {
-  const [data, setData] = useState<RaidSystemApiPayload | null>(null)
+  const { user, isPreviewMode } = useAuth()
+  const [rawData, setRawData] = useState<RaidSystemApiPayload | null>(null)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -57,7 +60,7 @@ export function useRaidSystem(phaseId?: string) {
         })
         const json = (await res.json()) as RaidSystemApiPayload & { error?: string }
         if (!res.ok) throw new Error(json.error || 'Veriler yüklenemedi.')
-        setData(json)
+        setRawData(json)
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Bağlantı hatası.')
       } finally {
@@ -70,6 +73,43 @@ export function useRaidSystem(phaseId?: string) {
   useEffect(() => {
     void refresh(false)
   }, [refresh])
+
+  const data = useMemo<RaidSystemApiPayload | null>(() => {
+    if (!rawData || !isPreviewMode) return rawData
+    const previewIsGm = user?.role === 'Guild Master'
+    const previewIsOfficer = previewIsGm || canAccessAdminPanel(user?.role)
+
+    if (!user) {
+      return {
+        ...rawData,
+        isGm: false,
+        isOfficer: false,
+        raidSystem: rawData.raidSystem
+          ? {
+              ...rawData.raidSystem,
+              events: [],
+              lootItems: [],
+              boeLogs: [],
+              bopRecipes: [],
+              adjustments: [],
+              roadmapAcks: rawData.raidSystem.roadmapAcks.map(() => ({
+                username: '',
+                characterName: '',
+                acknowledgedAt: '',
+              })),
+            }
+          : undefined,
+        attendanceLeaderboard: [],
+        guildMembers: [],
+      }
+    }
+
+    return {
+      ...rawData,
+      isGm: previewIsGm,
+      isOfficer: previewIsOfficer,
+    }
+  }, [rawData, isPreviewMode, user])
 
   const postAction = useCallback(
     async (payload: Record<string, unknown>) => {

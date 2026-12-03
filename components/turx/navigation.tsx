@@ -25,6 +25,7 @@ import { isEditablePageId } from '@/lib/site-copy'
 import { canAccessAdminPanel } from '@/lib/turx-identity'
 import { TurxLogo } from './logo'
 import { AuthNavbarWidget, useAuth } from './auth-provider'
+import { RankPreviewTrigger } from './rank-preview-controls'
 import { useSiteCopy } from './site-copy-provider'
 
 export type TabId =
@@ -406,7 +407,8 @@ export function Header({
           </span>
         </div>
 
-        <div className="ml-auto flex items-center gap-3">
+        <div className="ml-auto flex items-center gap-2.5">
+          <RankPreviewTrigger />
           <AuthNavbarWidget
             onNavigate={onSelect}
             onUnreadAnonymousCountChange={onUnreadAnonymousCountChange}

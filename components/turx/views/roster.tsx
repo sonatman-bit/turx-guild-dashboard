@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { ArmoryRankColorId } from '@/lib/armory-ranks'
 import { authHeaders } from '@/lib/client-session'
 import { CLASS_COLORS, type WowClass } from '@/lib/guild-data'
+import { canAccessAdminPanel } from '@/lib/turx-identity'
 import { cn } from '@/lib/utils'
 import { classIconUrl, type ArmorySnapshot } from '@/lib/wow-armory'
 import { useAuth, type GuildRank } from '../auth-provider'
@@ -222,7 +223,7 @@ function HiddenBadge({ label = 'Gizli' }: { label?: string }) {
 }
 
 export function RosterView() {
-  const { user } = useAuth()
+  const { user, isPreviewMode } = useAuth()
   const { copy } = useSiteCopy()
 
   const [query, setQuery] = useState('')
@@ -257,8 +258,15 @@ export function RosterView() {
             publicModules?: { attendance?: boolean }
             attendanceLeaderboard?: { username: string; totalPoints: number }[]
           }
-          if (!response.ok || cancelled || data.locked) return
-          if (!data.isOfficer && !data.publicModules?.attendance) return
+          if (!response.ok || cancelled || data.locked) {
+            if (!cancelled) setPointsByUser(null)
+            return
+          }
+          const effectiveOfficer = isPreviewMode ? canAccessAdminPanel(user.role) : Boolean(data.isOfficer)
+          if (!effectiveOfficer && !data.publicModules?.attendance) {
+            setPointsByUser(null)
+            return
+          }
           const map = new Map<string, number>()
           for (const row of data.attendanceLeaderboard || []) {
             map.set(row.username.toLowerCase(), row.totalPoints)
@@ -271,7 +279,7 @@ export function RosterView() {
     return () => {
       cancelled = true
     }
-  }, [user?.username])
+  }, [user?.username, user?.role, isPreviewMode])
 
   const rosterMembers = defaultMembers
 

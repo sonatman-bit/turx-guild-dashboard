@@ -143,6 +143,7 @@ export type PublicModuleFlags = {
   attendance: boolean
   roadmap: boolean
   bank: boolean
+  strategy: boolean
 }
 
 export type RaiderTargetSlot = {
@@ -1698,6 +1699,7 @@ export function defaultRaidSystemStore(): RaidSystemStore {
         attendance: false,
         roadmap: false,
         bank: false,
+        strategy: false,
       },
       activePhaseId: 'phase-1',
       pointRules: { ...DEFAULT_POINT_RULES },
@@ -1769,6 +1771,7 @@ export function normalizeRaidSystemStore(raw?: Partial<RaidSystemStore> | null):
       attendance: Boolean(rawSettings.publicModules?.attendance),
       roadmap: Boolean(rawSettings.publicModules?.roadmap),
       bank: Boolean(rawSettings.publicModules?.bank),
+      strategy: Boolean(rawSettings.publicModules?.strategy),
     },
     activePhaseId: rawSettings.activePhaseId || defaults.settings.activePhaseId,
     pointRules: isLegacyDefaultPointRules

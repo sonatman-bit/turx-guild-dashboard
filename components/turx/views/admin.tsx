@@ -432,8 +432,9 @@ export function AdminDashboardView() {
         attendance: openAll,
         roadmap: openAll,
         bank: openAll,
+        strategy: openAll,
       },
-      openAll ? 'Tüm yeni Raid & Loot modülleri canlıya alındı!' : 'Tüm modüller Beta (GM & Officer) moduna alındı.',
+      openAll ? 'Tüm modüller canlıya alındı!' : 'Tüm modüller Beta (GM & Officer) moduna alındı.',
     )
   }
 
@@ -1595,13 +1596,14 @@ interface AdminMainChangeRequestDto {
             Kapalı olan üye modülleri sol menüde yalnızca <strong>GM ve Officerlar</strong> tarafından görülür. Açtığınız modüller yalnızca giriş yapmış TURX guild üyelerine görünür (Road Map herkese açıktır).
           </p>
 
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
             {(
               [
                 ['raidSignup', 'Raid Kayıt', 'İmza takvimi, çoklu roster ve konfirmasyon'],
                 ['loot', 'Loot Sistemi', 'Şeffaf öncelik sıraları, BoE ve BoP tarifler'],
                 ['attendance', 'Devam Takibi', 'Puan sıralaması ve 1 Ocak 40-Man hedefi'],
                 ['bank', 'Guild Bank', 'Malzeme talebi ve lonca banka defteri'],
+                ['strategy', 'Strateji Merkezi', 'Boss taktikleri, attunement ve WeakAura'],
               ] as const
             ).map(([key, title, desc]) => {
               const isPublic = publicModules[key]

@@ -292,6 +292,134 @@ function ConfirmDot({ status, published }: { status: RaidEventSignup['confirmSta
   return <span className="shrink-0 text-[10px] text-muted-foreground/75">İmzalı</span>
 }
 
+/** Pulsing amber warning beacon indicating a player was included with their Off-Spec */
+function OffSpecWarningLight({ title, size = 'sm' }: { title?: string; size?: 'sm' | 'md' }) {
+  const dim = size === 'md' ? 'size-3' : 'size-2.5'
+  return (
+    <span
+      className={cn('relative inline-flex shrink-0 items-center justify-center', dim)}
+      title={title || 'Off-Spec ile raide dahil edildi'}
+      aria-label={title || 'Off-Spec ile raide dahil edildi'}
+    >
+      <span className="absolute inline-flex size-full animate-ping rounded-full bg-amber-400 opacity-90" />
+      <span className={cn('relative inline-flex rounded-full bg-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.95)]', dim)} />
+    </span>
+  )
+}
+
+/** Row 2: Main Spec + Off-Spec selector/indicator with glowing warning light when Off-Spec is active */
+function SignupSpecRow({
+  signup,
+  offSpecInfo,
+  isOfficer,
+  canEdit,
+  busy,
+  onToggleOffSpec,
+  trailing,
+}: {
+  signup: RaidEventSignup
+  offSpecInfo?: OffSpecMeta | null
+  isOfficer: boolean
+  canEdit: boolean
+  busy: boolean
+  onToggleOffSpec?: (signup: RaidEventSignup) => void
+  trailing?: React.ReactNode
+}) {
+  const mainSpecLabel = signup.mainSpec || (!signup.isOffSpec ? signup.spec : null) || signup.spec
+  const mainRoleKey = signup.mainRole || (!signup.isOffSpec ? signup.role : null) || signup.role
+  const offSpecLabel =
+    offSpecInfo?.offSpec || signup.offSpec || (signup.isOffSpec ? signup.spec : null)
+  const offRoleKey = offSpecInfo?.offRole || (signup.isOffSpec ? signup.role : null)
+  const hasDistinctOffSpec = Boolean(
+    offSpecLabel && offSpecLabel.trim().toLowerCase() !== mainSpecLabel.trim().toLowerCase(),
+  )
+  const canToggleOs = Boolean(
+    isOfficer && canEdit && onToggleOffSpec && (offSpecInfo || signup.isOffSpec || hasDistinctOffSpec),
+  )
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
+      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+        {canToggleOs && signup.isOffSpec ? (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => onToggleOffSpec!(signup)}
+            title={`Ana Spec'e geri döndür: ${mainSpecLabel} (${ROLE_META[mainRoleKey].label})`}
+            className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-border/50 bg-[#06101c] px-1.5 py-0.5 text-[10px] text-muted-foreground/70 line-through transition hover:border-neon/50 hover:text-silver hover:no-underline disabled:cursor-default disabled:opacity-50"
+          >
+            <span>
+              {mainSpecLabel} · {ROLE_META[mainRoleKey].label.split(' ')[0]}
+            </span>
+          </button>
+        ) : (
+          <span
+            className={cn(
+              'inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-medium',
+              signup.isOffSpec
+                ? 'border-border/40 bg-transparent text-muted-foreground/60 line-through'
+                : 'border-border/60 bg-white/[0.04] text-silver',
+            )}
+          >
+            {mainSpecLabel} · {ROLE_META[mainRoleKey].label.split(' ')[0]}
+          </span>
+        )}
+
+        {(hasDistinctOffSpec || signup.isOffSpec) &&
+          (canToggleOs ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => onToggleOffSpec!(signup)}
+              title={
+                signup.isOffSpec
+                  ? `OFF-SPEC AKTİF (${signup.spec}) — Tıklayarak Ana Spec'e (${mainSpecLabel}) döndür`
+                  : `Tıklayarak oyuncuyu Off-Spec (${offSpecLabel}) ile raide dahil et`
+              }
+              className={cn(
+                'inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-2 py-0.5 text-[10px] font-bold transition disabled:cursor-default disabled:opacity-50',
+                signup.isOffSpec
+                  ? 'border-amber-400/85 bg-amber-500/20 text-amber-200 shadow-[0_0_14px_rgba(251,191,36,0.38)] hover:bg-amber-500/30'
+                  : 'border-purple-400/35 bg-purple-500/[0.08] text-purple-200/90 hover:border-amber-400/75 hover:bg-amber-500/15 hover:text-amber-200',
+              )}
+            >
+              {signup.isOffSpec && (
+                <OffSpecWarningLight title={`Off-Spec ile dahil edildi (${signup.spec})`} />
+              )}
+              <span>
+                {signup.isOffSpec ? `Off-Spec: ${signup.spec}` : `OS: ${offSpecLabel}`}
+                {offRoleKey ? ` · ${ROLE_META[offRoleKey].label.split(' ')[0]}` : ''}
+              </span>
+            </button>
+          ) : (
+            <span
+              title={
+                signup.isOffSpec
+                  ? `OFF-SPEC UYARISI: Bu raide Off-Spec (${signup.spec}) ile dahil edildi! (Ana Spec: ${mainSpecLabel})`
+                  : `Off-Spec: ${offSpecLabel}`
+              }
+              className={cn(
+                'inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[10px]',
+                signup.isOffSpec
+                  ? 'border-amber-400/85 bg-amber-500/20 font-bold text-amber-200 shadow-[0_0_14px_rgba(251,191,36,0.38)]'
+                  : 'border-border/50 bg-white/[0.02] text-muted-foreground/80',
+              )}
+            >
+              {signup.isOffSpec && (
+                <OffSpecWarningLight title={`Off-Spec ile dahil edildi (${signup.spec})`} />
+              )}
+              <span>
+                {signup.isOffSpec ? `Off-Spec: ${signup.spec}` : `OS: ${offSpecLabel}`}
+                {offRoleKey ? ` · ${ROLE_META[offRoleKey].label.split(' ')[0]}` : ''}
+              </span>
+            </span>
+          ))}
+      </div>
+      {trailing}
+    </div>
+  )
+}
+
 /** Compact assignment control that NEVER stretches cards or truncates character names */
 function CompactAssignControl({
   signup,
@@ -324,13 +452,14 @@ function CompactAssignControl({
           : `Tek tıkla Off-Spec'e geçir: ${offSpecInfo!.offSpec} (${ROLE_META[offSpecInfo!.offRole].label})`
       }
       className={cn(
-        'cursor-pointer rounded border px-1.5 py-0.5 text-[10px] font-bold transition disabled:cursor-default disabled:opacity-50',
+        'inline-flex cursor-pointer items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-bold transition disabled:cursor-default disabled:opacity-50',
         signup.isOffSpec
-          ? 'border-purple-400/75 bg-purple-500/25 text-purple-200 shadow-[0_0_8px_rgba(168,85,247,0.3)] hover:bg-purple-500/35'
-          : 'border-border/70 bg-[#081524] text-muted-foreground hover:border-purple-400/60 hover:bg-purple-500/10 hover:text-purple-200',
+          ? 'border-amber-400/80 bg-amber-500/20 text-amber-200 shadow-[0_0_10px_rgba(251,191,36,0.35)] hover:bg-amber-500/30'
+          : 'border-border/70 bg-[#081524] text-muted-foreground hover:border-amber-400/65 hover:bg-amber-500/10 hover:text-amber-200',
       )}
     >
-      {signup.isOffSpec ? 'OS ✓' : 'OS'}
+      {signup.isOffSpec && <OffSpecWarningLight />}
+      <span>{signup.isOffSpec ? 'OS ✓' : 'OS'}</span>
     </button>
   ) : null
 
@@ -349,7 +478,7 @@ function CompactAssignControl({
 
   if (event.rosters.length <= 2) {
     return (
-      <div className="inline-flex shrink-0 items-center gap-1">
+      <div className="flex flex-wrap items-center gap-1">
         {offSpecBtn}
         {event.rosters.map((r, idx) => {
           const active = signup.assignment === r.id
@@ -402,7 +531,7 @@ function CompactAssignControl({
   }
 
   return (
-    <div className="inline-flex shrink-0 items-center gap-1">
+    <div className="flex flex-wrap items-center gap-1">
       {offSpecBtn}
       <div className="relative inline-flex shrink-0 items-center">
         <ArrowRightLeft className="pointer-events-none absolute left-2 size-3 text-muted-foreground/75" />
@@ -1355,6 +1484,27 @@ export function RaidSignupView() {
         }
       >
         <div className="space-y-3">
+          {(() => {
+            const myConfirmEntry = confirmModalEvent?.signups.find(
+              (s) => user?.username && s.username.toLowerCase() === user.username.toLowerCase(),
+            )
+            if (!myConfirmEntry?.isOffSpec) return null
+            return (
+              <div className="flex items-start gap-2.5 rounded-xl border border-amber-400/80 bg-gradient-to-r from-amber-500/20 via-amber-500/10 to-[#091626] p-3 text-xs text-amber-100 shadow-[0_0_20px_rgba(251,191,36,0.22)]">
+                <OffSpecWarningLight size="md" title="Off-Spec ile raide dahil edildin!" />
+                <div className="min-w-0">
+                  <p className="font-bold tracking-wide text-amber-200 uppercase">
+                    Off-Spec Uyarısı — {myConfirmEntry.spec} ({ROLE_META[myConfirmEntry.role].label})
+                  </p>
+                  <p className="mt-0.5 leading-relaxed text-amber-100/90">
+                    Yetkililer bu raide <strong>Off-Spec</strong>&apos;in ile dahil edilmeni istedi
+                    {myConfirmEntry.mainSpec ? ` (Ana Spec: ${myConfirmEntry.mainSpec})` : ''}. Hazırlıklarını ve
+                    consumable&apos;larını <strong>{myConfirmEntry.spec}</strong> için yapmayı unutma!
+                  </p>
+                </div>
+              </div>
+            )
+          })()}
           {(
             [
               ['onTime15m', 'Raid saatinden 15 dakika önce (20:45) raid alanında hazır olacağım.'],
@@ -1919,6 +2069,15 @@ function EventWorkspace({
                 {myEntry.confirmStatus === 'DECLINED_EXCUSED' && (
                   <Badge className="border-rose-500/40 bg-rose-500/15 text-rose-300">Mazeretli İptal</Badge>
                 )}
+                {myEntry.isOffSpec && (
+                  <span
+                    className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/85 bg-amber-500/20 px-2.5 py-0.5 text-[11px] font-bold text-amber-200 shadow-[0_0_16px_rgba(251,191,36,0.38)]"
+                    title={`Yetkililer bu raide Off-Spec (${myEntry.spec}) ile katılmanı istedi`}
+                  >
+                    <OffSpecWarningLight title="Off-Spec ile raide dahil edildin!" />
+                    OFF-SPEC: {myEntry.spec}
+                  </span>
+                )}
               </div>
             ) : isBelowLevel60 ? (
               <span className="flex items-center gap-1.5 text-amber-300">
@@ -1992,6 +2151,23 @@ function EventWorkspace({
             )}
           </div>
         </div>
+
+        {/* Dedicated Player Off-Spec Alert Banner (Impossible to Miss) */}
+        {myEntry?.isOffSpec && (
+          <div className="mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-amber-400/80 bg-gradient-to-r from-amber-500/20 via-amber-500/10 to-[#071422] px-4 py-3 shadow-[0_0_24px_rgba(251,191,36,0.22)]">
+            <OffSpecWarningLight size="md" title="Off-Spec ile raide dahil edildin!" />
+            <div className="min-w-0 flex-1 text-xs">
+              <p className="font-bold tracking-wide text-amber-200 uppercase">
+                Dikkat: Bu Raide Off-Spec ({myEntry.spec} · {ROLE_META[myEntry.role].label}) İle Dahil Edildin!
+              </p>
+              <p className="mt-0.5 leading-relaxed text-amber-100/85">
+                Yetkililer raid kadrosunda seni <strong>{myEntry.spec}</strong> olarak görevlendirdi
+                {myEntry.mainSpec ? ` (Ana Spec: ${myEntry.mainSpec})` : ''}. Talent, ekipman ve consumable
+                hazırlıklarını bu spece göre yapmayı unutma.
+              </p>
+            </div>
+          </div>
+        )}
 
         {/* Sub-Toolbar: Roster Filter Pills + Officer Controls */}
         {(event.rosters.length > 1 || isOfficer) && (
@@ -2090,9 +2266,127 @@ function EventWorkspace({
         )}
       </Panel>
 
-      {/* Mode 1: Full-Width 4-Role Column Raid Board + Spacious Bottom Pool & Bench */}
+      {/* Mode 1: Vertical Flow -> İmza Havuzu -> Raid Takımları -> Yedek (Bench) */}
       {viewMode === 'rosters' && (
         <div className="space-y-5">
+          {/* 1. Full-Width Signup Pool (İmza Havuzu) */}
+          <Panel className="border-neon/25 p-4">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h3 className="flex items-center gap-2 font-display text-sm font-bold text-neon">
+                <Users className="size-4" /> İmza Havuzu (Atama Bekleyen)
+              </h3>
+              <div className="flex items-center gap-2">
+                {isOfficer && (
+                  <span className="hidden text-[11px] text-muted-foreground sm:inline">
+                    Off-Spec butonuna tıklayarak oyuncuyu Off-Spec ile işaretleyebilirsin
+                  </span>
+                )}
+                <Badge className="border-neon/35 bg-neon/10 text-neon">{poolSignups.length}</Badge>
+              </div>
+            </div>
+            {poolSignups.length === 0 ? (
+              <p className="py-4 text-center text-xs text-muted-foreground">
+                Havuzda bekleyen imza yok.
+              </p>
+            ) : (
+              <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                {poolSignups.map((s) => {
+                  const rk = rankByUser.get(s.username.toLowerCase())
+                  const pts = pointsByUser.get(s.username.toLowerCase()) ?? 0
+                  const conflicts = getSameWeekConflicts(event, allEvents, s.username)
+                  const osInfo = offSpecByUser.get(s.username.toLowerCase()) || null
+                  return (
+                    <div
+                      key={s.id}
+                      className={cn(
+                        'flex min-w-0 flex-col gap-2 rounded-lg border p-3 text-xs transition',
+                        s.isOffSpec
+                          ? 'border-amber-400/75 bg-gradient-to-br from-amber-500/[0.11] via-[#091626] to-[#071422] shadow-[0_0_18px_rgba(251,191,36,0.16)]'
+                          : conflicts.some((c) => c.severity === 'assigned')
+                            ? 'border-amber-400/50 bg-amber-500/[0.04]'
+                            : 'border-border/70 bg-[#071422]',
+                      )}
+                    >
+                      {/* Row 1: Name + Rank + Points */}
+                      <div className="flex min-w-0 items-center justify-between gap-2">
+                        <span className="flex min-w-0 items-center gap-1.5">
+                          {s.isOffSpec && (
+                            <OffSpecWarningLight title={`Off-Spec ile dahil edildi (${s.spec})`} />
+                          )}
+                          <span
+                            className="truncate font-bold"
+                            style={{ color: CLASS_COLORS[s.wowClass] || '#fff' }}
+                            title={s.characterName}
+                          >
+                            {s.characterName}
+                          </span>
+                          {s.level < 60 && (
+                            <span className="shrink-0 text-[10px] font-semibold text-amber-300">
+                              Lv{s.level}
+                            </span>
+                          )}
+                        </span>
+                        <span className="inline-flex shrink-0 items-center gap-1">
+                          {rk && (
+                            <RankPill label={rk.label} color={rk.color} armoryRankId={rk.armoryRankId} />
+                          )}
+                          <PointsPill points={pts} />
+                        </span>
+                      </div>
+
+                      {/* Row 2: Main Spec & Off-Spec Selector / Warning Light */}
+                      <SignupSpecRow
+                        signup={s}
+                        offSpecInfo={osInfo}
+                        isOfficer={isOfficer}
+                        canEdit={event.status !== 'ARCHIVED'}
+                        busy={busy}
+                        onToggleOffSpec={onToggleOffSpec}
+                        trailing={
+                          !isOfficer ? (
+                            <ConfirmDot
+                              status={s.confirmStatus}
+                              published={event.status === 'ROSTERS_PUBLISHED'}
+                            />
+                          ) : undefined
+                        }
+                      />
+
+                      {conflicts.length > 0 && (
+                        <div className="flex items-start gap-1 rounded border border-amber-500/30 bg-amber-500/10 px-2 py-1 text-[10px] text-amber-200">
+                          <AlertTriangle className="mt-0.5 size-3 shrink-0 text-amber-400" />
+                          <span>
+                            Aynı hafta: {conflicts.map((c) => `${c.dayLabel} (${c.assignmentLabel})`).join(', ')}
+                          </span>
+                        </div>
+                      )}
+
+                      {/* Row 3: OS · G1 · G2 · Bench · Delete */}
+                      {isOfficer && (
+                        <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-border/50 pt-2">
+                          <ConfirmDot
+                            status={s.confirmStatus}
+                            published={event.status === 'ROSTERS_PUBLISHED'}
+                          />
+                          <CompactAssignControl
+                            signup={s}
+                            event={event}
+                            busy={busy}
+                            onAssign={onAssign}
+                            onRemove={onRemoveSignup}
+                            offSpecInfo={osInfo}
+                            onToggleOffSpec={onToggleOffSpec}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </Panel>
+
+          {/* 2. Raid Teams (Raid Takımları — 4-Role Columns) */}
           {visibleRosters.map((roster, rosterIndex) => {
             const members = event.signups.filter((s) => s.assignment === roster.id)
             const confirmedCount = members.filter((m) => m.confirmStatus === 'CONFIRMED').length
@@ -2285,45 +2579,39 @@ function EventWorkspace({
                               const rk = rankByUser.get(s.username.toLowerCase())
                               const pts = pointsByUser.get(s.username.toLowerCase()) ?? 0
                               const conflicts = getSameWeekConflicts(event, allEvents, s.username)
+                              const osInfo = offSpecByUser.get(s.username.toLowerCase()) || null
                               return (
                                 <div
                                   key={s.id}
                                   className={cn(
-                                    'rounded-lg border px-3 py-2 transition',
-                                    conflicts.some((c) => c.severity === 'assigned')
-                                      ? 'border-amber-400/50 bg-amber-500/[0.05]'
-                                      : 'border-border/65 bg-[#0a1a2c] hover:border-border',
+                                    'flex min-w-0 flex-col gap-2 rounded-lg border px-3 py-2.5 transition',
+                                    s.isOffSpec
+                                      ? 'border-amber-400/75 bg-gradient-to-br from-amber-500/[0.12] via-[#0b1b2d] to-[#0a1a2c] shadow-[0_0_16px_rgba(251,191,36,0.18)]'
+                                      : conflicts.some((c) => c.severity === 'assigned')
+                                        ? 'border-amber-400/50 bg-amber-500/[0.05]'
+                                        : 'border-border/65 bg-[#0a1a2c] hover:border-border',
                                   )}
                                 >
-                                  <div className="flex items-center justify-between gap-2">
-                                    <span
-                                      className="truncate text-xs font-bold"
-                                      style={{ color: CLASS_COLORS[s.wowClass] || '#fff' }}
-                                      title={s.characterName}
-                                    >
-                                      {s.characterName}
-                                    </span>
-                                    <ConfirmDot
-                                      status={s.confirmStatus}
-                                      published={event.status === 'ROSTERS_PUBLISHED'}
-                                    />
-                                  </div>
-                                  <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
-                                    <span className="inline-flex flex-wrap items-center gap-1 text-muted-foreground">
-                                      <span>{s.spec}</span>
+                                  {/* Row 1: Name + Rank + Points */}
+                                  <div className="flex min-w-0 items-center justify-between gap-2">
+                                    <span className="flex min-w-0 items-center gap-1.5">
                                       {s.isOffSpec && (
-                                        <span
-                                          className="rounded border border-purple-400/50 bg-purple-500/15 px-1 py-0.2 text-[9px] font-bold uppercase tracking-wide text-purple-200"
-                                          title={`Bu raid için Off-Spec atandı${s.mainSpec ? ` (Ana Spec: ${s.mainSpec})` : ''}`}
-                                        >
-                                          Off-Spec
+                                        <OffSpecWarningLight title={`Off-Spec ile dahil edildi (${s.spec})`} />
+                                      )}
+                                      <span
+                                        className="truncate text-xs font-bold"
+                                        style={{ color: CLASS_COLORS[s.wowClass] || '#fff' }}
+                                        title={s.characterName}
+                                      >
+                                        {s.characterName}
+                                      </span>
+                                      {s.level < 60 && (
+                                        <span className="shrink-0 text-[10px] font-semibold text-amber-300">
+                                          Lv{s.level}
                                         </span>
                                       )}
-                                      {s.level < 60 && (
-                                        <span className="text-amber-300">· Lv{s.level}</span>
-                                      )}
                                     </span>
-                                    <span className="inline-flex items-center gap-1">
+                                    <span className="inline-flex shrink-0 items-center gap-1">
                                       {rk && (
                                         <RankPill
                                           label={rk.label}
@@ -2334,13 +2622,32 @@ function EventWorkspace({
                                       <PointsPill points={pts} />
                                     </span>
                                   </div>
+
+                                  {/* Row 2: Main Spec & Off-Spec Selector / Warning Light */}
+                                  <SignupSpecRow
+                                    signup={s}
+                                    offSpecInfo={osInfo}
+                                    isOfficer={isOfficer}
+                                    canEdit={event.status !== 'ARCHIVED'}
+                                    busy={busy}
+                                    onToggleOffSpec={onToggleOffSpec}
+                                    trailing={
+                                      !isOfficer ? (
+                                        <ConfirmDot
+                                          status={s.confirmStatus}
+                                          published={event.status === 'ROSTERS_PUBLISHED'}
+                                        />
+                                      ) : undefined
+                                    }
+                                  />
+
                                   {s.confirmStatus === 'DECLINED_EXCUSED' && s.declineReason && (
-                                    <p className="mt-1 text-[10px] text-rose-300/90">
+                                    <p className="text-[10px] text-rose-300/90">
                                       Mazeret: {s.declineReason}
                                     </p>
                                   )}
                                   {conflicts.length > 0 && (
-                                    <div className="mt-1.5 flex items-start gap-1 rounded border border-amber-500/30 bg-amber-500/10 px-2 py-1 text-[10px] text-amber-200">
+                                    <div className="flex items-start gap-1 rounded border border-amber-500/30 bg-amber-500/10 px-2 py-1 text-[10px] text-amber-200">
                                       <AlertTriangle className="mt-0.5 size-3 shrink-0 text-amber-400" />
                                       <span>
                                         Aynı hafta:{' '}
@@ -2350,15 +2657,21 @@ function EventWorkspace({
                                       </span>
                                     </div>
                                   )}
+
+                                  {/* Row 3: Officer Controls */}
                                   {isOfficer && (
-                                    <div className="mt-2 flex justify-end border-t border-border/40 pt-1.5">
+                                    <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-border/40 pt-1.5">
+                                      <ConfirmDot
+                                        status={s.confirmStatus}
+                                        published={event.status === 'ROSTERS_PUBLISHED'}
+                                      />
                                       <CompactAssignControl
                                         signup={s}
                                         event={event}
                                         busy={busy}
                                         onAssign={onAssign}
                                         onRemove={onRemoveSignup}
-                                        offSpecInfo={offSpecByUser.get(s.username.toLowerCase()) || null}
+                                        offSpecInfo={osInfo}
                                         onToggleOffSpec={onToggleOffSpec}
                                       />
                                     </div>
@@ -2376,36 +2689,45 @@ function EventWorkspace({
             )
           })}
 
-          {/* Full-Width Bottom Strips for Signup Pool & Bench */}
-          <div className="grid gap-4 lg:grid-cols-2">
-            <Panel className="border-neon/25 p-4">
-              <div className="mb-3 flex items-center justify-between">
-                <h3 className="flex items-center gap-2 font-display text-sm font-bold text-neon">
-                  <Users className="size-4" /> İmza Havuzu (Atama Bekleyen)
-                </h3>
-                <Badge className="border-neon/35 bg-neon/10 text-neon">{poolSignups.length}</Badge>
-              </div>
-              {poolSignups.length === 0 ? (
-                <p className="py-4 text-center text-xs text-muted-foreground">
-                  Havuzda bekleyen imza yok.
-                </p>
-              ) : (
-                <div className="grid gap-2 sm:grid-cols-2">
-                  {poolSignups.map((s) => {
-                    const rk = rankByUser.get(s.username.toLowerCase())
-                    const pts = pointsByUser.get(s.username.toLowerCase()) ?? 0
-                    const conflicts = getSameWeekConflicts(event, allEvents, s.username)
-                    return (
-                      <div
-                        key={s.id}
-                        className={cn(
-                          'rounded-lg border p-2.5 text-xs',
-                          conflicts.some((c) => c.severity === 'assigned')
+          {/* 3. Full-Width Bench (Yedek) */}
+          <Panel className="border-cyan-500/25 p-4">
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className="flex items-center gap-2 font-display text-sm font-bold text-cyan-300">
+                <UserMinus className="size-4" /> Yedek / Bench (Hazır = +{rules.benchReadyPoints ?? 6}p)
+              </h3>
+              <Badge className="border-cyan-500/35 bg-cyan-500/10 text-cyan-300">
+                {benchSignups.length}
+              </Badge>
+            </div>
+            {benchSignups.length === 0 ? (
+              <p className="py-4 text-center text-xs text-muted-foreground">
+                Henüz bench atanmadı.
+              </p>
+            ) : (
+              <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                {benchSignups.map((s) => {
+                  const rk = rankByUser.get(s.username.toLowerCase())
+                  const pts = pointsByUser.get(s.username.toLowerCase()) ?? 0
+                  const conflicts = getSameWeekConflicts(event, allEvents, s.username)
+                  const osInfo = offSpecByUser.get(s.username.toLowerCase()) || null
+                  return (
+                    <div
+                      key={s.id}
+                      className={cn(
+                        'flex min-w-0 flex-col gap-2 rounded-lg border p-3 text-xs transition',
+                        s.isOffSpec
+                          ? 'border-amber-400/75 bg-gradient-to-br from-amber-500/[0.11] via-[#091626] to-[#071422] shadow-[0_0_18px_rgba(251,191,36,0.16)]'
+                          : conflicts.some((c) => c.severity === 'assigned')
                             ? 'border-amber-400/50 bg-amber-500/[0.04]'
                             : 'border-border/70 bg-[#071422]',
-                        )}
-                      >
-                        <div className="flex items-center justify-between gap-2">
+                      )}
+                    >
+                      {/* Row 1: Name + Rank + Points */}
+                      <div className="flex min-w-0 items-center justify-between gap-2">
+                        <span className="flex min-w-0 items-center gap-1.5">
+                          {s.isOffSpec && (
+                            <OffSpecWarningLight title={`Off-Spec ile dahil edildi (${s.spec})`} />
+                          )}
                           <span
                             className="truncate font-bold"
                             style={{ color: CLASS_COLORS[s.wowClass] || '#fff' }}
@@ -2413,149 +2735,71 @@ function EventWorkspace({
                           >
                             {s.characterName}
                           </span>
-                          <span className="inline-flex shrink-0 items-center gap-1">
-                            {rk && (
-                              <RankPill label={rk.label} color={rk.color} armoryRankId={rk.armoryRankId} />
-                            )}
-                            <PointsPill points={pts} />
-                          </span>
-                        </div>
-                        <div className="mt-1.5 flex items-center justify-between gap-2">
-                          <span className="inline-flex flex-wrap items-center gap-1 text-[11px] text-muted-foreground">
-                            <span>
-                              {s.spec} · {ROLE_META[s.role].label.split(' ')[0]}
+                          {s.level < 60 && (
+                            <span className="shrink-0 text-[10px] font-semibold text-amber-300">
+                              Lv{s.level}
                             </span>
-                            {s.isOffSpec && (
-                              <span
-                                className="rounded border border-purple-400/50 bg-purple-500/15 px-1 text-[9px] font-bold uppercase text-purple-200"
-                                title={`Bu raid için Off-Spec atandı${s.mainSpec ? ` (Ana Spec: ${s.mainSpec})` : ''}`}
-                              >
-                                Off-Spec
-                              </span>
-                            )}
-                            {s.level < 60 && <span className="text-amber-300">· Lv{s.level}</span>}
-                          </span>
-                          {isOfficer ? (
-                            <CompactAssignControl
-                              signup={s}
-                              event={event}
-                              busy={busy}
-                              onAssign={onAssign}
-                              onRemove={onRemoveSignup}
-                              offSpecInfo={offSpecByUser.get(s.username.toLowerCase()) || null}
-                              onToggleOffSpec={onToggleOffSpec}
-                            />
-                          ) : (
-                            <ConfirmDot
-                              status={s.confirmStatus}
-                              published={event.status === 'ROSTERS_PUBLISHED'}
-                            />
                           )}
-                        </div>
-                        {conflicts.length > 0 && (
-                          <div className="mt-1.5 flex items-start gap-1 text-[10px] text-amber-300">
-                            <AlertTriangle className="mt-0.5 size-3 shrink-0" />
-                            <span>
-                              Aynı hafta: {conflicts.map((c) => `${c.dayLabel} (${c.assignmentLabel})`).join(', ')}
-                            </span>
-                          </div>
-                        )}
+                        </span>
+                        <span className="inline-flex shrink-0 items-center gap-1">
+                          {rk && (
+                            <RankPill label={rk.label} color={rk.color} armoryRankId={rk.armoryRankId} />
+                          )}
+                          <PointsPill points={pts} />
+                        </span>
                       </div>
-                    )
-                  })}
-                </div>
-              )}
-            </Panel>
 
-            <Panel className="border-cyan-500/25 p-4">
-              <div className="mb-3 flex items-center justify-between">
-                <h3 className="flex items-center gap-2 font-display text-sm font-bold text-cyan-300">
-                  <UserMinus className="size-4" /> Yedek / Bench (Hazır = +{rules.benchReadyPoints ?? 6}p)
-                </h3>
-                <Badge className="border-cyan-500/35 bg-cyan-500/10 text-cyan-300">
-                  {benchSignups.length}
-                </Badge>
-              </div>
-              {benchSignups.length === 0 ? (
-                <p className="py-4 text-center text-xs text-muted-foreground">
-                  Henüz bench atanmadı.
-                </p>
-              ) : (
-                <div className="grid gap-2 sm:grid-cols-2">
-                  {benchSignups.map((s) => {
-                    const rk = rankByUser.get(s.username.toLowerCase())
-                    const pts = pointsByUser.get(s.username.toLowerCase()) ?? 0
-                    const conflicts = getSameWeekConflicts(event, allEvents, s.username)
-                    return (
-                      <div
-                        key={s.id}
-                        className={cn(
-                          'rounded-lg border p-2.5 text-xs',
-                          conflicts.some((c) => c.severity === 'assigned')
-                            ? 'border-amber-400/50 bg-amber-500/[0.04]'
-                            : 'border-border/70 bg-[#071422]',
-                        )}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span
-                            className="truncate font-bold"
-                            style={{ color: CLASS_COLORS[s.wowClass] || '#fff' }}
-                            title={s.characterName}
-                          >
-                            {s.characterName}
-                          </span>
-                          <span className="inline-flex shrink-0 items-center gap-1">
-                            {rk && (
-                              <RankPill label={rk.label} color={rk.color} armoryRankId={rk.armoryRankId} />
-                            )}
-                            <PointsPill points={pts} />
-                          </span>
-                        </div>
-                        <div className="mt-1.5 flex items-center justify-between gap-2">
-                          <span className="inline-flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
-                            <span>
-                              {s.spec} · {ROLE_META[s.role].label.split(' ')[0]}
-                            </span>
-                            {s.isOffSpec && (
-                              <span
-                                className="rounded border border-purple-400/50 bg-purple-500/15 px-1 text-[9px] font-bold uppercase text-purple-200"
-                                title={`Bu raid için Off-Spec atandı${s.mainSpec ? ` (Ana Spec: ${s.mainSpec})` : ''}`}
-                              >
-                                Off-Spec
-                              </span>
-                            )}
+                      {/* Row 2: Main Spec & Off-Spec Selector / Warning Light */}
+                      <SignupSpecRow
+                        signup={s}
+                        offSpecInfo={osInfo}
+                        isOfficer={isOfficer}
+                        canEdit={event.status !== 'ARCHIVED'}
+                        busy={busy}
+                        onToggleOffSpec={onToggleOffSpec}
+                        trailing={
+                          !isOfficer ? (
                             <ConfirmDot
                               status={s.confirmStatus}
                               published={event.status === 'ROSTERS_PUBLISHED'}
                             />
+                          ) : undefined
+                        }
+                      />
+
+                      {conflicts.length > 0 && (
+                        <div className="flex items-start gap-1 rounded border border-amber-500/30 bg-amber-500/10 px-2 py-1 text-[10px] text-amber-200">
+                          <AlertTriangle className="mt-0.5 size-3 shrink-0 text-amber-400" />
+                          <span>
+                            Aynı hafta: {conflicts.map((c) => `${c.dayLabel} (${c.assignmentLabel})`).join(', ')}
                           </span>
-                          {isOfficer && (
-                            <CompactAssignControl
-                              signup={s}
-                              event={event}
-                              busy={busy}
-                              onAssign={onAssign}
-                              onRemove={onRemoveSignup}
-                              offSpecInfo={offSpecByUser.get(s.username.toLowerCase()) || null}
-                              onToggleOffSpec={onToggleOffSpec}
-                            />
-                          )}
                         </div>
-                        {conflicts.length > 0 && (
-                          <div className="mt-1.5 flex items-start gap-1 text-[10px] text-amber-300">
-                            <AlertTriangle className="mt-0.5 size-3 shrink-0" />
-                            <span>
-                              Aynı hafta: {conflicts.map((c) => `${c.dayLabel} (${c.assignmentLabel})`).join(', ')}
-                            </span>
-                          </div>
-                        )}
-                      </div>
-                    )
-                  })}
-                </div>
-              )}
-            </Panel>
-          </div>
+                      )}
+
+                      {/* Row 3: OS · G1 · G2 · Bench · Havuz · Delete */}
+                      {isOfficer && (
+                        <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-border/50 pt-2">
+                          <ConfirmDot
+                            status={s.confirmStatus}
+                            published={event.status === 'ROSTERS_PUBLISHED'}
+                          />
+                          <CompactAssignControl
+                            signup={s}
+                            event={event}
+                            busy={busy}
+                            onAssign={onAssign}
+                            onRemove={onRemoveSignup}
+                            offSpecInfo={osInfo}
+                            onToggleOffSpec={onToggleOffSpec}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </Panel>
         </div>
       )}
 

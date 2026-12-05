@@ -61,6 +61,7 @@ function DashboardShellInner() {
     attendance: false,
     roadmap: false,
     bank: false,
+    strategy: false,
   })
   const closeMobile = useCallback(() => setMobileOpen(false), [])
   const initialTabAppliedRef = useRef(false)
@@ -86,7 +87,8 @@ function DashboardShellInner() {
           prev.loot === next.loot &&
           prev.attendance === next.attendance &&
           prev.roadmap === next.roadmap &&
-          prev.bank === next.bank
+          prev.bank === next.bank &&
+          prev.strategy === next.strategy
             ? prev
             : next,
         )
@@ -113,6 +115,9 @@ function DashboardShellInner() {
   const canAccessTab = useCallback(
     (id: TabId) => {
       if (id === 'admin') return canOpenAdmin
+      if (id === 'strategy') {
+        return canOpenAdmin || Boolean(publicModules.strategy)
+      }
       const modKey = MODULE_TAB_MAP[id]
       if (modKey) {
         return Boolean(user) && (canOpenAdmin || Boolean(publicModules[modKey]))
@@ -223,7 +228,7 @@ function DashboardShellInner() {
               <RecruitView onNavigate={select} canOpenRoadmap={canAccessTab('roadmap')} />
             )}
             {tab === 'bank' && canAccessTab('bank') && <BankView />}
-            {tab === 'strategy' && <StrategyView />}
+            {tab === 'strategy' && canAccessTab('strategy') && <StrategyView />}
             {tab === 'anonymous' && <FeedbackView />}
             {tab === 'profile' && <ProfileView />}
             {tab === 'admin' && canOpenAdmin && <AdminDashboardView />}

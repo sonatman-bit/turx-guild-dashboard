@@ -56,7 +56,7 @@ export const NAV_ITEMS: {
   { id: 'roadmap', label: 'Road Map', short: 'Sistem Sunumu & Rehber', icon: Map, section: 'public' },
   { id: 'roster', label: 'Guild Kadrosu', short: 'Roster & Analitik', icon: Users, section: 'public' },
   { id: 'applications', label: 'Guild Başvuru', short: 'Recruitment', icon: UserPlus, section: 'public' },
-  { id: 'strategy', label: 'Strateji Merkezi', short: 'Attunement & WeakAura', icon: ScrollText, section: 'public' },
+  { id: 'strategy', label: 'Strateji Merkezi', short: 'Attunement & WeakAura', icon: ScrollText, section: 'public', moduleFlag: 'strategy' },
   { id: 'anonymous', label: 'Anonim Mesaj Kutusu', short: 'GM & Görevli', icon: MessageSquareLock, section: 'public' },
   { id: 'raid-signup', label: 'Raid Kayıt', short: 'Takvim & 4 Rol Panosu', icon: CalendarCheck, section: 'member', moduleFlag: 'raidSignup' },
   { id: 'loot', label: 'Loot Sistemi', short: 'Öncelik & BoE/BoP', icon: Award, section: 'member', moduleFlag: 'loot' },
@@ -93,6 +93,9 @@ function NavList({
         return showAdmin || Boolean(publicModules[item.moduleFlag])
       }
       return true
+    }
+    if (item.moduleFlag) {
+      return showAdmin || Boolean(publicModules[item.moduleFlag])
     }
     return true
   })
@@ -282,7 +285,7 @@ export function Sidebar({
   mobileOpen,
   onCloseMobile,
   navigationLocked = false,
-  publicModules = { raidSignup: false, loot: false, attendance: false, roadmap: false, bank: false },
+  publicModules = { raidSignup: false, loot: false, attendance: false, roadmap: false, bank: false, strategy: false },
   unreadAnonymousCount = 0,
 }: {
   active: TabId

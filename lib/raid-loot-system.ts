@@ -68,6 +68,11 @@ export type RaidEventSignup = {
   attendanceFlags?: AttendanceFlags
   pointsBreakdown?: PointBreakdown
   officerNote?: string
+  /** True when a GM/Officer forcefully added a player who hadn't signed up */
+  forcedByOfficer?: boolean
+  forcedBy?: string
+  /** When true, signup bonus (+1p) is omitted (confirm & raid points still apply) */
+  noSignupPoint?: boolean
 }
 
 export type RaidSubRoster = {
@@ -75,8 +80,24 @@ export type RaidSubRoster = {
   name: string
   leader?: string
   color?: string
+  publishedAt?: string
+  publishedBy?: string
   scoredBy?: string
   scoredAt?: string
+}
+
+export function isRosterPublished(event: RaidEvent, roster: RaidSubRoster): boolean {
+  if (roster.publishedAt) return true
+  const anyPerRosterPublished = event.rosters.some((r) => Boolean(r.publishedAt))
+  return !anyPerRosterPublished && event.status === 'ROSTERS_PUBLISHED'
+}
+
+export function isSignupPublished(event: RaidEvent, assignment: string): boolean {
+  if (assignment === 'POOL') return false
+  if (assignment === 'BENCH') return event.status === 'ROSTERS_PUBLISHED'
+  const roster = event.rosters.find((r) => r.id === assignment)
+  if (!roster) return event.status === 'ROSTERS_PUBLISHED'
+  return isRosterPublished(event, roster)
 }
 
 export const ROSTER_COLOR_PRESETS = [
@@ -1904,7 +1925,7 @@ export function calculateSignupPoints(
     if (!participated) {
       return { signup: 0, confirm: 0, raid: 0, penalty: 0, total: 0 }
     }
-    const signupPts = rules.signup
+    const signupPts = signup.noSignupPoint ? 0 : rules.signup
     const confirmPts = signup.confirmStatus === 'CONFIRMED' ? rules.confirm : 0
     const raidPts = f.benchReady
       ? typeof rules.benchReadyPoints === 'number'
@@ -1953,7 +1974,7 @@ export function calculateSignupPoints(
 
   // Bench who was NOT ready/available -> only signup (+ confirm if given), no raid points
   if (outcome === 'BENCH_ABSENT') {
-    const signupPts = rules.signup
+    const signupPts = signup.noSignupPoint ? 0 : rules.signup
     const confirmPts = signup.confirmStatus === 'CONFIRMED' ? rules.confirm : 0
     return {
       signup: signupPts,
@@ -1964,7 +1985,7 @@ export function calculateSignupPoints(
     }
   }
 
-  const signupPts = rules.signup
+  const signupPts = signup.noSignupPoint ? 0 : rules.signup
   const confirmPts = signup.confirmStatus === 'CONFIRMED' ? rules.confirm : 0
   let raidPts = base
   let penalty = 0

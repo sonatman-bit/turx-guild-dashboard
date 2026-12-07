@@ -10,11 +10,13 @@ import {
   defaultQuotaForRaid,
   deriveOutcomeFromFlags,
   formatTierLabel,
+  formatTrDateTime,
   getActiveLootRoundState,
   getItemPriorityTiers,
   getRoundTierAwards,
   hasCharacterReceivedItem,
   isGuildMeetingEvent,
+  isSignupPublished,
   normalizePriorityTiers,
   normalizeRaidSystemStore,
   normalizeRosterSlotsForSize,
@@ -620,7 +622,10 @@ export async function POST(request: Request) {
           const eventId = String(body.eventId || '')
           const ev = rs.events.find((e) => e.id === eventId)
           if (!ev) throw new Error('EVENT_NOT_FOUND')
-          if (ev.status !== 'SIGNUP_OPEN' && !caller.isOfficer) {
+          const ownEntry = ev.signups.find(
+            (s) => s.username.toLowerCase() === session.username.toLowerCase(),
+          )
+          if (ownEntry && isSignupPublished(ev, ownEntry.assignment) && !caller.isOfficer) {
             throw new Error('CANNOT_WITHDRAW_PUBLISHED')
           }
           ev.signups = ev.signups.filter(
@@ -892,16 +897,36 @@ export async function POST(request: Request) {
           const eventId = String(body.eventId || '')
           const targetUsername = String(body.username || '')
           const assignment = String(body.assignment || 'POOL')
+          const useOffSpec = Boolean(body.useOffSpec)
+          const desiredConfirmStatus: 'PENDING' | 'CONFIRMED' =
+            body.confirmStatus === 'CONFIRMED' ? 'CONFIRMED' : 'PENDING'
+          const awardSignupPoint = Boolean(body.awardSignupPoint)
+          const notifyMember = body.notifyMember !== false
+
           const ev = rs.events.find((e) => e.id === eventId)
           if (!ev) throw new Error('EVENT_NOT_FOUND')
+          if (ev.status === 'ARCHIVED') throw new Error('EVENT_ARCHIVED')
           const mains = extractGuildMainMembers(store)
           const member = mains.find((m) => m.username.toLowerCase() === targetUsername.toLowerCase())
           if (!member) throw new Error('MEMBER_NOT_FOUND')
+
+          const wantOs = Boolean(useOffSpec && member.offSpec && member.offRole)
+          const assignedSpec = wantOs ? member.offSpec! : member.spec
+          const assignedRole = wantOs ? member.offRole! : member.role
+
           const existing = ev.signups.find(
             (s) => s.username.toLowerCase() === member.username.toLowerCase(),
           )
           if (existing) {
             existing.assignment = assignment
+            if (wantOs) {
+              existing.mainSpec = existing.mainSpec || member.spec
+              existing.mainRole = existing.mainRole || member.role
+              existing.offSpec = member.offSpec || undefined
+              existing.spec = assignedSpec
+              existing.role = assignedRole
+              existing.isOffSpec = true
+            }
           } else {
             ev.signups.push({
               id: `sgn-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -909,20 +934,54 @@ export async function POST(request: Request) {
               characterId: member.characterId,
               characterName: member.characterName,
               wowClass: member.wowClass,
-              spec: member.spec,
-              role: member.role,
-              isOffSpec: false,
+              spec: assignedSpec,
+              role: assignedRole,
+              isOffSpec: wantOs,
               mainSpec: member.spec,
               mainRole: member.role,
               offSpec: member.offSpec || undefined,
               level: member.level,
               signedAt: nowIso,
               assignment,
-              confirmStatus: 'CONFIRMED',
-              confirmedAt: nowIso,
+              confirmStatus: desiredConfirmStatus,
+              confirmedAt: desiredConfirmStatus === 'CONFIRMED' ? nowIso : undefined,
               attendanceOutcome: 'NONE',
-              officerNote: 'Yetkili tarafından eklendi',
+              officerNote: `Yetkili (${session.username}) tarafından eklendi`,
+              forcedByOfficer: true,
+              forcedBy: session.username,
+              noSignupPoint: !awardSignupPoint,
             })
+
+            if (notifyMember && member.username.toLowerCase() !== session.username.toLowerCase()) {
+              const targetGroupLabel =
+                assignment === 'POOL'
+                  ? 'İmza Havuzu'
+                  : assignment === 'BENCH'
+                    ? 'Yedek (Bench)'
+                    : ev.rosters.find((r) => r.id === assignment)?.name || 'Raid Kadrosu'
+              const specLine = wantOs
+                ? `⚠️ DİKKAT: Bu raide Off-Spec (${assignedSpec}) olarak dahil edildin (Ana Spec: ${member.spec}).`
+                : `Rol / Spec: ${assignedSpec}`
+              const actionLine =
+                desiredConfirmStatus === 'CONFIRMED'
+                  ? 'Katılımın yetkili tarafından doğrudan Onaylı (Konfirme) olarak işaretlendi.'
+                  : 'Lütfen Raid Kayıt sekmesine girip katılımını Konfirme Et veya katılamayacaksan mazeret bildir.'
+
+              if (!Array.isArray(store.messages)) store.messages = []
+              store.messages.unshift({
+                id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+                title: `⚔️ ${ev.raidName} — Kadroya Eklendin (${targetGroupLabel})`,
+                content: `${session.username} (${caller.role || 'Yönetim'}) seni ${formatTrDateTime(ev.scheduledAt)} tarihli "${ev.raidName}" etkinliğine (${targetGroupLabel}) ekledi.\n\n${specLine}\n${actionLine}`,
+                category: 'RAID',
+                icon: '⚔️',
+                senderUsername: session.username,
+                senderRole: caller.role || 'Görevli',
+                targetType: 'USER',
+                targetUsername: member.username,
+                createdAt: nowIso,
+                readBy: {},
+              })
+            }
           }
           break
         }
@@ -987,20 +1046,60 @@ export async function POST(request: Request) {
         case 'publish_rosters': {
           requireOfficer()
           const eventId = String(body.eventId || '')
+          const rosterId = typeof body.rosterId === 'string' ? body.rosterId.trim() : ''
           const ev = rs.events.find((e) => e.id === eventId)
           if (!ev) throw new Error('EVENT_NOT_FOUND')
-          ev.status = 'ROSTERS_PUBLISHED'
-          ev.publishedAt = nowIso
-          ev.publishedBy = session.username
+          if (ev.status === 'ARCHIVED') throw new Error('EVENT_ARCHIVED')
 
-          publishedEventSummary = {
-            raidName: ev.raidName,
-            scheduledAt: ev.scheduledAt,
-            rosters: ev.rosters.map((r) => ({
-              name: r.name,
-              members: ev.signups.filter((s) => s.assignment === r.id).map((s) => s.characterName),
-            })),
-            bench: ev.signups.filter((s) => s.assignment === 'BENCH').map((s) => s.characterName),
+          if (rosterId) {
+            const targetRoster = ev.rosters.find((r) => r.id === rosterId)
+            if (!targetRoster) throw new Error('ROSTER_NOT_FOUND')
+            // Preserve previously published state if migrating from a legacy event-level publish
+            if (ev.status === 'ROSTERS_PUBLISHED' && !ev.rosters.some((r) => Boolean(r.publishedAt))) {
+              for (const r of ev.rosters) {
+                r.publishedAt = ev.publishedAt || nowIso
+                r.publishedBy = ev.publishedBy || session.username
+              }
+            }
+            targetRoster.publishedAt = nowIso
+            targetRoster.publishedBy = session.username
+            ev.status = 'ROSTERS_PUBLISHED'
+            ev.publishedAt = nowIso
+            ev.publishedBy = session.username
+
+            publishedEventSummary = {
+              raidName: `${ev.raidName} · ${targetRoster.name}`,
+              scheduledAt: ev.scheduledAt,
+              rosters: [
+                {
+                  name: targetRoster.name,
+                  members: ev.signups
+                    .filter((s) => s.assignment === targetRoster.id)
+                    .map((s) => (s.isOffSpec ? `${s.characterName} (OS: ${s.spec})` : s.characterName)),
+                },
+              ],
+              bench: [],
+            }
+          } else {
+            for (const r of ev.rosters) {
+              r.publishedAt = nowIso
+              r.publishedBy = session.username
+            }
+            ev.status = 'ROSTERS_PUBLISHED'
+            ev.publishedAt = nowIso
+            ev.publishedBy = session.username
+
+            publishedEventSummary = {
+              raidName: ev.raidName,
+              scheduledAt: ev.scheduledAt,
+              rosters: ev.rosters.map((r) => ({
+                name: r.name,
+                members: ev.signups
+                  .filter((s) => s.assignment === r.id)
+                  .map((s) => (s.isOffSpec ? `${s.characterName} (OS: ${s.spec})` : s.characterName)),
+              })),
+              bench: ev.signups.filter((s) => s.assignment === 'BENCH').map((s) => s.characterName),
+            }
           }
           break
         }

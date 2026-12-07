@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   Archive,
   ArrowRightLeft,
+  Bell,
   CalendarClock,
   CalendarPlus,
   Check,
@@ -16,6 +17,7 @@ import {
   Pencil,
   Plus,
   RefreshCw,
+  Search,
   Send,
   Shield,
   Swords,
@@ -37,6 +39,8 @@ import {
   formatTrDateTime,
   formatTrShortDateTime,
   isGuildMeetingEvent,
+  isRosterPublished,
+  isSignupPublished,
   PHASE1_RAID_UNLOCK_ISO,
   RAID_CATALOG,
   raidBasePoints,
@@ -258,12 +262,23 @@ function outcomeBadge(outcome: AttendanceOutcome, flags?: AttendanceFlags) {
   return <Badge className={found.tone}>{found.label}</Badge>
 }
 
-function ConfirmDot({ status, published }: { status: RaidEventSignup['confirmStatus']; published: boolean }) {
+function ConfirmDot({
+  status,
+  published,
+  forced,
+  forcedBy,
+}: {
+  status: RaidEventSignup['confirmStatus']
+  published: boolean
+  forced?: boolean
+  forcedBy?: string
+}) {
+  const forcedNote = forced ? ` · Yetkili (${forcedBy || 'Officer'}) ekledi` : ''
   if (status === 'CONFIRMED') {
     return (
       <span
         className="inline-flex shrink-0 items-center gap-1 rounded-md border border-emerald-500/35 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300"
-        title="Katılım onaylandı"
+        title={`Katılım onaylandı${forcedNote}`}
       >
         <Check className="size-2.5" /> Onaylı
       </span>
@@ -273,7 +288,7 @@ function ConfirmDot({ status, published }: { status: RaidEventSignup['confirmSta
     return (
       <span
         className="inline-flex shrink-0 items-center gap-1 rounded-md border border-rose-500/35 bg-rose-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-rose-300"
-        title="Mazeretli iptal"
+        title={`Mazeretli iptal${forcedNote}`}
       >
         İptal
       </span>
@@ -283,9 +298,19 @@ function ConfirmDot({ status, published }: { status: RaidEventSignup['confirmSta
     return (
       <span
         className="inline-flex shrink-0 items-center gap-1 rounded-md border border-amber-500/35 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300"
-        title="Konfirmasyon bekliyor"
+        title={`Konfirmasyon bekliyor${forcedNote}`}
       >
         Bekliyor
+      </span>
+    )
+  }
+  if (forced) {
+    return (
+      <span
+        className="inline-flex shrink-0 items-center gap-1 rounded-md border border-sky-400/40 bg-sky-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-sky-300"
+        title={`Yetkili (${forcedBy || 'Officer'}) tarafından eklendi`}
+      >
+        Yetkili Ekledi
       </span>
     )
   }
@@ -305,6 +330,13 @@ function OffSpecWarningLight({ title, size = 'sm' }: { title?: string; size?: 's
       <span className={cn('relative inline-flex rounded-full bg-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.95)]', dim)} />
     </span>
   )
+}
+
+const ACTIVE_MAIN_SPEC_CHIP: Record<RaidRoleType, string> = {
+  TANK: 'border-sky-400/55 bg-sky-500/15 text-sky-200 shadow-[0_0_10px_rgba(56,189,248,0.14)]',
+  HEALER: 'border-emerald-400/55 bg-emerald-500/15 text-emerald-200 shadow-[0_0_10px_rgba(52,211,153,0.14)]',
+  MELEE: 'border-amber-400/55 bg-amber-500/15 text-amber-200 shadow-[0_0_10px_rgba(251,191,36,0.14)]',
+  RANGED: 'border-purple-400/55 bg-purple-500/15 text-purple-200 shadow-[0_0_10px_rgba(192,132,252,0.14)]',
 }
 
 /** Row 2: Main Spec + Off-Spec selector/indicator with glowing warning light when Off-Spec is active */
@@ -338,35 +370,37 @@ function SignupSpecRow({
   )
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
-      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+    <div className="flex items-start justify-between gap-1.5 text-[11px]">
+      <div className="flex min-w-0 flex-col items-start gap-1.5">
         {canToggleOs && signup.isOffSpec ? (
           <button
             type="button"
             disabled={busy}
             onClick={() => onToggleOffSpec!(signup)}
             title={`Ana Spec'e geri döndür: ${mainSpecLabel} (${ROLE_META[mainRoleKey].label})`}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-border/50 bg-[#06101c] px-1.5 py-0.5 text-[10px] text-muted-foreground/70 line-through transition hover:border-neon/50 hover:text-silver hover:no-underline disabled:cursor-default disabled:opacity-50"
+            className="inline-flex max-w-full cursor-pointer items-center gap-1 rounded-md border border-border/35 bg-transparent px-1.5 py-0.5 text-[10px] font-normal text-muted-foreground/55 line-through transition hover:border-neon/50 hover:text-silver hover:no-underline disabled:cursor-default disabled:opacity-50"
           >
-            <span>
+            <span className="truncate">
               {mainSpecLabel} · {ROLE_META[mainRoleKey].label.split(' ')[0]}
             </span>
           </button>
         ) : (
           <span
             className={cn(
-              'inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-medium',
+              'inline-flex max-w-full items-center gap-1 rounded-md border transition',
               signup.isOffSpec
-                ? 'border-border/40 bg-transparent text-muted-foreground/60 line-through'
-                : 'border-border/60 bg-white/[0.04] text-silver',
+                ? 'border-border/35 bg-transparent px-1.5 py-0.5 text-[10px] font-normal text-muted-foreground/50 line-through'
+                : cn('px-2 py-0.5 text-[11px] font-bold', ACTIVE_MAIN_SPEC_CHIP[mainRoleKey]),
             )}
           >
-            {mainSpecLabel} · {ROLE_META[mainRoleKey].label.split(' ')[0]}
+            <span className="truncate">
+              {mainSpecLabel} · {ROLE_META[mainRoleKey].label.split(' ')[0]}
+            </span>
           </span>
         )}
 
-        {(hasDistinctOffSpec || signup.isOffSpec) &&
-          (canToggleOs ? (
+        {hasDistinctOffSpec || signup.isOffSpec ? (
+          canToggleOs ? (
             <button
               type="button"
               disabled={busy}
@@ -377,16 +411,16 @@ function SignupSpecRow({
                   : `Tıklayarak oyuncuyu Off-Spec (${offSpecLabel}) ile raide dahil et`
               }
               className={cn(
-                'inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-2 py-0.5 text-[10px] font-bold transition disabled:cursor-default disabled:opacity-50',
+                'inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-md border transition disabled:cursor-default disabled:opacity-50',
                 signup.isOffSpec
-                  ? 'border-amber-400/85 bg-amber-500/20 text-amber-200 shadow-[0_0_14px_rgba(251,191,36,0.38)] hover:bg-amber-500/30'
-                  : 'border-purple-400/35 bg-purple-500/[0.08] text-purple-200/90 hover:border-amber-400/75 hover:bg-amber-500/15 hover:text-amber-200',
+                  ? 'border-amber-400/85 bg-amber-500/20 px-2 py-0.5 text-[11px] font-bold text-amber-200 shadow-[0_0_14px_rgba(251,191,36,0.38)] hover:bg-amber-500/30'
+                  : 'border-border/40 bg-transparent px-1.5 py-0.5 text-[10px] font-normal text-muted-foreground/65 hover:border-amber-400/70 hover:bg-amber-500/15 hover:text-amber-200',
               )}
             >
               {signup.isOffSpec && (
                 <OffSpecWarningLight title={`Off-Spec ile dahil edildi (${signup.spec})`} />
               )}
-              <span>
+              <span className="truncate">
                 {signup.isOffSpec ? `Off-Spec: ${signup.spec}` : `OS: ${offSpecLabel}`}
                 {offRoleKey ? ` · ${ROLE_META[offRoleKey].label.split(' ')[0]}` : ''}
               </span>
@@ -399,21 +433,29 @@ function SignupSpecRow({
                   : `Off-Spec: ${offSpecLabel}`
               }
               className={cn(
-                'inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[10px]',
+                'inline-flex max-w-full items-center gap-1.5 rounded-md border',
                 signup.isOffSpec
-                  ? 'border-amber-400/85 bg-amber-500/20 font-bold text-amber-200 shadow-[0_0_14px_rgba(251,191,36,0.38)]'
-                  : 'border-border/50 bg-white/[0.02] text-muted-foreground/80',
+                  ? 'border-amber-400/85 bg-amber-500/20 px-2 py-0.5 text-[11px] font-bold text-amber-200 shadow-[0_0_14px_rgba(251,191,36,0.38)]'
+                  : 'border-border/35 bg-transparent px-1.5 py-0.5 text-[10px] font-normal text-muted-foreground/60',
               )}
             >
               {signup.isOffSpec && (
                 <OffSpecWarningLight title={`Off-Spec ile dahil edildi (${signup.spec})`} />
               )}
-              <span>
+              <span className="truncate">
                 {signup.isOffSpec ? `Off-Spec: ${signup.spec}` : `OS: ${offSpecLabel}`}
                 {offRoleKey ? ` · ${ROLE_META[offRoleKey].label.split(' ')[0]}` : ''}
               </span>
             </span>
-          ))}
+          )
+        ) : (
+          <span
+            aria-label="Off-Spec tanımlı değil"
+            className="inline-flex items-center rounded-md border border-dashed border-border/30 bg-transparent px-1.5 py-0.5 text-[10px] font-normal text-muted-foreground/40 select-none"
+          >
+            OS: Yok
+          </span>
+        )}
       </div>
       {trailing}
     </div>
@@ -452,7 +494,7 @@ function CompactAssignControl({
           : `Tek tıkla Off-Spec'e geçir: ${offSpecInfo!.offSpec} (${ROLE_META[offSpecInfo!.offRole].label})`
       }
       className={cn(
-        'inline-flex cursor-pointer items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-bold transition disabled:cursor-default disabled:opacity-50',
+        'inline-flex cursor-pointer items-center gap-1 rounded border px-1 py-0.5 text-[10px] font-bold transition disabled:cursor-default disabled:opacity-50',
         signup.isOffSpec
           ? 'border-amber-400/80 bg-amber-500/20 text-amber-200 shadow-[0_0_10px_rgba(251,191,36,0.35)] hover:bg-amber-500/30'
           : 'border-border/70 bg-[#081524] text-muted-foreground hover:border-amber-400/65 hover:bg-amber-500/10 hover:text-amber-200',
@@ -478,7 +520,7 @@ function CompactAssignControl({
 
   if (event.rosters.length <= 2) {
     return (
-      <div className="flex flex-wrap items-center gap-1">
+      <div className="flex flex-wrap items-center gap-[3px]">
         {offSpecBtn}
         {event.rosters.map((r, idx) => {
           const active = signup.assignment === r.id
@@ -490,7 +532,7 @@ function CompactAssignControl({
               onClick={() => onAssign(signup.id, r.id)}
               title={`${r.name} grubuna taşı`}
               className={cn(
-                'cursor-pointer rounded border px-1.5 py-0.5 text-[10px] font-semibold transition disabled:cursor-default',
+                'cursor-pointer rounded border px-1 py-0.5 text-[10px] font-semibold transition disabled:cursor-default',
                 active
                   ? 'border-gold/55 bg-gold/20 text-gold'
                   : 'border-border/70 bg-[#081524] text-muted-foreground hover:border-neon/50 hover:text-neon',
@@ -506,7 +548,7 @@ function CompactAssignControl({
           onClick={() => onAssign(signup.id, 'BENCH')}
           title="Yedek (Bench) listesine taşı"
           className={cn(
-            'cursor-pointer rounded border px-1.5 py-0.5 text-[10px] font-semibold transition disabled:cursor-default',
+            'cursor-pointer rounded border px-1 py-0.5 text-[10px] font-semibold transition disabled:cursor-default',
             signup.assignment === 'BENCH'
               ? 'border-cyan-400/55 bg-cyan-500/20 text-cyan-200'
               : 'border-border/70 bg-[#081524] text-muted-foreground hover:border-cyan-400/50 hover:text-cyan-300',
@@ -520,7 +562,7 @@ function CompactAssignControl({
             disabled={busy}
             onClick={() => onAssign(signup.id, 'POOL')}
             title="İmza havuzuna geri al"
-            className="cursor-pointer rounded border border-border/60 bg-[#081524] px-1.5 py-0.5 text-[10px] text-muted-foreground hover:border-rose-400/50 hover:text-rose-300"
+            className="cursor-pointer rounded border border-border/60 bg-[#081524] px-1 py-0.5 text-[10px] text-muted-foreground hover:border-rose-400/50 hover:text-rose-300"
           >
             Havuz
           </button>
@@ -623,8 +665,13 @@ export function RaidSignupView() {
   })
   const [declineReason, setDeclineReason] = useState('')
   const [openNextWeekOnArchive, setOpenNextWeekOnArchive] = useState(true)
-  const [manualAddUsername, setManualAddUsername] = useState('')
-  const [manualAddAssignment, setManualAddAssignment] = useState('POOL')
+  const [manualAddQuery, setManualAddQuery] = useState('')
+  const [manualAddRole, setManualAddRole] = useState<'ALL' | RaidRoleType>('ALL')
+  const [manualAddConfirmStatus, setManualAddConfirmStatus] = useState<'PENDING' | 'CONFIRMED'>('PENDING')
+  const [manualAddAwardSignupPt, setManualAddAwardSignupPt] = useState(false)
+  const [manualAddNotify, setManualAddNotify] = useState(true)
+  const [manualAddIncludeBelow60, setManualAddIncludeBelow60] = useState(false)
+  const [manualAddOffSpecMap, setManualAddOffSpecMap] = useState<Record<string, boolean>>({})
 
   const rs = data?.raidSystem
   const isOfficer = Boolean(data?.isOfficer)
@@ -1079,6 +1126,10 @@ export function RaidSignupView() {
           pointsByUser={pointsByUser}
           rankByUser={rankByUser}
           offSpecByUser={offSpecByUser}
+          unsignedCount={(() => {
+            const signedSet = new Set(selectedEvent.signups.map((s) => s.username.toLowerCase()))
+            return guildMembers.filter((m) => !signedSet.has(m.username.toLowerCase())).length
+          })()}
           isOfficer={isOfficer}
           busy={busy}
           currentUsername={user?.username || null}
@@ -1140,10 +1191,12 @@ export function RaidSignupView() {
               msg,
             )
           }}
-          onPublish={() =>
+          onPublishRoster={(rosterId, rosterName, alreadyPublished) =>
             void runAction(
-              { action: 'publish_rosters', eventId: selectedEvent.id },
-              'Tüm gruplar ve Bench yayınlandı! Oyuncular konfirmasyon verebilir.',
+              { action: 'publish_rosters', eventId: selectedEvent.id, rosterId },
+              alreadyPublished
+                ? `"${rosterName}" güncellendi ve tekrar duyuruldu!`
+                : `"${rosterName}" yayınlandı! Bu takımdaki oyuncular konfirmasyon verebilir.`,
             )
           }
           onSetOutcome={(signupId, flags) =>
@@ -1180,8 +1233,13 @@ export function RaidSignupView() {
           }
           onOpenArchive={() => setArchiveModalEvent(selectedEvent)}
           onOpenAddMember={() => {
-            setManualAddUsername(guildMembers[0]?.username || '')
-            setManualAddAssignment(selectedEvent.rosters[0]?.id || 'POOL')
+            setManualAddQuery('')
+            setManualAddRole('ALL')
+            setManualAddConfirmStatus('PENDING')
+            setManualAddAwardSignupPt(false)
+            setManualAddNotify(true)
+            setManualAddIncludeBelow60(isGuildMeetingEvent(selectedEvent.raidId))
+            setManualAddOffSpecMap({})
             setAddMemberModalEvent(selectedEvent)
           }}
           onEditEvent={() => openEditModal(selectedEvent)}
@@ -1603,74 +1661,318 @@ export function RaidSignupView() {
         </div>
       </Modal>
 
-      {/* Officer Manual Add Member Modal */}
-      <Modal
-        open={Boolean(addMemberModalEvent)}
-        onClose={() => setAddMemberModalEvent(null)}
-        title="Officer: Oyuncu Ekle (Acil Yedek / Manuel)"
-        description="İmza süresini kaçırmış veya son dakika çağrılan guild üyesini doğrudan gruba ekleyin."
-      >
-        <div className="space-y-4">
-          <Field label="Guild Üyesi (Main Karakter)">
-            <select
-              className={inputClass}
-              value={manualAddUsername}
-              onChange={(e) => setManualAddUsername(e.target.value)}
-            >
-              {guildMembers.map((m) => {
-                const pts = pointsByUser.get(m.username.toLowerCase()) ?? 0
-                return (
-                  <option key={m.username} value={m.username}>
-                    {m.characterName} [{pts > 0 ? `+${pts}p` : `${pts}p`}] — {m.wowClass} ({m.spec}) [{m.guildRank}]
-                  </option>
-                )
-              })}
-            </select>
-          </Field>
-          {addMemberModalEvent && (
-            <Field label="Atanacak Grup">
-              <select
-                className={inputClass}
-                value={manualAddAssignment}
-                onChange={(e) => setManualAddAssignment(e.target.value)}
-              >
-                <option value="POOL">İmza Havuzu</option>
-                {addMemberModalEvent.rosters.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.name}
-                  </option>
-                ))}
-                <option value="BENCH">Yedek (Bench)</option>
-              </select>
-            </Field>
-          )}
-          <div className="flex justify-end gap-2">
-            <GhostButton type="button" onClick={() => setAddMemberModalEvent(null)}>
-              İptal
-            </GhostButton>
-            <GoldButton
-              type="button"
-              disabled={busy || !manualAddUsername || !addMemberModalEvent}
-              onClick={async () => {
-                if (!addMemberModalEvent) return
-                const ok = await runAction(
-                  {
-                    action: 'officer_add_signup',
-                    eventId: addMemberModalEvent.id,
-                    username: manualAddUsername,
-                    assignment: manualAddAssignment,
-                  },
-                  'Üye raide eklendi.',
-                )
-                if (ok) setAddMemberModalEvent(null)
-              }}
-            >
-              <UserPlus className="size-4" />
-              Ekle
-            </GoldButton>
-          </div>
-        </div>
-      </Modal>
+      {/* Officer Force-Add Non-Signed-Up Members Modal */}
+      {(() => {
+        const liveAddEvent = addMemberModalEvent
+          ? rs.events.find((e) => e.id === addMemberModalEvent.id) || addMemberModalEvent
+          : null
+        const isAddMeeting = liveAddEvent ? isGuildMeetingEvent(liveAddEvent.raidId) : false
+        const signedLowerSet = new Set((liveAddEvent?.signups || []).map((s) => s.username.toLowerCase()))
+        const allUnsigned = liveAddEvent
+          ? guildMembers.filter((m) => !signedLowerSet.has(m.username.toLowerCase()))
+          : []
+        const q = manualAddQuery.trim().toLowerCase()
+        const filteredUnsigned = allUnsigned
+          .filter((m) => {
+            if (!isAddMeeting && !manualAddIncludeBelow60 && m.level < 60) return false
+            if (manualAddRole !== 'ALL' && m.role !== manualAddRole && m.offRole !== manualAddRole) {
+              return false
+            }
+            if (q) {
+              const hay = `${m.characterName} ${m.username} ${m.wowClass} ${m.spec} ${m.offSpec || ''}`.toLowerCase()
+              if (!hay.includes(q)) return false
+            }
+            return true
+          })
+          .sort((a, b) => {
+            const pDiff = (pointsByUser.get(b.username.toLowerCase()) ?? 0) - (pointsByUser.get(a.username.toLowerCase()) ?? 0)
+            if (pDiff !== 0) return pDiff
+            return a.characterName.localeCompare(b.characterName, 'tr')
+          })
+
+        const handleForceAdd = async (
+          member: (typeof guildMembers)[number],
+          assignment: string,
+        ) => {
+          if (!liveAddEvent) return
+          const useOffSpec = Boolean(manualAddOffSpecMap[member.username.toLowerCase()] && member.offSpec)
+          const groupLabel =
+            assignment === 'POOL'
+              ? 'İmza Havuzu'
+              : assignment === 'BENCH'
+                ? 'Yedek (Bench)'
+                : liveAddEvent.rosters.find((r) => r.id === assignment)?.name || 'Kadro'
+          const ok = await runAction(
+            {
+              action: 'officer_add_signup',
+              eventId: liveAddEvent.id,
+              username: member.username,
+              assignment,
+              useOffSpec,
+              confirmStatus: manualAddConfirmStatus,
+              awardSignupPoint: manualAddAwardSignupPt,
+              notifyMember: manualAddNotify,
+            },
+            `${member.characterName}${useOffSpec ? ` (Off-Spec: ${member.offSpec})` : ''} → ${groupLabel} eklendi.`,
+          )
+          if (ok && typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('turx:messages-updated'))
+          }
+        }
+
+        return (
+          <Modal
+            open={Boolean(liveAddEvent)}
+            onClose={() => setAddMemberModalEvent(null)}
+            title="İmza Atmayan Üyeleri Zorla Ekle"
+            description={
+              liveAddEvent
+                ? `${liveAddEvent.raidName} (${formatTrShortDateTime(liveAddEvent.scheduledAt)}) — Henüz imza atmamış ${allUnsigned.length} üye. Tek tıkla doğrudan Havuz, Takım veya Bench'e ekleyebilirsin.`
+                : undefined
+            }
+            className="max-w-3xl"
+          >
+            {liveAddEvent && (
+              <div className="space-y-3.5">
+                {/* Search + Role Filter Row */}
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="relative min-w-[200px] flex-1">
+                    <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                    <input
+                      type="text"
+                      value={manualAddQuery}
+                      onChange={(e) => setManualAddQuery(e.target.value)}
+                      placeholder="Karakter, oyuncu, sınıf veya spec ara..."
+                      className={cn(inputClass, 'h-9 py-1.5 pl-8 text-xs')}
+                    />
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1">
+                    {(['ALL', ...ROLE_ORDER] as const).map((rk) => (
+                      <button
+                        key={rk}
+                        type="button"
+                        onClick={() => setManualAddRole(rk)}
+                        className={cn(
+                          'cursor-pointer rounded-md border px-2 py-1 text-[11px] font-semibold transition',
+                          manualAddRole === rk
+                            ? 'border-neon/60 bg-neon/15 text-neon'
+                            : 'border-border/70 bg-[#071422] text-muted-foreground hover:text-foreground',
+                        )}
+                      >
+                        {rk === 'ALL' ? 'Tümü' : ROLE_META[rk].label.split(' ')[0]}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Add Options Bar */}
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-border/70 bg-[#071422]/90 px-3 py-2.5 text-[11px]">
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-semibold text-muted-foreground">Durum:</span>
+                    <button
+                      type="button"
+                      onClick={() => setManualAddConfirmStatus('PENDING')}
+                      className={cn(
+                        'cursor-pointer rounded border px-2 py-0.5 text-[10px] font-semibold transition',
+                        manualAddConfirmStatus === 'PENDING'
+                          ? 'border-amber-400/70 bg-amber-500/15 text-amber-200'
+                          : 'border-border/60 text-muted-foreground hover:text-foreground',
+                      )}
+                    >
+                      Konfirme Beklesin
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setManualAddConfirmStatus('CONFIRMED')}
+                      className={cn(
+                        'cursor-pointer rounded border px-2 py-0.5 text-[10px] font-semibold transition',
+                        manualAddConfirmStatus === 'CONFIRMED'
+                          ? 'border-emerald-400/70 bg-emerald-500/15 text-emerald-200'
+                          : 'border-border/60 text-muted-foreground hover:text-foreground',
+                      )}
+                    >
+                      Doğrudan Onaylı
+                    </button>
+                  </div>
+
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 text-silver">
+                    <input
+                      type="checkbox"
+                      checked={manualAddNotify}
+                      onChange={(e) => setManualAddNotify(e.target.checked)}
+                      className="size-3.5 accent-[#00f2fe]"
+                    />
+                    <Bell className="size-3 text-neon" />
+                    <span>Bildirim gönder</span>
+                  </label>
+
+                  <label
+                    className="inline-flex cursor-pointer items-center gap-1.5 text-silver"
+                    title="Kapalıysa zorla eklenen oyuncu imza atmadığı için imza puanı (+1p) almaz; sadece konfirme ve raid puanı alır."
+                  >
+                    <input
+                      type="checkbox"
+                      checked={manualAddAwardSignupPt}
+                      onChange={(e) => setManualAddAwardSignupPt(e.target.checked)}
+                      className="size-3.5 accent-[#d4af37]"
+                    />
+                    <span>İmza puanı (+{rules.signup}p) ver</span>
+                  </label>
+
+                  {!isAddMeeting && (
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 text-silver">
+                      <input
+                        type="checkbox"
+                        checked={manualAddIncludeBelow60}
+                        onChange={(e) => setManualAddIncludeBelow60(e.target.checked)}
+                        className="size-3.5 accent-[#fbbf24]"
+                      />
+                      <span>Lv60 altını göster</span>
+                    </label>
+                  )}
+                </div>
+
+                {/* Scrollable Non-Signed-Up Member List */}
+                <div className="max-h-[52vh] space-y-2 overflow-y-auto pr-1">
+                  {filteredUnsigned.length === 0 ? (
+                    <div className="rounded-xl border border-dashed border-border/70 py-8 text-center text-xs text-muted-foreground">
+                      {allUnsigned.length === 0
+                        ? 'Tüm kayıtlı guild üyeleri bu etkinliğe zaten eklenmiş!'
+                        : 'Filtreye uygun imza atmamış üye bulunamadı. (Lv60 altı üyeler için yukarıdaki seçeneği açabilirsin.)'}
+                    </div>
+                  ) : (
+                    filteredUnsigned.map((m) => {
+                      const rk = rankByUser.get(m.username.toLowerCase())
+                      const pts = pointsByUser.get(m.username.toLowerCase()) ?? 0
+                      const conflicts = getSameWeekConflicts(liveAddEvent, rs.events, m.username)
+                      const osSelected = Boolean(manualAddOffSpecMap[m.username.toLowerCase()] && m.offSpec)
+                      return (
+                        <div
+                          key={m.username}
+                          className={cn(
+                            'flex flex-col gap-2 rounded-lg border px-3 py-2.5 text-xs transition sm:flex-row sm:items-center sm:justify-between',
+                            osSelected
+                              ? 'border-amber-400/75 bg-amber-500/[0.08]'
+                              : 'border-border/70 bg-[#071422]',
+                          )}
+                        >
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {osSelected && <OffSpecWarningLight title={`Off-Spec (${m.offSpec}) ile eklenecek`} />}
+                              <span
+                                className="truncate font-bold"
+                                style={{ color: CLASS_COLORS[m.wowClass] || '#fff' }}
+                              >
+                                {m.characterName}
+                              </span>
+                              {rk && (
+                                <RankPill label={rk.label} color={rk.color} armoryRankId={rk.armoryRankId} />
+                              )}
+                              <PointsPill points={pts} />
+                              {m.level < 60 && (
+                                <span className="rounded border border-amber-400/50 bg-amber-500/15 px-1.5 py-0.2 text-[10px] font-bold text-amber-300">
+                                  Lv{m.level || '?'}
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span
+                                className={cn(
+                                  'inline-flex items-center rounded-md border px-1.5 py-0.5 text-[10px]',
+                                  osSelected
+                                    ? 'border-border/35 text-muted-foreground/55 line-through'
+                                    : cn('font-semibold', ACTIVE_MAIN_SPEC_CHIP[m.role]),
+                                )}
+                              >
+                                {m.spec} · {ROLE_META[m.role].label.split(' ')[0]}
+                              </span>
+                              {m.offSpec && m.offRole && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setManualAddOffSpecMap((prev) => ({
+                                      ...prev,
+                                      [m.username.toLowerCase()]: !prev[m.username.toLowerCase()],
+                                    }))
+                                  }
+                                  title={
+                                    osSelected
+                                      ? `Off-Spec (${m.offSpec}) seçili — Ana Spec'e dönmek için tıkla`
+                                      : `Bu oyuncuyu Off-Spec (${m.offSpec}) olarak eklemek için tıkla`
+                                  }
+                                  className={cn(
+                                    'inline-flex cursor-pointer items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] transition',
+                                    osSelected
+                                      ? 'border-amber-400/80 bg-amber-500/20 font-bold text-amber-200 shadow-[0_0_10px_rgba(251,191,36,0.3)]'
+                                      : 'border-border/45 text-muted-foreground/75 hover:border-amber-400/65 hover:bg-amber-500/10 hover:text-amber-200',
+                                  )}
+                                >
+                                  {osSelected && <OffSpecWarningLight />}
+                                  <span>
+                                    OS: {m.offSpec} · {ROLE_META[m.offRole].label.split(' ')[0]}
+                                  </span>
+                                </button>
+                              )}
+                              {conflicts.length > 0 && (
+                                <span className="inline-flex items-center gap-1 text-[10px] text-amber-300">
+                                  <AlertTriangle className="size-3 shrink-0" />
+                                  {conflicts.map((c) => `${c.dayLabel} (${c.assignmentLabel})`).join(', ')}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* 1-Click Direct Add Buttons */}
+                          <div className="flex shrink-0 flex-wrap items-center gap-1">
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => void handleForceAdd(m, 'POOL')}
+                              className="cursor-pointer rounded-md border border-neon/40 bg-neon/10 px-2 py-1 text-[10px] font-semibold text-neon transition hover:bg-neon/20 disabled:opacity-50"
+                            >
+                              + Havuz
+                            </button>
+                            {liveAddEvent.rosters.map((r, idx) => (
+                              <button
+                                key={r.id}
+                                type="button"
+                                disabled={busy}
+                                onClick={() => void handleForceAdd(m, r.id)}
+                                title={`${r.name} takımına ekle`}
+                                className="cursor-pointer rounded-md border border-gold/45 bg-gold/15 px-2 py-1 text-[10px] font-bold text-gold transition hover:bg-gold/25 disabled:opacity-50"
+                              >
+                                + {liveAddEvent.rosters.length === 1 ? 'Kadro' : shortRosterLabel(r.name, idx)}
+                              </button>
+                            ))}
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => void handleForceAdd(m, 'BENCH')}
+                              className="cursor-pointer rounded-md border border-cyan-400/45 bg-cyan-500/10 px-2 py-1 text-[10px] font-semibold text-cyan-200 transition hover:bg-cyan-500/20 disabled:opacity-50"
+                            >
+                              + Bench
+                            </button>
+                          </div>
+                        </div>
+                      )
+                    })
+                  )}
+                </div>
+
+                <div className="flex items-center justify-between border-t border-border/60 pt-3">
+                  <span className="text-[11px] text-muted-foreground">
+                    Gösterilen: <strong className="text-silver">{filteredUnsigned.length}</strong> / {allUnsigned.length} imza atmayan üye
+                  </span>
+                  <GhostButton type="button" onClick={() => setAddMemberModalEvent(null)}>
+                    Kapat
+                  </GhostButton>
+                </div>
+              </div>
+            )}
+          </Modal>
+        )
+      })()}
     </div>
   )
 }
@@ -1860,6 +2162,7 @@ function EventWorkspace({
   pointsByUser,
   rankByUser,
   offSpecByUser,
+  unsignedCount,
   isOfficer,
   busy,
   currentUsername,
@@ -1876,7 +2179,7 @@ function EventWorkspace({
   onAssign,
   onRemoveSignup,
   onToggleOffSpec,
-  onPublish,
+  onPublishRoster,
   onSetOutcome,
   onBatchSetOutcome,
   onMarkRosterScored,
@@ -1890,6 +2193,7 @@ function EventWorkspace({
   pointsByUser: Map<string, number>
   rankByUser: Map<string, RankMeta>
   offSpecByUser: Map<string, OffSpecMeta>
+  unsignedCount: number
   isOfficer: boolean
   busy: boolean
   currentUsername: string | null
@@ -1915,7 +2219,7 @@ function EventWorkspace({
   onAssign: (signupId: string, assignment: string) => void
   onRemoveSignup: (signup: RaidEventSignup) => void
   onToggleOffSpec: (signup: RaidEventSignup) => void
-  onPublish: () => void
+  onPublishRoster: (rosterId: string, rosterName: string, alreadyPublished: boolean) => void
   onSetOutcome: (signupId: string, flags: AttendanceFlags) => void
   onBatchSetOutcome: (updates: { signupId: string; flags: AttendanceFlags }[], successMsg: string) => void
   onMarkRosterScored: (rosterId: string, scored: boolean) => void
@@ -1940,6 +2244,8 @@ function EventWorkspace({
   const myEntry = event.signups.find(
     (s) => currentUsername && s.username.toLowerCase() === currentUsername.toLowerCase(),
   )
+  const myEntryPublished = myEntry ? isSignupPublished(event, myEntry.assignment) : false
+  const publishedRosterCount = event.rosters.filter((r) => isRosterPublished(event, r)).length
   const poolSignups = event.signups.filter((s) => s.assignment === 'POOL')
   const benchSignups = event.signups.filter((s) => s.assignment === 'BENCH')
 
@@ -2006,15 +2312,17 @@ function EventWorkspace({
                 className={
                   eventHasStarted
                     ? 'border-rose-500/40 bg-rose-500/15 text-rose-300'
-                    : event.status === 'ROSTERS_PUBLISHED'
+                    : publishedRosterCount > 0
                       ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
                       : 'border-neon/40 bg-neon/10 text-neon'
                 }
               >
                 {eventHasStarted
                   ? 'Süresi Geçti · Puanlama & Arşiv Bekliyor'
-                  : event.status === 'ROSTERS_PUBLISHED'
-                    ? 'Roster Yayında — Konfirmasyon Açık'
+                  : publishedRosterCount > 0
+                    ? publishedRosterCount < event.rosters.length
+                      ? `${publishedRosterCount}/${event.rosters.length} Takım Yayında`
+                      : 'Roster Yayında — Konfirmasyon Açık'
                     : 'İmza Toplama Aşaması'}
               </Badge>
             </div>
@@ -2131,7 +2439,7 @@ function EventWorkspace({
               )
             ) : (
               <>
-                {event.status === 'ROSTERS_PUBLISHED' && myEntry.confirmStatus !== 'CONFIRMED' && (
+                {myEntryPublished && myEntry.confirmStatus !== 'CONFIRMED' && (
                   <GoldButton disabled={busy || (confirmExpired && !isOfficer)} onClick={onOpenConfirm}>
                     <CheckCircle2 className="size-4" />
                     Katılımı Konfirme Et (+{rules.confirm}p)
@@ -2140,17 +2448,33 @@ function EventWorkspace({
                 {myEntry.confirmStatus !== 'DECLINED_EXCUSED' && (
                   <GhostButton
                     disabled={busy}
-                    onClick={event.status === 'SIGNUP_OPEN' ? onWithdraw : onOpenDecline}
+                    onClick={!myEntryPublished ? onWithdraw : onOpenDecline}
                     className="border-rose-500/30 text-rose-300 hover:bg-rose-500/10"
                   >
                     <XCircle className="size-4" />
-                    {event.status === 'SIGNUP_OPEN' ? 'İmzayı Geri Çek' : 'Mazeretli İptal (0p)'}
+                    {!myEntryPublished ? 'İmzayı Geri Çek' : 'Mazeretli İptal (0p)'}
                   </GhostButton>
                 )}
               </>
             )}
           </div>
         </div>
+
+        {/* Dedicated Player Force-Added Alert Banner */}
+        {myEntry?.forcedByOfficer && myEntry.confirmStatus === 'PENDING' && (
+          <div className="mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-sky-400/70 bg-gradient-to-r from-sky-500/15 via-sky-500/8 to-[#071422] px-4 py-3 shadow-[0_0_20px_rgba(56,189,248,0.16)]">
+            <Bell className="size-4 shrink-0 text-sky-300" />
+            <div className="min-w-0 flex-1 text-xs">
+              <p className="font-bold tracking-wide text-sky-200 uppercase">
+                Yetkili Tarafından Eklendin ({myEntry.forcedBy || 'Yönetim'})
+              </p>
+              <p className="mt-0.5 leading-relaxed text-sky-100/85">
+                İmza atmadığın bu etkinliğe <strong>{myAssignmentLabel}</strong> olarak eklendin. Lütfen katılım
+                durumunu yukarıdan konfirme et veya katılamayacaksan mazeret bildir.
+              </p>
+            </div>
+          </div>
+        )}
 
         {/* Dedicated Player Off-Spec Alert Banner (Impossible to Miss) */}
         {myEntry?.isOffSpec && (
@@ -2247,10 +2571,6 @@ function EventWorkspace({
                   <Plus className="size-3.5" />
                   Yeni Grup Ekle
                 </GhostButton>
-                <GoldButton disabled={busy} onClick={onPublish} className="px-3 py-1.5 text-xs">
-                  <Send className="size-3.5" />
-                  {event.status === 'ROSTERS_PUBLISHED' ? 'Rosterı Güncelle & Duyur' : 'Rosterları Yayınla'}
-                </GoldButton>
                 <button
                   type="button"
                   disabled={busy}
@@ -2275,11 +2595,17 @@ function EventWorkspace({
               <h3 className="flex items-center gap-2 font-display text-sm font-bold text-neon">
                 <Users className="size-4" /> İmza Havuzu (Atama Bekleyen)
               </h3>
-              <div className="flex items-center gap-2">
-                {isOfficer && (
-                  <span className="hidden text-[11px] text-muted-foreground sm:inline">
-                    Off-Spec butonuna tıklayarak oyuncuyu Off-Spec ile işaretleyebilirsin
-                  </span>
+              <div className="flex flex-wrap items-center gap-2">
+                {isOfficer && event.status !== 'ARCHIVED' && (
+                  <GhostButton
+                    type="button"
+                    disabled={busy}
+                    onClick={onOpenAddMember}
+                    className="border-neon/40 bg-neon/10 px-2.5 py-1 text-xs text-neon hover:bg-neon/20"
+                  >
+                    <UserPlus className="size-3.5" />
+                    İmza Atmayanları Ekle ({unsignedCount})
+                  </GhostButton>
                 )}
                 <Badge className="border-neon/35 bg-neon/10 text-neon">{poolSignups.length}</Badge>
               </div>
@@ -2346,7 +2672,9 @@ function EventWorkspace({
                           !isOfficer ? (
                             <ConfirmDot
                               status={s.confirmStatus}
-                              published={event.status === 'ROSTERS_PUBLISHED'}
+                              published={isSignupPublished(event, s.assignment)}
+                              forced={s.forcedByOfficer}
+                              forcedBy={s.forcedBy}
                             />
                           ) : undefined
                         }
@@ -2367,6 +2695,8 @@ function EventWorkspace({
                           <ConfirmDot
                             status={s.confirmStatus}
                             published={event.status === 'ROSTERS_PUBLISHED'}
+                            forced={s.forcedByOfficer}
+                            forcedBy={s.forcedBy}
                           />
                           <CompactAssignControl
                             signup={s}
@@ -2390,6 +2720,7 @@ function EventWorkspace({
           {visibleRosters.map((roster, rosterIndex) => {
             const members = event.signups.filter((s) => s.assignment === roster.id)
             const confirmedCount = members.filter((m) => m.confirmStatus === 'CONFIRMED').length
+            const rosterPublished = isRosterPublished(event, roster)
             const rosterColor =
               roster.color || ROSTER_COLOR_PRESETS[rosterIndex % ROSTER_COLOR_PRESETS.length].hex
             const isEditingThis = editingRosterId === roster.id
@@ -2502,6 +2833,11 @@ function EventWorkspace({
                           {isMeeting ? `${members.length} katılımcı` : `${members.length}/${event.size}`}
                         </span>
                         <span className="text-[11px] text-emerald-300">{confirmedCount} Konfirme</span>
+                        {rosterPublished && (
+                          <Badge className="border-emerald-500/45 bg-emerald-500/15 text-[10px] text-emerald-300">
+                            Yayında
+                          </Badge>
+                        )}
                         {isOfficer && (
                           <button
                             type="button"
@@ -2530,18 +2866,36 @@ function EventWorkspace({
                         )}
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                        {ROLE_ORDER.map((rk) => {
-                          const cnt = members.filter((m) => m.role === rk).length
-                          return (
-                            <span
-                              key={rk}
-                              className={cn('rounded border px-2 py-0.5 font-mono font-semibold', ROLE_META[rk].chip)}
-                            >
-                              {ROLE_META[rk].label.split(' ')[0]}: {cnt}
-                            </span>
-                          )
-                        })}
+                      <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {ROLE_ORDER.map((rk) => {
+                            const cnt = members.filter((m) => m.role === rk).length
+                            return (
+                              <span
+                                key={rk}
+                                className={cn('rounded border px-2 py-0.5 font-mono font-semibold', ROLE_META[rk].chip)}
+                              >
+                                {ROLE_META[rk].label.split(' ')[0]}: {cnt}
+                              </span>
+                            )
+                          })}
+                        </div>
+                        {isOfficer && event.status !== 'ARCHIVED' && (
+                          <GoldButton
+                            type="button"
+                            disabled={busy}
+                            onClick={() => onPublishRoster(roster.id, roster.name, rosterPublished)}
+                            className="px-2.5 py-1 text-xs"
+                            title={
+                              rosterPublished
+                                ? `${roster.name} takımını güncelle ve tekrar duyur`
+                                : `${roster.name} takımını yayınla ve konfirmasyona aç`
+                            }
+                          >
+                            <Send className="size-3.5" />
+                            {rosterPublished ? 'Güncelle & Duyur' : 'Takımı Yayınla'}
+                          </GoldButton>
+                        )}
                       </div>
                     </div>
                   )}
@@ -2635,7 +2989,9 @@ function EventWorkspace({
                                       !isOfficer ? (
                                         <ConfirmDot
                                           status={s.confirmStatus}
-                                          published={event.status === 'ROSTERS_PUBLISHED'}
+                                          published={rosterPublished}
+                                          forced={s.forcedByOfficer}
+                                          forcedBy={s.forcedBy}
                                         />
                                       ) : undefined
                                     }
@@ -2663,7 +3019,9 @@ function EventWorkspace({
                                     <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-border/40 pt-1.5">
                                       <ConfirmDot
                                         status={s.confirmStatus}
-                                        published={event.status === 'ROSTERS_PUBLISHED'}
+                                        published={rosterPublished}
+                                        forced={s.forcedByOfficer}
+                                        forcedBy={s.forcedBy}
                                       />
                                       <CompactAssignControl
                                         signup={s}
@@ -2761,7 +3119,9 @@ function EventWorkspace({
                           !isOfficer ? (
                             <ConfirmDot
                               status={s.confirmStatus}
-                              published={event.status === 'ROSTERS_PUBLISHED'}
+                              published={isSignupPublished(event, s.assignment)}
+                              forced={s.forcedByOfficer}
+                              forcedBy={s.forcedBy}
                             />
                           ) : undefined
                         }
@@ -2782,6 +3142,8 @@ function EventWorkspace({
                           <ConfirmDot
                             status={s.confirmStatus}
                             published={event.status === 'ROSTERS_PUBLISHED'}
+                            forced={s.forcedByOfficer}
+                            forcedBy={s.forcedBy}
                           />
                           <CompactAssignControl
                             signup={s}

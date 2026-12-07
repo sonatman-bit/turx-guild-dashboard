@@ -859,6 +859,9 @@ export async function POST(request: Request) {
           if (typeof body.leader === 'string') {
             roster.leader = body.leader.trim() || undefined
           }
+          if (typeof body.description === 'string') {
+            roster.description = body.description.trim().slice(0, 240) || undefined
+          }
           break
         }
 

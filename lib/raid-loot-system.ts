@@ -78,6 +78,7 @@ export type RaidEventSignup = {
 export type RaidSubRoster = {
   id: string
   name: string
+  description?: string
   leader?: string
   color?: string
   publishedAt?: string

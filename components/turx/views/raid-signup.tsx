@@ -1159,7 +1159,7 @@ export function RaidSignupView() {
           onUpdateRoster={(rosterId, updates) =>
             void runAction(
               { action: 'update_roster', eventId: selectedEvent.id, rosterId, ...updates },
-              'Grup adı ve rengi güncellendi.',
+              'Grup bilgileri güncellendi.',
             )
           }
           onRemoveRoster={(rosterId) =>
@@ -2214,7 +2214,7 @@ function EventWorkspace({
   onOpenConfirm: () => void
   onOpenDecline: () => void
   onAddRoster: () => void
-  onUpdateRoster: (rosterId: string, updates: { name?: string; color?: string }) => void
+  onUpdateRoster: (rosterId: string, updates: { name?: string; color?: string; description?: string }) => void
   onRemoveRoster: (rosterId: string) => void
   onAssign: (signupId: string, assignment: string) => void
   onRemoveSignup: (signup: RaidEventSignup) => void
@@ -2233,6 +2233,8 @@ function EventWorkspace({
   const [editingRosterId, setEditingRosterId] = useState<string | null>(null)
   const [editRosterName, setEditRosterName] = useState('')
   const [editRosterColor, setEditRosterColor] = useState('#d4af37')
+  const [editRosterDescription, setEditRosterDescription] = useState('')
+  const [editFocusField, setEditFocusField] = useState<'name' | 'description'>('name')
   const [postraidGroupFilter, setPostraidGroupFilter] = useState<string>('all')
   const [collapsedPostraidGroups, setCollapsedPostraidGroups] = useState<Record<string, boolean>>({})
 
@@ -2255,7 +2257,10 @@ function EventWorkspace({
       ? 'İmza Havuzunda (Roster bekleniyor)'
       : myEntry.assignment === 'BENCH'
         ? `Yedek (Bench) — Hazır beklersen +${rules.benchReadyPoints ?? 6}p!`
-        : event.rosters.find((r) => r.id === myEntry.assignment)?.name || myEntry.assignment
+        : (() => {
+            const rosterName = event.rosters.find((r) => r.id === myEntry.assignment)?.name || myEntry.assignment
+            return myEntryPublished ? rosterName : `${rosterName} (Taslak — Yayın bekleniyor)`
+          })()
 
   const baseRaidPts = raidBasePoints(event.size, rules)
   const visibleRosters =
@@ -2728,8 +2733,20 @@ function EventWorkspace({
             const saveRosterEdit = () => {
               const trimmed = editRosterName.trim()
               if (!trimmed) return
-              onUpdateRoster(roster.id, { name: trimmed, color: editRosterColor })
+              onUpdateRoster(roster.id, {
+                name: trimmed,
+                color: editRosterColor,
+                description: editRosterDescription.trim(),
+              })
               setEditingRosterId(null)
+            }
+
+            const startEditRoster = (focus: 'name' | 'description' = 'name') => {
+              setEditingRosterId(roster.id)
+              setEditRosterName(roster.name)
+              setEditRosterColor(rosterColor)
+              setEditRosterDescription(roster.description || '')
+              setEditFocusField(focus)
             }
 
             return (
@@ -2752,7 +2769,7 @@ function EventWorkspace({
                           type="text"
                           value={editRosterName}
                           maxLength={48}
-                          autoFocus
+                          autoFocus={editFocusField === 'name'}
                           placeholder="Grup adı..."
                           onChange={(e) => setEditRosterName(e.target.value)}
                           onKeyDown={(e) => {
@@ -2781,6 +2798,26 @@ function EventWorkspace({
                         >
                           İptal
                         </button>
+                      </div>
+
+                      <div>
+                        <input
+                          type="text"
+                          value={editRosterDescription}
+                          maxLength={240}
+                          autoFocus={editFocusField === 'description'}
+                          placeholder="Takım açıklaması / notu (örn: Raid Lead, Discord kanalı, toplanma saati...)"
+                          onChange={(e) => setEditRosterDescription(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault()
+                              saveRosterEdit()
+                            } else if (e.key === 'Escape') {
+                              setEditingRosterId(null)
+                            }
+                          }}
+                          className={cn(inputClass, 'h-8 w-full px-2.5 py-1 text-xs')}
+                        />
                       </div>
 
                       <div className="flex flex-wrap items-center gap-1.5">
@@ -2833,22 +2870,27 @@ function EventWorkspace({
                           {isMeeting ? `${members.length} katılımcı` : `${members.length}/${event.size}`}
                         </span>
                         <span className="text-[11px] text-emerald-300">{confirmedCount} Konfirme</span>
-                        {rosterPublished && (
-                          <Badge className="border-emerald-500/45 bg-emerald-500/15 text-[10px] text-emerald-300">
-                            Yayında
+                        {rosterPublished ? (
+                          <Badge className="inline-flex items-center gap-1.5 border-emerald-500/50 bg-emerald-500/15 text-[10px] font-bold text-emerald-300">
+                            <span className="size-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.9)]" />
+                            Yayında · Konfirmasyon Açık
+                          </Badge>
+                        ) : (
+                          <Badge className="inline-flex items-center gap-1.5 border-amber-400/60 bg-amber-500/15 text-[10px] font-bold tracking-wide text-amber-200 uppercase">
+                            <span className="relative flex size-1.5 shrink-0">
+                              <span className="absolute inline-flex size-full animate-ping rounded-full bg-amber-400 opacity-85" />
+                              <span className="relative inline-flex size-1.5 rounded-full bg-amber-400" />
+                            </span>
+                            Taslak
                           </Badge>
                         )}
                         {isOfficer && (
                           <button
                             type="button"
                             disabled={busy}
-                            onClick={() => {
-                              setEditingRosterId(roster.id)
-                              setEditRosterName(roster.name)
-                              setEditRosterColor(rosterColor)
-                            }}
+                            onClick={() => startEditRoster('name')}
                             className="cursor-pointer rounded p-1 text-muted-foreground transition hover:bg-white/10 hover:text-foreground"
-                            title="Grup adını ve rengini düzenle"
+                            title="Grup adını, açıklamasını ve rengini düzenle"
                           >
                             <Pencil className="size-3.5" />
                           </button>
@@ -2899,7 +2941,63 @@ function EventWorkspace({
                       </div>
                     </div>
                   )}
+
+                  {/* Per-Team Description Line (Directly below the team title) */}
+                  {!isEditingThis && (roster.description || (isOfficer && event.status !== 'ARCHIVED')) && (
+                    <div className="mt-2">
+                      {roster.description ? (
+                        isOfficer && event.status !== 'ARCHIVED' ? (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => startEditRoster('description')}
+                            title="Takım açıklamasını düzenlemek için tıkla"
+                            className="group flex w-full cursor-pointer items-start gap-1.5 rounded-md px-1 py-0.5 text-left text-xs leading-relaxed text-silver/90 transition hover:bg-white/5 hover:text-foreground disabled:cursor-default"
+                          >
+                            <span className="flex-1">{roster.description}</span>
+                            <Pencil className="mt-0.5 size-3 shrink-0 opacity-0 transition group-hover:opacity-70" />
+                          </button>
+                        ) : (
+                          <p className="text-xs leading-relaxed text-silver/90">{roster.description}</p>
+                        )
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => startEditRoster('description')}
+                          className="inline-flex cursor-pointer items-center gap-1 rounded px-1 py-0.5 text-[11px] text-muted-foreground/55 transition hover:bg-white/5 hover:text-gold disabled:cursor-default"
+                        >
+                          <Plus className="size-3" />
+                          <span>Takım açıklaması ekle...</span>
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
+
+                {/* Draft Notice Banner until the team is published live */}
+                {!rosterPublished && event.status !== 'ARCHIVED' && (
+                  <div className="mb-3.5 flex flex-wrap items-center gap-2.5 rounded-xl border border-amber-400/50 bg-gradient-to-r from-amber-500/15 via-amber-500/8 to-[#071422] px-3.5 py-2.5 text-xs">
+                    <AlertTriangle className="size-4 shrink-0 text-amber-300" />
+                    <p className="min-w-0 flex-1 leading-relaxed text-amber-100/90">
+                      {isOfficer ? (
+                        <>
+                          <strong className="text-amber-200 uppercase">Taslak Kadro:</strong> Bu takım henüz canlıya
+                          alınmadı ve kesinleşmedi. Kadro hazır olduğunda sağ üstteki{' '}
+                          <strong className="text-gold">“Takımı Yayınla”</strong> butonuna bastığınızda kesin şeklini
+                          alır ve bu takımdaki oyunculardan konfirmasyon beklenmeye başlanır.
+                        </>
+                      ) : (
+                        <>
+                          <strong className="text-amber-200 uppercase">Taslak Kadro (Kesinleşmedi):</strong> Bu takım
+                          yetkililer tarafından hazırlanmaktadır ve değişiklik gösterebilir. Takım{' '}
+                          <strong className="text-gold">canlıya alınıp yayınlandığında</strong> kesin şeklini alacak
+                          ve sizden katılım konfirmasyonu istenecektir.
+                        </>
+                      )}
+                    </p>
+                  </div>
+                )}
 
                 {/* 4 Role Columns: Tank / Healer / Melee DPS / Ranged DPS */}
                 <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">

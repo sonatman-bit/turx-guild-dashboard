@@ -3,6 +3,9 @@
 import {
   Activity,
   AlertTriangle,
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
   BookOpen,
   CheckCircle2,
   ChevronDown,
@@ -52,7 +55,8 @@ import { Badge, GhostButton, GoldButton, Modal, Panel, PanelTitle, SectionHeader
 
 type SubTab = 'report' | 'matrix' | 'guide'
 type MatrixRoleTab = ReadinessRoleGroup | 'RULES'
-type SortKey = 'ep_desc' | 'ep_asc' | 'status_worst' | 'enchants_desc' | 'name_asc'
+type SortCol = 'player' | 'gear' | 'ep' | 'hit' | 'exp_def' | 'enchants' | 'flags' | 'status'
+type SortDir = 'asc' | 'desc'
 
 type ReadinessApiPayload = {
   ok: boolean
@@ -331,7 +335,17 @@ export function RaidReadinessView({
   const [statusFilter, setStatusFilter] = useState<'ALL' | ReadinessStatus>('ALL')
   const [classFilter, setClassFilter] = useState<'ALL' | WowClass>('ALL')
   const [onlyIssues, setOnlyIssues] = useState(false)
-  const [sortBy, setSortBy] = useState<SortKey>('ep_desc')
+  const [sortCol, setSortCol] = useState<SortCol>('ep')
+  const [sortDir, setSortDir] = useState<SortDir>('desc')
+
+  const handleSortHeaderClick = (col: SortCol) => {
+    if (sortCol === col) {
+      setSortDir((d) => (d === 'desc' ? 'asc' : 'desc'))
+    } else {
+      setSortCol(col)
+      setSortDir(col === 'player' ? 'asc' : 'desc')
+    }
+  }
 
   // Detail Modal
   const [selectedUsername, setSelectedUsername] = useState<string | null>(null)
@@ -630,24 +644,73 @@ export function RaidReadinessView({
     })
 
     const sorted = [...list]
+    const dir = sortDir === 'asc' ? 1 : -1
+
     sorted.sort((a, b) => {
-      if (sortBy === 'ep_desc') return b.epScore - a.epScore
-      if (sortBy === 'ep_asc') {
+      // Keep unscanned rows at the bottom for numeric/scanned columns
+      if (sortCol !== 'player') {
         if (a.status === 'UNSCANNED' && b.status !== 'UNSCANNED') return 1
         if (b.status === 'UNSCANNED' && a.status !== 'UNSCANNED') return -1
-        return a.epScore - b.epScore
       }
-      if (sortBy === 'status_worst') {
-        const diff = STATUS_META[a.status].rank - STATUS_META[b.status].rank
-        return diff !== 0 ? diff : a.epScore - b.epScore
+
+      if (sortCol === 'player') {
+        return a.characterName.localeCompare(b.characterName, 'tr') * dir
       }
-      if (sortBy === 'enchants_desc') {
-        return b.enchants.missingCount - a.enchants.missingCount || b.epScore - a.epScore
+
+      if (sortCol === 'gear') {
+        const aLvl = a.avgItemLevel ?? a.avgReqLevel ?? 0
+        const bLvl = b.avgItemLevel ?? b.avgReqLevel ?? 0
+        if (aLvl !== bLvl) return (aLvl - bLvl) * dir
+        const aQ = a.qualityCounts.legendary * 100 + a.qualityCounts.epic * 10 + a.qualityCounts.rare
+        const bQ = b.qualityCounts.legendary * 100 + b.qualityCounts.epic * 10 + b.qualityCounts.rare
+        if (aQ !== bQ) return (aQ - bQ) * dir
+        return (a.epScore - b.epScore) * dir
       }
-      return a.characterName.localeCompare(b.characterName, 'tr')
+
+      if (sortCol === 'ep') {
+        if (a.epScore !== b.epScore) return (a.epScore - b.epScore) * dir
+        return a.characterName.localeCompare(b.characterName, 'tr')
+      }
+
+      if (sortCol === 'hit') {
+        const aNa = a.hit.status === 'na'
+        const bNa = b.hit.status === 'na'
+        if (aNa && !bNa) return 1
+        if (bNa && !aNa) return -1
+        if (a.hit.percent !== b.hit.percent) return (a.hit.percent - b.hit.percent) * dir
+        return (a.hit.diffPercent - b.hit.diffPercent) * dir
+      }
+
+      if (sortCol === 'exp_def') {
+        const aHas = a.defense.status !== 'na' || a.expertise.status !== 'na'
+        const bHas = b.defense.status !== 'na' || b.expertise.status !== 'na'
+        if (!aHas && bHas) return 1
+        if (!bHas && aHas) return -1
+        const aVal = a.defense.status !== 'na' ? a.defense.bonusSkill : a.expertise.percent
+        const bVal = b.defense.status !== 'na' ? b.defense.bonusSkill : b.expertise.percent
+        if (aVal !== bVal) return (aVal - bVal) * dir
+        return (a.epScore - b.epScore) * dir
+      }
+
+      if (sortCol === 'enchants') {
+        if (a.enchants.missingCount !== b.enchants.missingCount) {
+          return (a.enchants.missingCount - b.enchants.missingCount) * dir
+        }
+        return (b.epScore - a.epScore)
+      }
+
+      if (sortCol === 'flags') {
+        if (a.flags.length !== b.flags.length) return (a.flags.length - b.flags.length) * dir
+        return (b.epScore - a.epScore)
+      }
+
+      // status: READY (rank 2) > WARNING (rank 1) > NOT_READY (rank 0)
+      const diff = STATUS_META[a.status].rank - STATUS_META[b.status].rank
+      if (diff !== 0) return diff * dir
+      return (a.epScore - b.epScore) * dir
     })
     return sorted
-  }, [data?.rows, search, roleFilter, statusFilter, classFilter, onlyIssues, sortBy])
+  }, [data?.rows, search, roleFilter, statusFilter, classFilter, onlyIssues, sortCol, sortDir])
 
   const selectedRow = useMemo(() => {
     if (!selectedUsername || !data?.rows) return null
@@ -990,15 +1053,23 @@ export function RaidReadinessView({
                 </select>
 
                 <select
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value as SortKey)}
+                  value={`${sortCol}:${sortDir}`}
+                  onChange={(e) => {
+                    const [col, dir] = e.target.value.split(':') as [SortCol, SortDir]
+                    setSortCol(col)
+                    setSortDir(dir)
+                  }}
                   className={cn(inputClass, 'w-auto py-1.5 text-xs')}
                 >
-                  <option value="ep_desc">Sırala: EP (Yüksek → Düşük)</option>
-                  <option value="ep_asc">Sırala: EP (Düşük → Yüksek)</option>
-                  <option value="status_worst">Sırala: Önce Hazır Olmayanlar</option>
-                  <option value="enchants_desc">Sırala: En Çok Enchant Eksiği</option>
-                  <option value="name_asc">Sırala: İsim (A → Z)</option>
+                  <option value="ep:desc">Sırala: EP (Yüksek → Düşük)</option>
+                  <option value="ep:asc">Sırala: EP (Düşük → Yüksek)</option>
+                  <option value="gear:desc">Sırala: iLvL (Yüksek → Düşük)</option>
+                  <option value="hit:desc">Sırala: Hit % (Yüksek → Düşük)</option>
+                  <option value="exp_def:desc">Sırala: Exp / Def (Yüksek → Düşük)</option>
+                  <option value="enchants:desc">Sırala: En Çok Enchant Eksiği</option>
+                  <option value="status:asc">Sırala: Önce Hazır Olmayanlar</option>
+                  <option value="status:desc">Sırala: Önce Hazır Olanlar</option>
+                  <option value="player:asc">Sırala: İsim (A → Z)</option>
                 </select>
 
                 <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border/70 bg-[#071422] px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground">
@@ -1063,14 +1134,49 @@ export function RaidReadinessView({
               <table className="w-full min-w-[980px] border-collapse text-left text-xs">
                 <thead>
                   <tr className="border-b border-border/70 bg-[#06101d] text-[10px] font-bold tracking-wider text-muted-foreground uppercase">
-                    <th className="px-4 py-3">Oyuncu & Spec</th>
-                    <th className="px-3 py-3">Ekipman</th>
-                    <th className="px-3 py-3">Stat Puanı (EP)</th>
-                    <th className="px-3 py-3">Hit Durumu</th>
-                    <th className="px-3 py-3">Exp / Def</th>
-                    <th className="px-3 py-3">Eksik Enchant</th>
-                    <th className="px-3 py-3">Eksik & Fazla Özeti</th>
-                    <th className="px-3 py-3 text-right">Durum</th>
+                    {(
+                      [
+                        { col: 'player' as SortCol, label: 'Oyuncu & Spec', align: 'left', px: 'px-4' },
+                        { col: 'gear' as SortCol, label: 'Ekipman', align: 'left', px: 'px-3' },
+                        { col: 'ep' as SortCol, label: 'Stat Puanı (EP)', align: 'left', px: 'px-3' },
+                        { col: 'hit' as SortCol, label: 'Hit Durumu', align: 'left', px: 'px-3' },
+                        { col: 'exp_def' as SortCol, label: 'Exp / Def', align: 'left', px: 'px-3' },
+                        { col: 'enchants' as SortCol, label: 'Eksik Enchant', align: 'left', px: 'px-3' },
+                        { col: 'flags' as SortCol, label: 'Eksik & Fazla Özeti', align: 'left', px: 'px-3' },
+                        { col: 'status' as SortCol, label: 'Durum', align: 'right', px: 'px-3' },
+                      ] as const
+                    ).map((h) => {
+                      const active = sortCol === h.col
+                      return (
+                        <th
+                          key={h.col}
+                          aria-sort={active ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                          className={cn(h.px, 'py-2.5 select-none', h.align === 'right' && 'text-right')}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => handleSortHeaderClick(h.col)}
+                            className={cn(
+                              'inline-flex cursor-pointer items-center gap-1 rounded px-1 py-0.5 uppercase transition hover:text-foreground',
+                              h.align === 'right' && 'ml-auto flex-row-reverse',
+                              active ? 'text-gold' : 'text-muted-foreground',
+                            )}
+                            title={`${h.label} sütununa göre sırala`}
+                          >
+                            <span>{h.label}</span>
+                            {active ? (
+                              sortDir === 'asc' ? (
+                                <ArrowUp className="size-3 shrink-0 text-gold" />
+                              ) : (
+                                <ArrowDown className="size-3 shrink-0 text-gold" />
+                              )
+                            ) : (
+                              <ArrowUpDown className="size-3 shrink-0 opacity-40" />
+                            )}
+                          </button>
+                        </th>
+                      )
+                    })}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/40">

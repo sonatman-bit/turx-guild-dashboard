@@ -127,6 +127,8 @@ export function ReadinessEpPill({
 
   const st = STATUS_STYLE[badge.status]
 
+  const displayEp = badge.normalizedEp ?? badge.epScore
+
   return (
     <>
       <button
@@ -164,11 +166,11 @@ export function ReadinessEpPill({
                 st.pill,
               ),
         )}
-        title={`Stat Puanı: ${badge.epScore} EP (${st.label})${specMismatch ? ` · Armory: ${badge.armoryActiveSpec}` : ''}`}
+        title={`Raid Puanı: ${displayEp.toLocaleString('tr-TR')} / 1.000 (${st.label}) · Ham EP: ${badge.epScore}/${badge.epReadyTarget}${specMismatch ? ` · Armory: ${badge.armoryActiveSpec}` : ''}`}
       >
         <span className={cn('size-1.5 shrink-0 rounded-full', st.dot)} />
         <span>
-          {badge.epScore.toLocaleString('tr-TR')}
+          {displayEp.toLocaleString('tr-TR')}
           {variant === 'pill' ? ' EP' : ''}
         </span>
         {specMismatch && <AlertTriangle className="size-2.5 shrink-0 text-amber-300" />}
@@ -188,9 +190,9 @@ export function ReadinessEpPill({
               <div className="flex items-center gap-1.5">
                 <Sparkles className="size-3.5 text-gold" />
                 <span className="font-mono text-xs font-bold text-gold">
-                  {badge.epScore.toLocaleString('tr-TR')} EP
+                  {displayEp.toLocaleString('tr-TR')} EP
                 </span>
-                <span className="text-[10px] text-muted-foreground">/ {badge.epReadyTarget}</span>
+                <span className="text-[10px] text-muted-foreground">/ 1.000</span>
               </div>
               <span className={cn('inline-flex items-center gap-1 text-[10px] font-bold', st.text)}>
                 <span className={cn('size-1.5 rounded-full', st.dot)} />
@@ -199,6 +201,13 @@ export function ReadinessEpPill({
             </div>
 
             <div className="mt-2 space-y-1.5">
+              {/* Raw EP Reference */}
+              <div className="flex items-center justify-between text-[10px] text-muted-foreground">
+                <span>Spec Ham EP:</span>
+                <span className="font-mono">
+                  {badge.epScore.toLocaleString('tr-TR')} / {badge.epReadyTarget.toLocaleString('tr-TR')}
+                </span>
+              </div>
               {/* Gear Quality & Avg Level */}
               <div className="flex items-center justify-between text-[11px]">
                 <span className="text-muted-foreground">Ekipman:</span>

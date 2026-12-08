@@ -2845,11 +2845,12 @@ function EventWorkspace({
                   ? offSpecReadinessBadges[uKey] || readinessBadges[uKey]
                   : readinessBadges[uKey]
                 if (!b || b.status === 'UNSCANNED') continue
-                sum += b.epScore
+                const score = b.normalizedEp ?? b.epScore
+                sum += score
                 count += 1
                 if (b.status === 'READY') readyCount += 1
                 if (byRole[m.role]) {
-                  byRole[m.role].sum += b.epScore
+                  byRole[m.role].sum += score
                   byRole[m.role].count += 1
                 }
               }
@@ -2865,7 +2866,7 @@ function EventWorkspace({
                 readyCount,
                 tooltip:
                   count > 0
-                    ? `Takım EP Ortalaması (${count}/${members.length} oyuncu tarandı · ${readyCount} Hazır)${
+                    ? `Ortak 1.000 Bazlı Takım EP Ortalaması (${count}/${members.length} oyuncu tarandı · ${readyCount} Hazır)${
                         roleParts.length ? ` — ${roleParts.join(' · ')}` : ''
                       }`
                     : '',

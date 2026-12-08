@@ -726,6 +726,7 @@ export function RaidReadinessView({
       }
 
       if (sortCol === 'ep') {
+        if (a.normalizedEp !== b.normalizedEp) return (a.normalizedEp - b.normalizedEp) * dir
         if (a.epScore !== b.epScore) return (a.epScore - b.epScore) * dir
         return a.characterName.localeCompare(b.characterName, 'tr')
       }
@@ -865,9 +866,10 @@ export function RaidReadinessView({
       'Rol',
       'Seviye',
       'Durum',
-      'EP Puanı',
-      'Hazır Hedef EP',
-      'Uyarı Hedef EP',
+      'EP Puanı (1000 Bazlı)',
+      'Spec Ham EP',
+      'Spec 1000 Bazı (Ham)',
+      'Spec Uyarı (Ham)',
       'Hedef %',
       'iLvL',
       'Legendary',
@@ -925,6 +927,7 @@ export function RaidReadinessView({
         ROLE_GROUP_LABELS[r.roleGroup],
         r.level ?? '',
         STATUS_META[r.status].label,
+        scanned ? r.normalizedEp : '',
         scanned ? r.epScore : '',
         r.epReadyTarget,
         r.epWarnTarget,
@@ -1234,25 +1237,37 @@ export function RaidReadinessView({
                       )}
                     </td>
 
-                    {/* EP Score */}
+                    {/* EP Score (Unified 1.000 Standard across all classes & specs) */}
                     <td className="px-3 py-3">
                       {row.status === 'UNSCANNED' ? (
                         <span className="text-muted-foreground/50">—</span>
                       ) : (
-                        <div className="w-28 space-y-1">
+                        <div
+                          className="w-28 space-y-1"
+                          title={`Spec Ham EP: ${row.epScore.toLocaleString('tr-TR')} / ${row.epReadyTarget.toLocaleString('tr-TR')} → 1.000 bazında ${row.normalizedEp.toLocaleString('tr-TR')} puan`}
+                        >
                           <div className="flex items-baseline justify-between gap-1">
-                            <span className="font-mono text-sm font-bold text-gold tabular-nums">
-                              {row.epScore.toLocaleString('tr-TR')}
+                            <span
+                              className={cn(
+                                'font-mono text-sm font-bold tabular-nums',
+                                row.normalizedEp >= 1000
+                                  ? 'text-emerald-300'
+                                  : row.normalizedEp >= row.normalizedWarnTarget
+                                    ? 'text-gold'
+                                    : 'text-rose-400',
+                              )}
+                            >
+                              {row.normalizedEp.toLocaleString('tr-TR')}
                             </span>
-                            <span className="text-[10px] text-muted-foreground">/{row.epReadyTarget}</span>
+                            <span className="text-[10px] text-muted-foreground">/1.000</span>
                           </div>
                           <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
                             <div
                               className={cn(
                                 'h-full rounded-full transition-all',
-                                row.epScore >= row.epReadyTarget
+                                row.normalizedEp >= 1000
                                   ? 'bg-emerald-400'
-                                  : row.epScore >= row.epWarnTarget
+                                  : row.normalizedEp >= row.normalizedWarnTarget
                                     ? 'bg-amber-400'
                                     : 'bg-rose-500',
                               )}
@@ -1441,7 +1456,7 @@ export function RaidReadinessView({
         </Panel>
 
         <Panel className="p-4">
-          <p className="text-[11px] font-semibold tracking-wider text-gold uppercase">Rol Ort. EP</p>
+          <p className="text-[11px] font-semibold tracking-wider text-gold uppercase">Rol Ort. EP (1.000 Bazlı)</p>
           <div className="mt-1.5 grid grid-cols-2 gap-x-2 gap-y-1 text-[11px]">
             <span className="text-muted-foreground">
               Fiz. DPS: <strong className="text-amber-300">{summary.avgEpByRole.PHYSICAL_DPS}</strong>
@@ -2285,6 +2300,14 @@ export function RaidReadinessView({
               Her eşyanın üzerindeki statlar, <strong>Katsayı Matrisi</strong>&apos;ndeki spec ağırlıklarıyla
               çarpılıp toplanır. Sadece yüksek seviyeli ama yanlış statlı eşya giymek EP puanını şişirmez.
             </p>
+            <div className="rounded-lg border border-gold/30 bg-gold/[0.06] p-2.5 text-[11px] text-gold/95">
+              <strong>Ortak 1.000 Puan Standardı:</strong> Farklı rollerin ve sınıfların (ör. Plate Warrior Tank vs
+              Deri Druid Tank vs Caster) birebir kıyaslanabilmesi için her oyuncunun ham EP&apos;si kendi spec
+              hedefine oranlanır:{' '}
+              <code className="font-mono text-foreground">(Ham EP ÷ Spec Hazır Hedefi) × 1.000</code>. Böylece her
+              spec için <strong>1.000 = Raid Hazır</strong> standardını temsil eder ve Raid Takımı ortalamaları tam
+              adil kıyaslanır.
+            </div>
             <div className="rounded-lg border border-border/60 bg-[#071422] p-3 font-mono text-[11px] text-cyan-200">
               <p>Level 60 WoW: Forever Rating Dönüşümleri:</p>
               <p className="mt-1 text-muted-foreground">
@@ -2467,12 +2490,23 @@ export function RaidReadinessView({
             {/* Key Metrics Grid */}
             <div className="grid gap-2.5 sm:grid-cols-4">
               <div className="rounded-lg border border-border/60 bg-[#071422] p-3">
-                <p className="text-[10px] text-muted-foreground uppercase">Stat Puanı (EP)</p>
-                <p className="mt-0.5 font-mono text-xl font-bold text-gold">
-                  {displayedDetailRow.epScore.toLocaleString('tr-TR')}
+                <p className="text-[10px] text-muted-foreground uppercase">Raid EP (1.000 Bazlı)</p>
+                <p
+                  className={cn(
+                    'mt-0.5 font-mono text-xl font-bold',
+                    displayedDetailRow.normalizedEp >= 1000
+                      ? 'text-emerald-300'
+                      : displayedDetailRow.normalizedEp >= displayedDetailRow.normalizedWarnTarget
+                        ? 'text-gold'
+                        : 'text-rose-400',
+                  )}
+                >
+                  {displayedDetailRow.normalizedEp.toLocaleString('tr-TR')}{' '}
+                  <span className="text-xs font-normal text-muted-foreground">/ 1.000</span>
                 </p>
                 <p className="text-[10px] text-muted-foreground">
-                  Hedef: {displayedDetailRow.epReadyTarget} ({displayedDetailRow.epPercentOfTarget}%)
+                  Spec Ham EP: {displayedDetailRow.epScore.toLocaleString('tr-TR')} /{' '}
+                  {displayedDetailRow.epReadyTarget.toLocaleString('tr-TR')}
                 </p>
               </div>
 

@@ -293,6 +293,10 @@ export type EvaluatedReadinessRow = {
   scannedAt: string | null
   armoryLastUpdated: number | null
   status: ReadinessStatus
+  /** Normalized universal score where 1000 = Spec Ready Target (fair across all classes & roles) */
+  normalizedEp: number
+  normalizedWarnTarget: number
+  /** Raw weighted EP before normalization */
   epScore: number
   epReadyTarget: number
   epWarnTarget: number
@@ -363,6 +367,7 @@ export type CompactReadinessBadgeData = {
   slug: string
   spec: string
   roleGroup: ReadinessRoleGroup
+  normalizedEp: number
   epScore: number
   epReadyTarget: number
   status: ReadinessStatus
@@ -1234,6 +1239,9 @@ export function evaluateCharacterReadiness(input: {
       scannedAt: snapshot?.scannedAt || null,
       armoryLastUpdated: snapshot?.armoryLastUpdated || null,
       status: 'UNSCANNED',
+      normalizedEp: 0,
+      normalizedWarnTarget:
+        thresholds.readyMinEp > 0 ? Math.round((thresholds.warnMinEp / thresholds.readyMinEp) * 1000) : 700,
       epScore: 0,
       epReadyTarget: thresholds.readyMinEp,
       epWarnTarget: thresholds.warnMinEp,
@@ -1649,10 +1657,13 @@ export function evaluateCharacterReadiness(input: {
     scannedAt: snapshot.scannedAt,
     armoryLastUpdated: snapshot.armoryLastUpdated,
     status,
+    normalizedEp: thresholds.readyMinEp > 0 ? Math.round((epScore / thresholds.readyMinEp) * 1000) : 1000,
+    normalizedWarnTarget:
+      thresholds.readyMinEp > 0 ? Math.round((thresholds.warnMinEp / thresholds.readyMinEp) * 1000) : 700,
     epScore,
     epReadyTarget: thresholds.readyMinEp,
     epWarnTarget: thresholds.warnMinEp,
-    epPercentOfTarget: thresholds.readyMinEp > 0 ? Math.min(200, Math.round((epScore / thresholds.readyMinEp) * 100)) : 100,
+    epPercentOfTarget: thresholds.readyMinEp > 0 ? Math.round((epScore / thresholds.readyMinEp) * 100) : 100,
     avgItemLevel,
     avgReqLevel,
     qualityCounts,
@@ -1697,6 +1708,7 @@ export function toCompactReadinessBadge(row: EvaluatedReadinessRow): CompactRead
     slug: row.slug,
     spec: row.spec,
     roleGroup: row.roleGroup,
+    normalizedEp: row.normalizedEp,
     epScore: row.epScore,
     epReadyTarget: row.epReadyTarget,
     status: row.status,

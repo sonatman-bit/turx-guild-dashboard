@@ -157,6 +157,7 @@ function evaluateAllGuildRows(store: GuildStore): {
   rows.sort((a, b) => {
     if (a.status === 'UNSCANNED' && b.status !== 'UNSCANNED') return 1
     if (b.status === 'UNSCANNED' && a.status !== 'UNSCANNED') return -1
+    if (b.normalizedEp !== a.normalizedEp) return b.normalizedEp - a.normalizedEp
     if (b.epScore !== a.epScore) return b.epScore - a.epScore
     if (statusRank[a.status] !== statusRank[b.status]) return statusRank[a.status] - statusRank[b.status]
     return a.characterName.localeCompare(b.characterName, 'tr')
@@ -182,7 +183,7 @@ function evaluateAllGuildRows(store: GuildStore): {
       unscannedCount += 1
     } else {
       scannedCount += 1
-      roleSums[r.roleGroup].total += r.epScore
+      roleSums[r.roleGroup].total += r.normalizedEp
       roleSums[r.roleGroup].count += 1
       if (r.status === 'READY') readyCount += 1
       else if (r.status === 'WARNING') warningCount += 1

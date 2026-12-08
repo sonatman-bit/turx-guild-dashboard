@@ -45,6 +45,7 @@ import {
   type SpecStatWeights,
 } from '@/lib/raid-readiness'
 import { cn } from '@/lib/utils'
+import { classIconUrl } from '@/lib/wow-armory'
 import { CLASS_SPECS } from '@/lib/wow-specs'
 import { useToast } from '../toast'
 import { Badge, GhostButton, GoldButton, Modal, Panel, PanelTitle, SectionHeader, inputClass } from '../ui'
@@ -119,6 +120,52 @@ const ROLE_ICON: Record<ReadinessRoleGroup, React.ComponentType<{ className?: st
   CASTER_DPS: Target,
   HEALER: Cross,
   TANK: Shield,
+}
+
+function PlayerAvatar({
+  avatarUrl,
+  wowClass,
+  roleGroup,
+  characterName,
+  sizeClass = 'size-8 rounded-lg',
+}: {
+  avatarUrl: string | null | undefined
+  wowClass: WowClass
+  roleGroup: ReadinessRoleGroup
+  characterName: string
+  sizeClass?: string
+}) {
+  const [step, setStep] = useState<0 | 1 | 2>(() => (avatarUrl ? 0 : 1))
+  const RoleIc = ROLE_ICON[roleGroup]
+
+  useEffect(() => {
+    setStep(avatarUrl ? 0 : 1)
+  }, [avatarUrl, wowClass])
+
+  const src = step === 0 ? avatarUrl : step === 1 ? classIconUrl(wowClass) : null
+
+  return (
+    <div
+      style={{ borderColor: `${CLASS_COLORS[wowClass]}66` }}
+      className={cn(
+        'flex shrink-0 items-center justify-center overflow-hidden border bg-[#071422]',
+        sizeClass,
+      )}
+    >
+      {src ? (
+        <img
+          src={src}
+          alt={characterName}
+          className="size-full object-cover"
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          onError={() => setStep((prev) => (prev === 0 ? 1 : 2))}
+        />
+      ) : (
+        <RoleIc className="size-4" />
+      )}
+    </div>
+  )
 }
 
 function formatRelativeTime(iso: string | null | undefined): string {
@@ -1022,7 +1069,6 @@ export function RaidReadinessView({
                     </tr>
                   ) : (
                     filteredRows.map((row) => {
-                      const RoleIc = ROLE_ICON[row.roleGroup]
                       const stMeta = STATUS_META[row.status]
                       const progressPct = Math.min(100, row.epPercentOfTarget)
                       return (
@@ -1037,18 +1083,12 @@ export function RaidReadinessView({
                           {/* Player & Spec */}
                           <td className="px-4 py-3">
                             <div className="flex items-center gap-2.5">
-                              <div className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border/70 bg-[#071422]">
-                                {row.avatarUrl ? (
-                                  <img
-                                    src={row.avatarUrl}
-                                    alt={row.characterName}
-                                    className="size-full object-cover"
-                                    referrerPolicy="no-referrer"
-                                  />
-                                ) : (
-                                  <RoleIc className="size-4 text-muted-foreground" />
-                                )}
-                              </div>
+                              <PlayerAvatar
+                                avatarUrl={row.avatarUrl}
+                                wowClass={row.wowClass}
+                                roleGroup={row.roleGroup}
+                                characterName={row.characterName}
+                              />
                               <div className="min-w-0">
                                 <div className="flex items-center gap-1.5">
                                   <span
@@ -1903,14 +1943,13 @@ export function RaidReadinessView({
             {/* Top Player Banner */}
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/70 bg-[#071422] p-3.5">
               <div className="flex items-center gap-3">
-                {displayedDetailRow.avatarUrl && (
-                  <img
-                    src={displayedDetailRow.avatarUrl}
-                    alt={displayedDetailRow.characterName}
-                    className="size-12 rounded-xl border border-border object-cover"
-                    referrerPolicy="no-referrer"
-                  />
-                )}
+                <PlayerAvatar
+                  avatarUrl={displayedDetailRow.avatarUrl}
+                  wowClass={displayedDetailRow.wowClass}
+                  roleGroup={displayedDetailRow.roleGroup}
+                  characterName={displayedDetailRow.characterName}
+                  sizeClass="size-12 rounded-xl"
+                />
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <span

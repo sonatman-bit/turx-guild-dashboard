@@ -2554,17 +2554,19 @@ export function RaidReadinessView({
                       1. Ekipman &amp; Stat Gücü — Maks. {sc.gearMaxPoints} Puan
                     </p>
                     <p className="mt-1 text-muted-foreground">
-                      17 slottaki eşya statları ve aktif set bonusları <em>Katsayı Matrisi</em>&apos;ndeki spec
-                      ağırlıklarıyla çarpılıp Ham EP bulunur ve spec&apos;in <strong>Faz Full BiS EP</strong> tavanına
-                      oranlanır:{' '}
+                      17 slottaki eşya statları, aktif set bonusları ve fiziksel DPS silah DPS&apos;i{' '}
+                      <em>Katsayı Matrisi</em> ağırlıklarıyla toplanır ve spec&apos;in{' '}
+                      <strong>Faz Full BiS EP</strong> tavanına oranlanır:{' '}
                       <code className="font-mono text-foreground">
                         min(1, Ham EP ÷ Faz BiS EP) × {sc.gearMaxPoints}
                       </code>
                       .
                     </p>
                     <p className="mt-1 text-[11px] text-emerald-300/95">
-                      ✓ <strong>Yeşil (Uncommon) eşyalara renk cezası yoktur:</strong> İyi stat veren bir yeşil eşya
-                      (ör. yüksek Healing Power&apos;lı wand) Ham EP üzerinden tam hakkını alır.
+                      ✓ <strong>Yeşil (Uncommon) eşyaya renk cezası yoktur:</strong> İyi stat veren her eşya tam puanını
+                      alır. Statı olmayıp <em>Use / Proc</em> veya sınıf efekti taşıyan <strong>Trinket</strong> ve{' '}
+                      <strong>Relic (Libram / Totem / Idol)</strong> eşyaları da iLvL + kalite taban EP&apos;siyle
+                      korunur; zırh/yüzük slotlarında ise yanlış statla puan şişirilemez.
                     </p>
                   </div>
 
@@ -2574,13 +2576,14 @@ export function RaidReadinessView({
                     </p>
                     <ul className="mt-1 list-disc space-y-0.5 pl-4 text-muted-foreground">
                       <li>
-                        <strong>Melee DPS:</strong> Hit Cap (%60 pay) + Expertise Cap (%40 pay)
+                        <strong>Fiziksel DPS (Melee &amp; Ranged):</strong> Boss Hit Cap (%100 pay; Expertise Ham
+                        EP&apos;de tam puan verir)
                       </li>
                       <li>
-                        <strong>Ranged &amp; Caster DPS:</strong> Boss Hit / Spell Hit Cap (%100 pay)
+                        <strong>Caster DPS:</strong> Spell Hit Cap (%60 pay) + Mana/Crit/Int İkincil Dengesi (%40 pay)
                       </li>
                       <li>
-                        <strong>Tanklar:</strong> 440 Defense (+140) (%50) + Hit (%25) + Expertise (%25)
+                        <strong>Tanklar:</strong> 440 Defense (+140) (%60 pay) + Hit Cap (%40 pay)
                       </li>
                       <li>
                         <strong>Healer&apos;lar:</strong> Faz BiS Mana Sustain &amp; ikincil stat dengesi (MP5, Spirit,
@@ -2635,8 +2638,8 @@ export function RaidReadinessView({
                   </div>
                   <p className="text-[11px] text-muted-foreground">
                     <strong>Esnek Officer Kontrolü:</strong> Yeni raid fazları açıldıkça Officer&apos;lar{' '}
-                    <em>Katsayı &amp; Kural Matrisi</em> üzerinden Faz Tavanını (BWL / AQ40 / Naxx) ve raid giriş
-                    eşiklerini tek tıkla güncelleyebilir.
+                    <em>Katsayı &amp; Kural Matrisi</em> üzerinden Faz Tavanını (Faz 1 – Faz 4 veya özel % ölçek) ve
+                    raid giriş eşiklerini tek tıkla güncelleyebilir.
                   </p>
                 </Panel>
 

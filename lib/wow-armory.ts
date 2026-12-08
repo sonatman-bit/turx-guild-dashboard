@@ -1154,6 +1154,9 @@ export function parseForeverCharacterReadiness(
         inventoryType: rawItem.inventory_type?.type || null,
         armor: typeof rawItem.armor?.value === 'number' ? rawItem.armor.value : 0,
         weaponDps: typeof rawItem.weapon?.dps?.value === 'number' ? Math.round(rawItem.weapon.dps.value * 10) / 10 : null,
+        hasSpecialEffect: Boolean(
+          (rawItem.spells || []).some((sp) => typeof sp?.description === 'string' && sp.description.trim().length > 0),
+        ),
         permanentEnchants,
         temporaryEnchants,
         stats: parseRawItemStats(rawItem),

@@ -177,9 +177,9 @@ export type ReadinessPhasePreset = {
 export const READINESS_PHASE_PRESETS: ReadinessPhasePreset[] = [
   {
     id: 'phase1',
-    label: 'Faz 1 · MC / Onyxia',
-    shortLabel: 'Faz 1 (MC/Ony)',
-    description: 'Molten Core & Onyxia Full BiS tavanı · 9 kalıcı enchant slotu',
+    label: 'Faz 1',
+    shortLabel: 'Faz 1 (Güncel)',
+    description: 'WoW: Forever Faz 1 Full BiS tavanı · 9 kalıcı enchant slotu',
     epMultiplierFromPhase1: 1.0,
     requiredEnchantSlots: ['weapon', 'chest', 'hand', 'back', 'wrist', 'foot', 'head', 'leg', 'offhand'],
     readyMinScore: 700,
@@ -187,30 +187,30 @@ export const READINESS_PHASE_PRESETS: ReadinessPhasePreset[] = [
   },
   {
     id: 'phase2',
-    label: 'Faz 2 · Blackwing Lair (BWL)',
-    shortLabel: 'Faz 2 (BWL)',
-    description: 'BWL + ZG Full BiS tavanı (+%22 EP tavanı · 10 slot, Omuz dahil)',
-    epMultiplierFromPhase1: 1.22,
+    label: 'Faz 2',
+    shortLabel: 'Faz 2 (+%20)',
+    description: 'Sonraki faz tavanı (+%20 EP · 10 enchant slotu, Omuz dahil)',
+    epMultiplierFromPhase1: 1.2,
     requiredEnchantSlots: ['weapon', 'chest', 'hand', 'back', 'wrist', 'foot', 'head', 'leg', 'shoulder', 'offhand'],
     readyMinScore: 700,
     warnMinScore: 500,
   },
   {
     id: 'phase3',
-    label: 'Faz 3 · AQ40',
-    shortLabel: 'Faz 3 (AQ40)',
-    description: 'Ahn\'Qiraj Full BiS tavanı (+%45 EP tavanı · 10 slot)',
-    epMultiplierFromPhase1: 1.45,
+    label: 'Faz 3',
+    shortLabel: 'Faz 3 (+%40)',
+    description: 'İleri faz tavanı (+%40 EP · 10 enchant slotu)',
+    epMultiplierFromPhase1: 1.4,
     requiredEnchantSlots: ['weapon', 'chest', 'hand', 'back', 'wrist', 'foot', 'head', 'leg', 'shoulder', 'offhand'],
     readyMinScore: 700,
     warnMinScore: 500,
   },
   {
     id: 'phase4',
-    label: 'Faz 4 · Naxxramas',
-    shortLabel: 'Faz 4 (Naxx)',
-    description: 'Naxxramas Full BiS tavanı (+%70 EP tavanı · 10 slot)',
-    epMultiplierFromPhase1: 1.7,
+    label: 'Faz 4',
+    shortLabel: 'Faz 4 (+%65)',
+    description: 'Son faz tavanı (+%65 EP · 10 enchant slotu)',
+    epMultiplierFromPhase1: 1.65,
     requiredEnchantSlots: ['weapon', 'chest', 'hand', 'back', 'wrist', 'foot', 'head', 'leg', 'shoulder', 'offhand'],
     readyMinScore: 700,
     warnMinScore: 500,
@@ -274,6 +274,7 @@ export type ParsedArmoryGearItem = {
   inventoryType: string | null // e.g. TWOHWEAPON, SHIELD, HOLDABLE, RANGED, WAND, RELIC
   armor: number
   weaponDps: number | null
+  hasSpecialEffect?: boolean
   permanentEnchants: string[]
   temporaryEnchants: string[]
   stats: GearItemStats
@@ -480,10 +481,10 @@ export function specWeightKey(wowClass: WowClass, spec: string): string {
 function makeWeight(
   partial: Partial<SpecStatWeights> & Pick<SpecStatWeights, 'wowClass' | 'spec' | 'roleGroup' | 'note'>,
 ): SpecStatWeights {
-  // Phase 1 Full BiS EP ceilings (calibrated against live WoW: Forever Lv60 Armory gear)
+  // Phase 1 Full BiS EP ceilings (calibrated against live WoW: Forever Lv60 Armory gear, incl. Weapon DPS & Trinket/Relic effects)
   const defaultThresholdsByRole: Record<ReadinessRoleGroup, RoleEpThresholds> = {
-    PHYSICAL_DPS: { readyMinEp: 1450, warnMinEp: 1015 },
-    CASTER_DPS: { readyMinEp: 750, warnMinEp: 525 },
+    PHYSICAL_DPS: { readyMinEp: 1600, warnMinEp: 1120 },
+    CASTER_DPS: { readyMinEp: 550, warnMinEp: 385 },
     HEALER: { readyMinEp: 950, warnMinEp: 665 },
     TANK: { readyMinEp: 1900, warnMinEp: 1330 },
   }
@@ -578,7 +579,9 @@ export function createDefaultSpecWeights(): Record<string, SpecStatWeights> {
       haste: 1.25,
       hitCapPct: 8,
       expCapPct: 6.5,
-      note: 'Holy Strike & Seal sinerjisi (Str + SP)',
+      readyMinEp: 1350,
+      warnMinEp: 945,
+      note: 'Holy Strike & Seal sinerjisi (Str + SP · Hibrit plaka ölçeği)',
     }),
     makeWeight({
       wowClass: 'Hunter',
@@ -703,7 +706,9 @@ export function createDefaultSpecWeights(): Record<string, SpecStatWeights> {
       haste: 1.6,
       hitCapPct: 8,
       expCapPct: 6.5,
-      note: 'Mental Dexterity (Int) + Maelstrom sinerjisi',
+      readyMinEp: 1350,
+      warnMinEp: 945,
+      note: 'Mental Dexterity (Int) + Maelstrom sinerjisi (Hibrit mail ölçeği)',
     }),
     makeWeight({
       wowClass: 'Druid',
@@ -720,7 +725,9 @@ export function createDefaultSpecWeights(): Record<string, SpecStatWeights> {
       haste: 1.25,
       hitCapPct: 8,
       expCapPct: 6.5,
-      note: 'Heart of the Wild Str ve Agi değerini büyütür',
+      readyMinEp: 1350,
+      warnMinEp: 945,
+      note: 'Heart of the Wild Str ve Agi değerini büyütür (Feral ölçeği)',
     }),
 
     // === 2. CASTER DPS (9 Spec) — Baz: 1 SP = 1.00 ===
@@ -1016,7 +1023,7 @@ export function createDefaultSpecWeights(): Record<string, SpecStatWeights> {
 export function createDefaultReadinessRules(): ReadinessRules {
   return {
     phaseId: 'phase1',
-    phaseLabel: 'Faz 1 · MC / Onyxia',
+    phaseLabel: 'Faz 1',
     minLevel: 60,
     requiredEnchantSlots: ['weapon', 'chest', 'hand', 'back', 'wrist', 'foot', 'head', 'leg', 'offhand'],
     maxMissingEnchantsForReady: 0,
@@ -1033,8 +1040,8 @@ export function createDefaultReadinessRules(): ReadinessRules {
       warnMinScore: 500,
     },
     roleThresholds: {
-      PHYSICAL_DPS: { readyMinEp: 1450, warnMinEp: 1015 },
-      CASTER_DPS: { readyMinEp: 750, warnMinEp: 525 },
+      PHYSICAL_DPS: { readyMinEp: 1600, warnMinEp: 1120 },
+      CASTER_DPS: { readyMinEp: 550, warnMinEp: 385 },
       HEALER: { readyMinEp: 950, warnMinEp: 665 },
       TANK: { readyMinEp: 1900, warnMinEp: 1330 },
     },
@@ -1043,7 +1050,7 @@ export function createDefaultReadinessRules(): ReadinessRules {
 
 export function createDefaultReadinessConfig(): ReadinessConfig {
   return {
-    version: 4,
+    version: 5,
     weights: createDefaultSpecWeights(),
     rules: createDefaultReadinessRules(),
     auditLog: [],
@@ -1171,11 +1178,11 @@ export function normalizeReadinessConfig(raw?: Partial<ReadinessConfig> | null):
       continue
     }
     const isV1FeralTank = incomingVersion < 2 && key === 'Druid:Feral Tank' && (inc.defCapSkill ?? 0) === 0
-    const isPreV4Migration = incomingVersion < 4
-    const readyMinEp = isPreV4Migration
+    const isPreV5Migration = incomingVersion < 5
+    const readyMinEp = isPreV5Migration
       ? def.readyMinEp
       : Math.round(clampNum(inc.readyMinEp, def.readyMinEp, 50, 15000))
-    const warnMinEp = isPreV4Migration
+    const warnMinEp = isPreV5Migration
       ? def.warnMinEp
       : Math.round(clampNum(inc.warnMinEp, def.warnMinEp, 0, Math.max(0, readyMinEp)))
     weights[key] = {
@@ -1210,15 +1217,15 @@ export function normalizeReadinessConfig(raw?: Partial<ReadinessConfig> | null):
   }
 
   const validSlotSet = new Set<string>(ENCHANTABLE_SLOTS.map((s) => s.key))
-  const isPreV4 = incomingVersion < 4
+  const isPreV5 = incomingVersion < 5
   const incRules = raw.rules && typeof raw.rules === 'object' ? raw.rules : ({} as Partial<ReadinessRules>)
   const requiredEnchantSlots =
-    isPreV4 || !Array.isArray(incRules.requiredEnchantSlots)
+    isPreV5 || !Array.isArray(incRules.requiredEnchantSlots)
       ? defaults.rules.requiredEnchantSlots
       : (incRules.requiredEnchantSlots.filter((s) => validSlotSet.has(String(s))) as EnchantableSlotKey[])
 
   const roleThresholds = { ...defaults.rules.roleThresholds }
-  if (!isPreV4 && incRules.roleThresholds && typeof incRules.roleThresholds === 'object') {
+  if (!isPreV5 && incRules.roleThresholds && typeof incRules.roleThresholds === 'object') {
     for (const rg of ['PHYSICAL_DPS', 'CASTER_DPS', 'HEALER', 'TANK'] as ReadinessRoleGroup[]) {
       const incT = incRules.roleThresholds[rg]
       if (incT && typeof incT === 'object') {
@@ -1239,20 +1246,20 @@ export function normalizeReadinessConfig(raw?: Partial<ReadinessConfig> | null):
     clampNum(incScoring.enchantMaxPoints, defaults.rules.scoring.enchantMaxPoints, 0, 500),
   )
   const totalMax = Math.max(100, gearMaxPoints + capMaxPoints + enchantMaxPoints)
-  const readyMinScore = isPreV4
+  const readyMinScore = isPreV5
     ? defaults.rules.scoring.readyMinScore
     : Math.round(clampNum(incScoring.readyMinScore, defaults.rules.scoring.readyMinScore, 100, totalMax))
-  const warnMinScore = isPreV4
+  const warnMinScore = isPreV5
     ? defaults.rules.scoring.warnMinScore
     : Math.round(clampNum(incScoring.warnMinScore, defaults.rules.scoring.warnMinScore, 0, readyMinScore))
 
   const validPhaseIds = new Set<ReadinessPhaseId>(['phase1', 'phase2', 'phase3', 'phase4', 'custom'])
   const phaseId: ReadinessPhaseId =
-    !isPreV4 && typeof incRules.phaseId === 'string' && validPhaseIds.has(incRules.phaseId as ReadinessPhaseId)
+    !isPreV5 && typeof incRules.phaseId === 'string' && validPhaseIds.has(incRules.phaseId as ReadinessPhaseId)
       ? (incRules.phaseId as ReadinessPhaseId)
       : defaults.rules.phaseId
   const phaseLabel =
-    !isPreV4 && typeof incRules.phaseLabel === 'string' && incRules.phaseLabel.trim()
+    !isPreV5 && typeof incRules.phaseLabel === 'string' && incRules.phaseLabel.trim()
       ? incRules.phaseLabel.trim().slice(0, 60)
       : defaults.rules.phaseLabel
 
@@ -1276,7 +1283,7 @@ export function normalizeReadinessConfig(raw?: Partial<ReadinessConfig> | null):
       10,
     ),
     warnOnUncommonSlots:
-      isPreV4
+      isPreV5
         ? false
         : typeof incRules.warnOnUncommonSlots === 'boolean'
           ? incRules.warnOnUncommonSlots
@@ -1303,7 +1310,7 @@ export function normalizeReadinessConfig(raw?: Partial<ReadinessConfig> | null):
     : []
 
   return {
-    version: 4,
+    version: 5,
     weights,
     rules,
     updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : undefined,
@@ -1618,15 +1625,59 @@ export function evaluateCharacterReadiness(input: {
     totals.blockValue += st.blockValue || 0
 
     const itemBaseEp = calculateItemBaseEp({ ...st, armor: itemArmor }, weights)
-    nonCapEp += itemBaseEp
+
+    // Physical Weapon DPS contribution (ensures proc/high-DPS weapons like Blackblade of Shahram are valued properly)
+    let weaponDpsEp = 0
+    if (weights.roleGroup === 'PHYSICAL_DPS' && typeof item.weaponDps === 'number' && item.weaponDps > 0) {
+      if (weights.wowClass === 'Hunter') {
+        if (slot === 'ranged') weaponDpsEp = Math.round(item.weaponDps * 6.0)
+      } else if (slot === 'weapon') {
+        weaponDpsEp = Math.round(item.weaponDps * 6.0)
+      } else if (slot === 'offhand') {
+        weaponDpsEp = Math.round(item.weaponDps * 2.0)
+      }
+    }
+
+    // Smart iLvL + Quality floor ONLY for Trinkets, Class Relics (Libram/Totem/Idol), and proc-effect Weapons
+    // (Armor/Ring/Neck/Cloak remain pure stat-based so wrong-stat high-iLvL gear can never inflate EP!)
+    const isTrinketSlot = slot === 'leftTrinket' || slot === 'rightTrinket'
+    const isClassRelicSlot =
+      slot === 'ranged' &&
+      (wowClass === 'Paladin' ||
+        wowClass === 'Shaman' ||
+        wowClass === 'Druid' ||
+        (item.inventoryType || '').toUpperCase() === 'RELIC')
+    const isEffectWeapon = slot === 'weapon' && Boolean(item.hasSpecialEffect)
+
+    const preCapSlotStatsEp =
+      itemBaseEp +
+      weaponDpsEp +
+      (st.hitRating || 0) * weights.hitPre +
+      (st.expRating || 0) * weights.expPre +
+      (st.defRating || 0) * weights.defPre
+
+    let effectFloorBonusEp = 0
+    if (isTrinketSlot || isClassRelicSlot || isEffectWeapon) {
+      const lvl = item.itemLevel ?? item.reqLevel ?? 55
+      const lvlFactor = Math.max(0.55, Math.min(1.15, lvl / 60))
+      const qShare: Record<GearQualityType, number> = {
+        LEGENDARY: 0.06,
+        EPIC: 0.05,
+        RARE: 0.038,
+        UNCOMMON: 0.026,
+        COMMON: 0.012,
+        POOR: 0.006,
+      }
+      const floorEp = Math.round(thresholds.readyMinEp * qShare[item.quality] * lvlFactor)
+      if (preCapSlotStatsEp < floorEp) {
+        effectFloorBonusEp = floorEp - preCapSlotStatsEp
+      }
+    }
+
+    nonCapEp += itemBaseEp + weaponDpsEp + effectFloorBonusEp
 
     // Rough per-item display EP (uses pre-cap rating weights for intuitive per-slot inspection)
-    const itemDisplayEp = Math.round(
-      itemBaseEp +
-        (st.hitRating || 0) * weights.hitPre +
-        (st.expRating || 0) * weights.expPre +
-        (st.defRating || 0) * weights.defPre,
-    )
+    const itemDisplayEp = Math.round(preCapSlotStatsEp + effectFloorBonusEp)
 
     // Enchant check
     let enchantRequired = false
@@ -1759,48 +1810,44 @@ export function evaluateCharacterReadiness(input: {
   const gearScore = Math.round(gearRatio * gearMax)
 
   // Pillar 2: Role-Fair Caps & Sustain (0..200)
+  // Note: Expertise still scores full Ham EP in Pillar 1 whenever present, without penalizing Melee/Tanks in Pillar 2 when Phase 1 gear lacks Expertise.
   let capScore = 0
   let capDetail = ''
   if (weights.roleGroup === 'TANK') {
-    const defWeight = weights.defCapSkill > 0 ? 0.5 : 0
-    const hitWeight = weights.hitCapPct > 0 ? (defWeight > 0 ? 0.25 : 0.5) : 0
-    const expWeight = weights.expCapPct > 0 ? 1 - defWeight - hitWeight : 0
+    const defMax = weights.defCapSkill > 0 ? Math.round(capMax * 0.6) : 0
+    const hitMax = capMax - defMax
     const defPart =
-      defWeight > 0 && weights.defCapSkill > 0
-        ? Math.round(Math.min(1, defBonusSkill / weights.defCapSkill) * (capMax * defWeight))
+      defMax > 0 && weights.defCapSkill > 0
+        ? Math.round(Math.min(1, defBonusSkill / weights.defCapSkill) * defMax)
         : 0
     const hitPart =
-      hitWeight > 0 && weights.hitCapPct > 0
-        ? Math.round(Math.min(1, hitPercent / weights.hitCapPct) * (capMax * hitWeight))
-        : 0
-    const expPart =
-      expWeight > 0 && weights.expCapPct > 0
-        ? Math.round(Math.min(1, expPercent / weights.expCapPct) * (capMax * expWeight))
-        : 0
-    capScore = Math.min(capMax, defPart + hitPart + expPart)
+      hitMax > 0 && weights.hitCapPct > 0
+        ? Math.round(Math.min(1, hitPercent / weights.hitCapPct) * hitMax)
+        : hitMax
+    capScore = Math.min(capMax, defPart + hitPart)
     const parts: string[] = []
-    if (defWeight > 0) parts.push(`Def ${defPart}/${Math.round(capMax * defWeight)}`)
-    if (hitWeight > 0) parts.push(`Hit ${hitPart}/${Math.round(capMax * hitWeight)}`)
-    if (expWeight > 0) parts.push(`Exp ${expPart}/${Math.round(capMax * expWeight)}`)
+    if (defMax > 0) parts.push(`Def ${defPart}/${defMax}`)
+    if (hitMax > 0) parts.push(`Hit ${hitPart}/${hitMax}`)
     capDetail = parts.join(' · ')
   } else if (weights.roleGroup === 'PHYSICAL_DPS') {
-    if (weights.expCapPct > 0) {
-      const hitMax = Math.round(capMax * 0.6)
-      const expMax = capMax - hitMax
-      const hitPart =
-        weights.hitCapPct > 0 ? Math.round(Math.min(1, hitPercent / weights.hitCapPct) * hitMax) : hitMax
-      const expPart = Math.round(Math.min(1, expPercent / weights.expCapPct) * expMax)
-      capScore = Math.min(capMax, hitPart + expPart)
-      capDetail = `Hit ${hitPart}/${hitMax} · Exp ${expPart}/${expMax}`
-    } else {
-      capScore =
-        weights.hitCapPct > 0 ? Math.round(Math.min(1, hitPercent / weights.hitCapPct) * capMax) : capMax
-      capDetail = `Hit ${capScore}/${capMax}`
-    }
-  } else if (weights.roleGroup === 'CASTER_DPS') {
     capScore =
       weights.hitCapPct > 0 ? Math.round(Math.min(1, hitPercent / weights.hitCapPct) * capMax) : capMax
-    capDetail = `Spell Hit ${capScore}/${capMax}`
+    capDetail = `Hit ${capScore}/${capMax}`
+  } else if (weights.roleGroup === 'CASTER_DPS') {
+    const hitMax = Math.round(capMax * 0.6)
+    const secMax = capMax - hitMax
+    const hitPart =
+      weights.hitCapPct > 0 ? Math.round(Math.min(1, hitPercent / weights.hitCapPct) * hitMax) : hitMax
+    const casterSecEp =
+      totals.int * weights.int +
+      totals.critRating * weights.crit +
+      totals.hasteRating * weights.haste +
+      totals.spirit * weights.spirit +
+      totals.mp5 * weights.mp5
+    const casterSecTarget = Math.max(60, Math.round(thresholds.readyMinEp * 0.16))
+    const secPart = Math.round(Math.min(1, casterSecEp / casterSecTarget) * secMax)
+    capScore = Math.min(capMax, hitPart + secPart)
+    capDetail = `Hit ${hitPart}/${hitMax} · İkincil ${secPart}/${secMax}`
   } else {
     // HEALER: Mana Sustain & Secondary Balance (MP5 + Spirit + Int + Crit + Haste)
     const sustainEp =
@@ -1809,7 +1856,7 @@ export function evaluateCharacterReadiness(input: {
       totals.int * weights.int +
       totals.critRating * weights.crit +
       totals.hasteRating * weights.haste
-    const sustainTarget = Math.max(120, Math.round(thresholds.readyMinEp * 0.3))
+    const sustainTarget = Math.max(100, Math.round(thresholds.readyMinEp * 0.26))
     capScore = Math.round(Math.min(1, sustainEp / sustainTarget) * capMax)
     capDetail = `Mana & İkincil ${capScore}/${capMax}`
   }
@@ -1859,7 +1906,7 @@ export function evaluateCharacterReadiness(input: {
     flags.push({ code: 'HIT_OVERCAP', label: `Hit +%${hitDiff.toFixed(1)} Overcap`, severity: 'info' })
   }
 
-  if (expStatus === 'missing') {
+  if (expStatus === 'missing' && totals.expRating > 0) {
     const gap = Math.abs(expDiff)
     flags.push({
       code: 'EXP_MISSING',

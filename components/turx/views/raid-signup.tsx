@@ -2866,7 +2866,7 @@ function EventWorkspace({
                 readyCount,
                 tooltip:
                   count > 0
-                    ? `Ortak 1.000 Bazlı Takım EP Ortalaması (${count}/${members.length} oyuncu tarandı · ${readyCount} Hazır)${
+                    ? `Ortak 1.000 Bazlı Takım Hazırlık Ortalaması (Ekipman + Cap + Enchant · ${count}/${members.length} oyuncu tarandı · ${readyCount} Hazır)${
                         roleParts.length ? ` — ${roleParts.join(' · ')}` : ''
                       }`
                     : '',
@@ -3017,7 +3017,7 @@ function EventWorkspace({
                             title={teamEpStats.tooltip}
                             className="inline-flex items-center gap-1 rounded-md border border-gold/45 bg-gold/12 px-2 py-0.5 font-mono text-xs font-bold text-gold tabular-nums"
                           >
-                            Ort. EP: {teamEpStats.avgEp.toLocaleString('tr-TR')}
+                            Ort. Puan: {teamEpStats.avgEp.toLocaleString('tr-TR')}
                           </span>
                         )}
                         <span className="text-[11px] text-emerald-300">{confirmedCount} Konfirme</span>

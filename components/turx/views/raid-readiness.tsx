@@ -309,8 +309,7 @@ type WeightColDef = {
 
 const MATRIX_COLS_BY_ROLE: Record<ReadinessRoleGroup, WeightColDef[]> = {
   PHYSICAL_DPS: [
-    { key: 'readyMinEp', label: 'Spec Hazır EP Eşiği (🟢)', short: '🟢 Hazır', step: 25, accent: 'ready' },
-    { key: 'warnMinEp', label: 'Spec Uyarı EP Eşiği (🟡)', short: '🟡 Uyarı', step: 25, accent: 'warn' },
+    { key: 'readyMinEp', label: '650 Puan (Tam Ekipman) Spec Ham EP Hedefi', short: 'Hedef EP', step: 25, accent: 'ready' },
     { key: 'str', label: 'Strength', short: 'Str', step: 0.05 },
     { key: 'agi', label: 'Agility', short: 'Agi', step: 0.05 },
     { key: 'int', label: 'Intellect', short: 'Int', step: 0.05 },
@@ -326,8 +325,7 @@ const MATRIX_COLS_BY_ROLE: Record<ReadinessRoleGroup, WeightColDef[]> = {
     { key: 'haste', label: 'Haste Rating', short: 'Haste', step: 0.05 },
   ],
   CASTER_DPS: [
-    { key: 'readyMinEp', label: 'Spec Hazır EP Eşiği (🟢)', short: '🟢 Hazır', step: 25, accent: 'ready' },
-    { key: 'warnMinEp', label: 'Spec Uyarı EP Eşiği (🟡)', short: '🟡 Uyarı', step: 25, accent: 'warn' },
+    { key: 'readyMinEp', label: '650 Puan (Tam Ekipman) Spec Ham EP Hedefi', short: 'Hedef EP', step: 25, accent: 'ready' },
     { key: 'sp', label: 'Spell Power', short: 'SP', step: 0.05 },
     { key: 'hitCapPct', label: 'Spell Hit Cap %', short: 'Hit Cap', step: 0.5, suffix: '%' },
     { key: 'hitPre', label: 'Hit (Cap Öncesi)', short: 'Hit Pre', step: 0.05 },
@@ -339,8 +337,7 @@ const MATRIX_COLS_BY_ROLE: Record<ReadinessRoleGroup, WeightColDef[]> = {
     { key: 'stam', label: 'Stamina', short: 'Stam', step: 0.05 },
   ],
   HEALER: [
-    { key: 'readyMinEp', label: 'Spec Hazır EP Eşiği (🟢)', short: '🟢 Hazır', step: 25, accent: 'ready' },
-    { key: 'warnMinEp', label: 'Spec Uyarı EP Eşiği (🟡)', short: '🟡 Uyarı', step: 25, accent: 'warn' },
+    { key: 'readyMinEp', label: '650 Puan (Tam Ekipman) Spec Ham EP Hedefi', short: 'Hedef EP', step: 25, accent: 'ready' },
     { key: 'heal', label: 'Healing Power', short: 'Heal', step: 0.05 },
     { key: 'sp', label: 'Spell Power', short: 'SP', step: 0.05 },
     { key: 'int', label: 'Intellect', short: 'Int', step: 0.05 },
@@ -350,8 +347,7 @@ const MATRIX_COLS_BY_ROLE: Record<ReadinessRoleGroup, WeightColDef[]> = {
     { key: 'haste', label: 'Haste Rating', short: 'Haste', step: 0.05 },
   ],
   TANK: [
-    { key: 'readyMinEp', label: 'Spec Hazır EP Eşiği (🟢)', short: '🟢 Hazır', step: 25, accent: 'ready' },
-    { key: 'warnMinEp', label: 'Spec Uyarı EP Eşiği (🟡)', short: '🟡 Uyarı', step: 25, accent: 'warn' },
+    { key: 'readyMinEp', label: '650 Puan (Tam Ekipman) Spec Ham EP Hedefi', short: 'Hedef EP', step: 25, accent: 'ready' },
     { key: 'stam', label: 'Stamina', short: 'Stam', step: 0.05 },
     { key: 'defCapSkill', label: 'Def Cap (+Skill, 440 için 140)', short: 'Def Cap', step: 5 },
     { key: 'defPre', label: 'Def (Cap Öncesi)', short: 'Def Pre', step: 0.05 },
@@ -857,6 +853,9 @@ export function RaidReadinessView({
     const capStatusLabel = (s: CapStatus) =>
       s === 'ok' ? 'Tamam' : s === 'missing' ? 'Eksik' : s === 'overcap' ? 'Overcap' : '-'
 
+    const sc = config.rules.scoring
+    const totalMax = sc.gearMaxPoints + sc.capMaxPoints + sc.enchantMaxPoints
+
     const reportHeaders = [
       'Oyuncu',
       'Kullanıcı Adı',
@@ -866,11 +865,14 @@ export function RaidReadinessView({
       'Rol',
       'Seviye',
       'Durum',
-      'EP Puanı (1000 Bazlı)',
+      `Hazırlık Puanı (/${totalMax})`,
+      `Ekipman Puanı (/${sc.gearMaxPoints})`,
+      `Cap & Rol Puanı (/${sc.capMaxPoints})`,
+      'Cap / Rol Detayı',
+      `Enchant Puanı (/${sc.enchantMaxPoints})`,
       'Spec Ham EP',
-      'Spec 1000 Bazı (Ham)',
-      'Spec Uyarı (Ham)',
-      'Hedef %',
+      'Spec Hedef Ham EP',
+      'Hazırlık %',
       'iLvL',
       'Legendary',
       'Epic',
@@ -928,9 +930,12 @@ export function RaidReadinessView({
         r.level ?? '',
         STATUS_META[r.status].label,
         scanned ? r.normalizedEp : '',
+        scanned ? r.scoreBreakdown.gearScore : '',
+        scanned ? r.scoreBreakdown.capScore : '',
+        scanned ? r.scoreBreakdown.capDetail : '-',
+        scanned ? r.scoreBreakdown.enchantScore : '',
         scanned ? r.epScore : '',
         r.epReadyTarget,
-        r.epWarnTarget,
         scanned ? r.epPercentOfTarget : '',
         scanned && ilvl ? ilvl : '',
         scanned ? r.qualityCounts.legendary : '',
@@ -981,8 +986,7 @@ export function RaidReadinessView({
       'Sınıf',
       'Spec',
       'Rol',
-      'Hazır EP (Yeşil)',
-      'Uyarı EP (Sarı)',
+      `Spec Hedef Ham EP (${sc.gearMaxPoints} Puan)`,
       'Str',
       'Agi',
       'Int',
@@ -1016,7 +1020,6 @@ export function RaidReadinessView({
         w.spec,
         ROLE_GROUP_LABELS[w.roleGroup],
         w.readyMinEp,
-        w.warnMinEp,
         w.str,
         w.agi,
         w.int,
@@ -1088,7 +1091,7 @@ export function RaidReadinessView({
                 [
                   { col: 'player' as SortCol, label: 'Oyuncu & Spec', align: 'left', px: 'px-4' },
                   { col: 'gear' as SortCol, label: 'Ekipman', align: 'left', px: 'px-3' },
-                  { col: 'ep' as SortCol, label: 'Stat Puanı (EP)', align: 'left', px: 'px-3' },
+                  { col: 'ep' as SortCol, label: 'Hazırlık Puanı', align: 'left', px: 'px-3' },
                   { col: 'enchants' as SortCol, label: 'Eksik Enchant', align: 'center', px: 'px-3 w-28' },
                   { col: 'flags' as SortCol, label: 'Eksik & Fazla Özeti', align: 'left', px: 'px-3' },
                   { col: 'status' as SortCol, label: 'Durum', align: 'center', px: 'px-2 w-16' },
@@ -1137,7 +1140,11 @@ export function RaidReadinessView({
             ) : (
               rows.map((row) => {
                 const stMeta = STATUS_META[row.status]
-                const progressPct = Math.min(100, row.epPercentOfTarget)
+                const sb = row.scoreBreakdown
+                const totalMax = sb?.totalMax || 1000
+                const readyMin = config.rules.scoring.readyMinScore
+                const warnMin = config.rules.scoring.warnMinScore
+                const progressPct = Math.min(100, Math.round((row.normalizedEp / Math.max(1, totalMax)) * 100))
                 return (
                   <tr
                     key={row.username}
@@ -1237,42 +1244,49 @@ export function RaidReadinessView({
                       )}
                     </td>
 
-                    {/* EP Score (Unified 1.000 Standard across all classes & specs) */}
+                    {/* Unified 0-1.000 Raid Readiness Score (Gear EP + Caps/Role + Enchants) */}
                     <td className="px-3 py-3">
                       {row.status === 'UNSCANNED' ? (
                         <span className="text-muted-foreground/50">—</span>
                       ) : (
                         <div
-                          className="w-28 space-y-1"
-                          title={`Spec Ham EP: ${row.epScore.toLocaleString('tr-TR')} / ${row.epReadyTarget.toLocaleString('tr-TR')} → 1.000 bazında ${row.normalizedEp.toLocaleString('tr-TR')} puan`}
+                          className="w-32 space-y-1"
+                          title={`Ekipman: ${sb.gearScore}/${sb.gearMax} (Ham EP ${row.epScore}/${row.epReadyTarget}) · Cap/Rol: ${sb.capScore}/${sb.capMax} (${sb.capDetail}) · Enchant: ${sb.enchantScore}/${sb.enchantMax}`}
                         >
                           <div className="flex items-baseline justify-between gap-1">
                             <span
                               className={cn(
                                 'font-mono text-sm font-bold tabular-nums',
-                                row.normalizedEp >= 1000
+                                row.normalizedEp >= readyMin
                                   ? 'text-emerald-300'
-                                  : row.normalizedEp >= row.normalizedWarnTarget
+                                  : row.normalizedEp >= warnMin
                                     ? 'text-gold'
                                     : 'text-rose-400',
                               )}
                             >
                               {row.normalizedEp.toLocaleString('tr-TR')}
                             </span>
-                            <span className="text-[10px] text-muted-foreground">/1.000</span>
+                            <span className="text-[10px] text-muted-foreground">
+                              /{totalMax.toLocaleString('tr-TR')}
+                            </span>
                           </div>
                           <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
                             <div
                               className={cn(
                                 'h-full rounded-full transition-all',
-                                row.normalizedEp >= 1000
+                                row.normalizedEp >= readyMin
                                   ? 'bg-emerald-400'
-                                  : row.normalizedEp >= row.normalizedWarnTarget
+                                  : row.normalizedEp >= warnMin
                                     ? 'bg-amber-400'
                                     : 'bg-rose-500',
                               )}
                               style={{ width: `${progressPct}%` }}
                             />
+                          </div>
+                          <div className="flex items-center justify-between font-mono text-[9.5px] text-muted-foreground/85 tabular-nums">
+                            <span>EP {sb.gearScore}</span>
+                            <span>C {sb.capScore}</span>
+                            <span>E {sb.enchantScore}</span>
                           </div>
                         </div>
                       )}
@@ -1294,7 +1308,7 @@ export function RaidReadinessView({
                           title={`Eksik: ${row.enchants.missingSlots.map((m) => m.label).join(', ')} — Detay için tıklayın`}
                           className={cn(
                             'inline-flex min-w-[34px] items-center justify-center rounded-md border px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums',
-                            row.enchants.missingCount > config.rules.maxMissingEnchantsForWarn
+                            row.enchants.missingCount >= 3
                               ? 'border-rose-500/45 bg-rose-500/12 text-rose-300'
                               : 'border-amber-500/45 bg-amber-500/12 text-amber-300',
                           )}
@@ -1436,7 +1450,9 @@ export function RaidReadinessView({
             <span className="size-2 rounded-full bg-emerald-400" /> Raid Hazır
           </p>
           <p className="mt-1 font-display text-2xl font-bold text-emerald-300">{summary.readyCount}</p>
-          <p className="mt-1 text-[11px] text-muted-foreground">Cap, EP ve zorunlu enchant tamam</p>
+          <p className="mt-1 text-[11px] text-muted-foreground">
+            ≥ {config.rules.scoring.readyMinScore} puan · Lv{config.rules.minLevel}
+          </p>
         </Panel>
 
         <Panel className="border-amber-500/30 bg-amber-500/[0.04] p-4">
@@ -1444,7 +1460,9 @@ export function RaidReadinessView({
             <span className="size-2 rounded-full bg-amber-400" /> Eksik Var
           </p>
           <p className="mt-1 font-display text-2xl font-bold text-amber-300">{summary.warningCount}</p>
-          <p className="mt-1 text-[11px] text-muted-foreground">Küçük cap veya 1–2 enchant eksiği</p>
+          <p className="mt-1 text-[11px] text-muted-foreground">
+            {config.rules.scoring.warnMinScore}–{config.rules.scoring.readyMinScore - 1} puan aralığı
+          </p>
         </Panel>
 
         <Panel className="border-rose-500/30 bg-rose-500/[0.04] p-4">
@@ -1452,11 +1470,15 @@ export function RaidReadinessView({
             <span className="size-2 rounded-full bg-rose-500" /> Hazır Değil
           </p>
           <p className="mt-1 font-display text-2xl font-bold text-rose-300">{summary.notReadyCount}</p>
-          <p className="mt-1 text-[11px] text-muted-foreground">Eşik altı EP, Lv &lt;60 veya kritik eksik</p>
+          <p className="mt-1 text-[11px] text-muted-foreground">
+            &lt; {config.rules.scoring.warnMinScore} puan veya Lv &lt;{config.rules.minLevel}
+          </p>
         </Panel>
 
         <Panel className="p-4">
-          <p className="text-[11px] font-semibold tracking-wider text-gold uppercase">Rol Ort. EP (1.000 Bazlı)</p>
+          <p className="text-[11px] font-semibold tracking-wider text-gold uppercase">
+            Rol Ort. Puan (/{config.rules.scoring.gearMaxPoints + config.rules.scoring.capMaxPoints + config.rules.scoring.enchantMaxPoints})
+          </p>
           <div className="mt-1.5 grid grid-cols-2 gap-x-2 gap-y-1 text-[11px]">
             <span className="text-muted-foreground">
               Fiz. DPS: <strong className="text-amber-300">{summary.avgEpByRole.PHYSICAL_DPS}</strong>
@@ -1562,26 +1584,33 @@ export function RaidReadinessView({
             {showQuickExplainer && (
               <div className="mt-3 grid gap-3 border-t border-cyan-500/20 pt-3 text-xs leading-relaxed text-muted-foreground md:grid-cols-3">
                 <div>
-                  <p className="font-semibold text-foreground">1. Gerçek Armory Ekipmanı</p>
+                  <p className="font-semibold text-foreground">
+                    1. Ekipman &amp; Stat Gücü ({config.rules.scoring.gearMaxPoints} Puan)
+                  </p>
                   <p className="mt-1">
-                    Tüm eşyalar, kalıcı enchant&apos;lar ve aktif set bonusları <strong>WoW: Forever (EU)</strong>{' '}
-                    Armory&apos;den çekilir. Değişiklikler karakter oyundan <em>logout</em> olduktan sonra yansır.
+                    Eşya statları <em>Katsayı Matrisi</em>&apos;ndeki spec ağırlıklarıyla hesaplanır ve spec hedefine
+                    oranlanır. <strong>Yeşil eşyalara renk cezası uygulanmaz</strong> — iyi statlı her eşya Ham EP
+                    üzerinden tam hakkını alır.
                   </p>
                 </div>
                 <div>
-                  <p className="font-semibold text-foreground">2. Spec Bazlı EP & Overcap Koruması</p>
+                  <p className="font-semibold text-foreground">
+                    2. Kritik Cap &amp; Rol Dengesi ({config.rules.scoring.capMaxPoints} Puan)
+                  </p>
                   <p className="mt-1">
-                    Her stat, <em>Katsayı Matrisi</em>&apos;ndeki spec ağırlığıyla çarpılır. Hit/Expertise cap&apos;ini
-                    aşan fazlalıklar <strong>Cap Sonrası (düşük)</strong> katsayıyla hesaplanır ve{' '}
-                    <span className="text-amber-300">Overcap</span> olarak işaretlenir.
+                    Melee için Hit+Exp, Caster/Hunter için Hit, Tank için Defense+Hit+Exp, Healer için Mana Sustain ve
+                    ikincil stat dengesi ölçülür. Cap fazlası düşük katsayıyla hesaplanır.
                   </p>
                 </div>
                 <div>
-                  <p className="font-semibold text-foreground">3. Şeffaf Officer Standartları</p>
+                  <p className="font-semibold text-foreground">
+                    3. Kalıcı Enchant ({config.rules.scoring.enchantMaxPoints} Puan) &amp; Net Eşikler
+                  </p>
                   <p className="mt-1">
-                    Zorunlu enchant slotları ({config.rules.requiredEnchantSlots.length} slot), rol bazlı min. EP
-                    eşikleri ve tüm katsayılar <strong>Katsayı Matrisi</strong> sekmesinde şeffafça görünür ve
-                    Officer&apos;lar tarafından canlı düzenlenebilir.
+                    {config.rules.requiredEnchantSlots.length} zorunlu slot oransal puanlanır. Toplamda{' '}
+                    <strong className="text-emerald-300">≥{config.rules.scoring.readyMinScore}</strong> 🟢 Hazır,{' '}
+                    <strong className="text-amber-300">{config.rules.scoring.warnMinScore}–{config.rules.scoring.readyMinScore - 1}</strong> 🟡 Eksik Var,{' '}
+                    <strong className="text-rose-300">&lt;{config.rules.scoring.warnMinScore}</strong> 🔴 Hazır Değil.
                   </p>
                 </div>
               </div>
@@ -1924,119 +1953,271 @@ export function RaidReadinessView({
           ) : (
             /* General Raid Rules & Thresholds */
             <div className="grid gap-4 lg:grid-cols-2">
-              {/* Role EP Thresholds (Bulk Apply Helper) */}
-              <Panel className="space-y-4 p-5">
-                <PanelTitle>Rol Bazlı Toplu EP Eşiği (Spec Bazlı Özelleştirilebilir)</PanelTitle>
-                <p className="text-xs text-muted-foreground">
-                  Her sınıf ve spec kendi <strong>🟢 Hazır</strong> / <strong>🟡 Uyarı</strong> EP eşiğine
-                  sahiptir (ör. Plate+Kalkan Warrior Tank <code>1150</code>, Deri Feral Tank <code>850</code>).
-                  Tek tek ayarlamak için ilgili rol sekmesindeki ilk iki sütunu kullanabilir, ya da buradan bir
-                  rolün tüm spec&apos;lerine toplu değer uygulayabilirsin.
-                </p>
-                <div className="space-y-3">
-                  {(['PHYSICAL_DPS', 'CASTER_DPS', 'HEALER', 'TANK'] as ReadinessRoleGroup[]).map((rg) => {
-                    const th = draftConfig.rules.roleThresholds[rg]
-                    return (
-                      <div
-                        key={rg}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/60 bg-[#071422] p-3"
-                      >
-                        <span className="text-xs font-bold text-foreground">{ROLE_GROUP_LABELS[rg]}</span>
-                        <div className="flex flex-wrap items-center gap-2.5">
-                          <label className="flex items-center gap-1.5 text-[11px] text-emerald-300">
-                            <span>🟢 ≥</span>
-                            <input
-                              type="number"
-                              disabled={!isOfficer}
-                              value={th.readyMinEp}
-                              onChange={(e) => {
-                                const v = Number(e.target.value) || 0
-                                setDraftConfig((prev) =>
-                                  prev
-                                    ? {
-                                        ...prev,
-                                        rules: {
-                                          ...prev.rules,
-                                          roleThresholds: {
-                                            ...prev.rules.roleThresholds,
-                                            [rg]: { ...prev.rules.roleThresholds[rg], readyMinEp: v },
+              <div className="space-y-4">
+                {/* 3-Pillar Scoring Weights & Universal 1.000 Thresholds */}
+                <Panel className="space-y-4 border-gold/35 bg-gold/[0.03] p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <PanelTitle>1.000 Puan Dağılımı &amp; Hazırlık Eşikleri</PanelTitle>
+                    {(() => {
+                      const s = draftConfig.rules.scoring
+                      const sum = s.gearMaxPoints + s.capMaxPoints + s.enchantMaxPoints
+                      return (
+                        <Badge
+                          className={cn(
+                            'font-mono text-[11px]',
+                            sum === 1000
+                              ? 'border-emerald-500/45 bg-emerald-500/15 text-emerald-300'
+                              : 'border-amber-500/45 bg-amber-500/15 text-amber-200',
+                          )}
+                        >
+                          Toplam: {sum.toLocaleString('tr-TR')} Puan
+                        </Badge>
+                      )
+                    })()}
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Tüm sınıflar ve roller 3 sütundan oluşan ortak <strong>0–1.000</strong> ölçeğinde değerlendirilir.
+                    🟢/🟡/🔴 ışıkları doğrudan bu puana ve Level {draftConfig.rules.minLevel} şartına bağlıdır.
+                  </p>
+
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <label className="space-y-1 text-xs">
+                      <span className="font-semibold text-gold">1. Ekipman &amp; EP</span>
+                      <input
+                        type="number"
+                        step={10}
+                        min={100}
+                        max={1000}
+                        disabled={!isOfficer}
+                        value={draftConfig.rules.scoring.gearMaxPoints}
+                        onChange={(e) => {
+                          const v = Math.max(0, Number(e.target.value) || 0)
+                          setDraftConfig((p) =>
+                            p
+                              ? {
+                                  ...p,
+                                  rules: {
+                                    ...p.rules,
+                                    scoring: { ...p.rules.scoring, gearMaxPoints: v },
+                                  },
+                                }
+                              : p,
+                          )
+                        }}
+                        className={cn(inputClass, 'py-1.5 text-center font-mono text-xs font-bold')}
+                      />
+                    </label>
+
+                    <label className="space-y-1 text-xs">
+                      <span className="font-semibold text-cyan-300">2. Cap &amp; Rol</span>
+                      <input
+                        type="number"
+                        step={10}
+                        min={0}
+                        max={500}
+                        disabled={!isOfficer}
+                        value={draftConfig.rules.scoring.capMaxPoints}
+                        onChange={(e) => {
+                          const v = Math.max(0, Number(e.target.value) || 0)
+                          setDraftConfig((p) =>
+                            p
+                              ? {
+                                  ...p,
+                                  rules: {
+                                    ...p.rules,
+                                    scoring: { ...p.rules.scoring, capMaxPoints: v },
+                                  },
+                                }
+                              : p,
+                          )
+                        }}
+                        className={cn(inputClass, 'py-1.5 text-center font-mono text-xs font-bold')}
+                      />
+                    </label>
+
+                    <label className="space-y-1 text-xs">
+                      <span className="font-semibold text-purple-300">3. Enchant</span>
+                      <input
+                        type="number"
+                        step={10}
+                        min={0}
+                        max={500}
+                        disabled={!isOfficer}
+                        value={draftConfig.rules.scoring.enchantMaxPoints}
+                        onChange={(e) => {
+                          const v = Math.max(0, Number(e.target.value) || 0)
+                          setDraftConfig((p) =>
+                            p
+                              ? {
+                                  ...p,
+                                  rules: {
+                                    ...p.rules,
+                                    scoring: { ...p.rules.scoring, enchantMaxPoints: v },
+                                  },
+                                }
+                              : p,
+                          )
+                        }}
+                        className={cn(inputClass, 'py-1.5 text-center font-mono text-xs font-bold')}
+                      />
+                    </label>
+                  </div>
+
+                  <div className="grid gap-3 border-t border-border/50 pt-3 sm:grid-cols-2">
+                    <label className="space-y-1 text-xs">
+                      <span className="font-semibold text-emerald-300">🟢 Hazır Alt Sınırı (Puan)</span>
+                      <input
+                        type="number"
+                        step={10}
+                        min={100}
+                        max={1000}
+                        disabled={!isOfficer}
+                        value={draftConfig.rules.scoring.readyMinScore}
+                        onChange={(e) => {
+                          const v = Math.max(0, Number(e.target.value) || 0)
+                          setDraftConfig((p) =>
+                            p
+                              ? {
+                                  ...p,
+                                  rules: {
+                                    ...p.rules,
+                                    scoring: { ...p.rules.scoring, readyMinScore: v },
+                                  },
+                                }
+                              : p,
+                          )
+                        }}
+                        className="w-full rounded-lg border border-emerald-500/45 bg-[#050d18] px-3 py-1.5 text-center font-mono text-xs font-bold text-emerald-300 focus:border-emerald-400 focus:outline-none disabled:opacity-70"
+                      />
+                    </label>
+
+                    <label className="space-y-1 text-xs">
+                      <span className="font-semibold text-amber-300">🟡 Eksik Var Alt Sınırı (Puan)</span>
+                      <input
+                        type="number"
+                        step={10}
+                        min={50}
+                        max={1000}
+                        disabled={!isOfficer}
+                        value={draftConfig.rules.scoring.warnMinScore}
+                        onChange={(e) => {
+                          const v = Math.max(0, Number(e.target.value) || 0)
+                          setDraftConfig((p) =>
+                            p
+                              ? {
+                                  ...p,
+                                  rules: {
+                                    ...p.rules,
+                                    scoring: { ...p.rules.scoring, warnMinScore: v },
+                                  },
+                                }
+                              : p,
+                          )
+                        }}
+                        className="w-full rounded-lg border border-amber-500/45 bg-[#050d18] px-3 py-1.5 text-center font-mono text-xs font-bold text-amber-300 focus:border-amber-400 focus:outline-none disabled:opacity-70"
+                      />
+                    </label>
+                  </div>
+                </Panel>
+
+                {/* Role EP Benchmarks (Bulk Apply Helper) */}
+                <Panel className="space-y-4 p-5">
+                  <PanelTitle>Rol Bazlı Tam Ekipman Ham EP Hedefi ({draftConfig.rules.scoring.gearMaxPoints} Puan)</PanelTitle>
+                  <p className="text-xs text-muted-foreground">
+                    Her sınıf/spec kendi tam ekipman ({draftConfig.rules.scoring.gearMaxPoints} puan) Ham EP hedefine
+                    sahiptir (ör. Plate Warrior Tank <code>1350</code>, Deri Feral Tank <code>1000</code>). Tek tek
+                    düzenlemek için ilgili rol sekmesindeki <strong>Hedef EP</strong> sütununu, ya da toplu uygulamak
+                    için aşağıyı kullanabilirsin.
+                  </p>
+                  <div className="space-y-2.5">
+                    {(['PHYSICAL_DPS', 'CASTER_DPS', 'HEALER', 'TANK'] as ReadinessRoleGroup[]).map((rg) => {
+                      const th = draftConfig.rules.roleThresholds[rg]
+                      return (
+                        <div
+                          key={rg}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/60 bg-[#071422] p-3"
+                        >
+                          <span className="text-xs font-bold text-foreground">{ROLE_GROUP_LABELS[rg]}</span>
+                          <div className="flex flex-wrap items-center gap-2.5">
+                            <label className="flex items-center gap-1.5 text-[11px] text-emerald-300">
+                              <span>Hedef EP:</span>
+                              <input
+                                type="number"
+                                step={25}
+                                disabled={!isOfficer}
+                                value={th.readyMinEp}
+                                onChange={(e) => {
+                                  const v = Number(e.target.value) || 0
+                                  setDraftConfig((prev) =>
+                                    prev
+                                      ? {
+                                          ...prev,
+                                          rules: {
+                                            ...prev.rules,
+                                            roleThresholds: {
+                                              ...prev.rules.roleThresholds,
+                                              [rg]: {
+                                                readyMinEp: v,
+                                                warnMinEp: Math.round(v * 0.7),
+                                              },
+                                            },
                                           },
-                                        },
-                                      }
-                                    : prev,
-                                )
-                              }}
-                              className="w-20 rounded border border-emerald-500/40 bg-[#050d18] px-2 py-1 text-center font-mono text-xs text-foreground disabled:opacity-70"
-                            />
-                          </label>
-                          <label className="flex items-center gap-1.5 text-[11px] text-amber-300">
-                            <span>🟡 ≥</span>
-                            <input
-                              type="number"
-                              disabled={!isOfficer}
-                              value={th.warnMinEp}
-                              onChange={(e) => {
-                                const v = Number(e.target.value) || 0
-                                setDraftConfig((prev) =>
-                                  prev
-                                    ? {
-                                        ...prev,
-                                        rules: {
-                                          ...prev.rules,
-                                          roleThresholds: {
-                                            ...prev.rules.roleThresholds,
-                                            [rg]: { ...prev.rules.roleThresholds[rg], warnMinEp: v },
-                                          },
-                                        },
-                                      }
-                                    : prev,
-                                )
-                              }}
-                              className="w-20 rounded border border-amber-500/40 bg-[#050d18] px-2 py-1 text-center font-mono text-xs text-foreground disabled:opacity-70"
-                            />
-                          </label>
-                          {isOfficer && (
-                            <GhostButton
-                              type="button"
-                              onClick={() => {
-                                setDraftConfig((prev) => {
-                                  if (!prev) return prev
-                                  const nextWeights = { ...prev.weights }
-                                  for (const [k, w] of Object.entries(nextWeights)) {
-                                    if (w.roleGroup === rg) {
-                                      nextWeights[k] = {
-                                        ...w,
-                                        readyMinEp: th.readyMinEp,
-                                        warnMinEp: th.warnMinEp,
+                                        }
+                                      : prev,
+                                  )
+                                }}
+                                className="w-24 rounded border border-emerald-500/40 bg-[#050d18] px-2 py-1 text-center font-mono text-xs text-foreground disabled:opacity-70"
+                              />
+                            </label>
+                            {isOfficer && (
+                              <GhostButton
+                                type="button"
+                                onClick={() => {
+                                  setDraftConfig((prev) => {
+                                    if (!prev) return prev
+                                    const nextWeights = { ...prev.weights }
+                                    for (const [k, w] of Object.entries(nextWeights)) {
+                                      if (w.roleGroup === rg) {
+                                        nextWeights[k] = {
+                                          ...w,
+                                          readyMinEp: th.readyMinEp,
+                                          warnMinEp: Math.round(th.readyMinEp * 0.7),
+                                        }
                                       }
                                     }
-                                  }
-                                  return { ...prev, weights: nextWeights }
-                                })
-                                toast({
-                                  title: 'Role uygulandı',
-                                  description: `${ROLE_GROUP_LABELS[rg]} altındaki tüm spec'ler ${th.readyMinEp}/${th.warnMinEp} olarak güncellendi (Kaydetmeyi unutma).`,
-                                })
-                              }}
-                              className="px-2 py-1 text-[10px]"
-                            >
-                              Tüm Role Uygula
-                            </GhostButton>
-                          )}
+                                    return { ...prev, weights: nextWeights }
+                                  })
+                                  toast({
+                                    title: 'Role uygulandı',
+                                    description: `${ROLE_GROUP_LABELS[rg]} altındaki tüm spec'lerin Ham EP hedefi ${th.readyMinEp} olarak güncellendi (Kaydetmeyi unutma).`,
+                                  })
+                                }}
+                                className="px-2 py-1 text-[10px]"
+                              >
+                                Tüm Role Uygula
+                              </GhostButton>
+                            )}
+                          </div>
                         </div>
-                      </div>
-                    )
-                  })}
-                </div>
-              </Panel>
+                      )
+                    })}
+                  </div>
+                </Panel>
+              </div>
 
               {/* Mandatory Enchants & Cap Tolerances */}
               <Panel className="space-y-4 p-5">
-                <PanelTitle>Zorunlu Enchant Slotları & Cap Toleransları</PanelTitle>
+                <PanelTitle>Zorunlu Enchant Slotları &amp; Cap Toleransları</PanelTitle>
 
                 <div>
                   <p className="mb-2 text-xs font-semibold text-foreground">
-                    Zorunlu Kalıcı Enchant Slotları
+                    Zorunlu Kalıcı Enchant Slotları ({draftConfig.rules.requiredEnchantSlots.length} slot → her slot ~
+                    {draftConfig.rules.requiredEnchantSlots.length > 0
+                      ? Math.round(
+                          draftConfig.rules.scoring.enchantMaxPoints / draftConfig.rules.requiredEnchantSlots.length,
+                        )
+                      : 0}{' '}
+                    puan)
                   </p>
                   <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                     {ENCHANTABLE_SLOTS.map((slot) => {
@@ -2111,56 +2292,6 @@ export function RaidReadinessView({
                   </label>
 
                   <label className="space-y-1 text-xs">
-                    <span className="text-muted-foreground">🟢 Hazır için Maks. Eksik Enchant</span>
-                    <input
-                      type="number"
-                      min={0}
-                      max={10}
-                      disabled={!isOfficer}
-                      value={draftConfig.rules.maxMissingEnchantsForReady}
-                      onChange={(e) =>
-                        setDraftConfig((p) =>
-                          p
-                            ? {
-                                ...p,
-                                rules: {
-                                  ...p.rules,
-                                  maxMissingEnchantsForReady: Number(e.target.value) || 0,
-                                },
-                              }
-                            : p,
-                        )
-                      }
-                      className={cn(inputClass, 'py-1.5 font-mono text-xs')}
-                    />
-                  </label>
-
-                  <label className="space-y-1 text-xs">
-                    <span className="text-muted-foreground">🟡 Uyarı için Maks. Eksik Enchant</span>
-                    <input
-                      type="number"
-                      min={0}
-                      max={10}
-                      disabled={!isOfficer}
-                      value={draftConfig.rules.maxMissingEnchantsForWarn}
-                      onChange={(e) =>
-                        setDraftConfig((p) =>
-                          p
-                            ? {
-                                ...p,
-                                rules: {
-                                  ...p.rules,
-                                  maxMissingEnchantsForWarn: Number(e.target.value) || 2,
-                                },
-                              }
-                            : p,
-                        )
-                      }
-                      className={cn(inputClass, 'py-1.5 font-mono text-xs')}
-                    />
-                  </label>
-
-                  <label className="space-y-1 text-xs">
                     <span className="text-muted-foreground">Hit Eksik Toleransı (%)</span>
                     <input
                       type="number"
@@ -2225,7 +2356,7 @@ export function RaidReadinessView({
                     }
                     className="accent-gold"
                   />
-                  <span>Yeşil / Düşük kalite eşyalar için uyarı etiketi göster</span>
+                  <span>Yeşil eşyalar için bilgilendirici uyarı etiketi göster (puan cezası uygulamaz)</span>
                 </label>
               </Panel>
             </div>
@@ -2294,19 +2425,43 @@ export function RaidReadinessView({
 
           <Panel className="space-y-2.5 p-5">
             <div className="flex items-center gap-2 text-sm font-bold text-gold">
-              <Sparkles className="size-4" /> 2. Stat Puanı (EP) & Overcap Koruması
+              <Sparkles className="size-4" /> 2. Ortak 1.000 Puanlık 3-Sütunlu Sistem
             </div>
             <p className="text-xs leading-relaxed text-muted-foreground">
-              Her eşyanın üzerindeki statlar, <strong>Katsayı Matrisi</strong>&apos;ndeki spec ağırlıklarıyla
-              çarpılıp toplanır. Sadece yüksek seviyeli ama yanlış statlı eşya giymek EP puanını şişirmez.
+              Farklı sınıfların ve rollerin (ör. Plate Warrior Tank vs Deri Druid Tank vs Healer/Caster) birebir ve
+              adil kıyaslanabilmesi için herkes{' '}
+              <strong>
+                0 –{' '}
+                {(
+                  config.rules.scoring.gearMaxPoints +
+                  config.rules.scoring.capMaxPoints +
+                  config.rules.scoring.enchantMaxPoints
+                ).toLocaleString('tr-TR')}
+              </strong>{' '}
+              puan üzerinden ölçülür:
             </p>
-            <div className="rounded-lg border border-gold/30 bg-gold/[0.06] p-2.5 text-[11px] text-gold/95">
-              <strong>Ortak 1.000 Puan Standardı:</strong> Farklı rollerin ve sınıfların (ör. Plate Warrior Tank vs
-              Deri Druid Tank vs Caster) birebir kıyaslanabilmesi için her oyuncunun ham EP&apos;si kendi spec
-              hedefine oranlanır:{' '}
-              <code className="font-mono text-foreground">(Ham EP ÷ Spec Hazır Hedefi) × 1.000</code>. Böylece her
-              spec için <strong>1.000 = Raid Hazır</strong> standardını temsil eder ve Raid Takımı ortalamaları tam
-              adil kıyaslanır.
+            <div className="space-y-1.5 rounded-lg border border-gold/30 bg-gold/[0.06] p-2.5 text-[11px] text-foreground/95">
+              <p>
+                <strong className="text-gold">
+                  1. Ekipman &amp; Stat Gücü ({config.rules.scoring.gearMaxPoints} Puan):
+                </strong>{' '}
+                <code className="font-mono text-xs">min(1, Ham EP ÷ Spec Hedefi) × {config.rules.scoring.gearMaxPoints}</code>.
+                Yeşil (Uncommon) eşyalar renk yüzünden cezalandırılmaz; iyi stat veriyorsa tam puan alır.
+              </p>
+              <p>
+                <strong className="text-cyan-300">
+                  2. Kritik Cap &amp; Rol Dengesi ({config.rules.scoring.capMaxPoints} Puan):
+                </strong>{' '}
+                Melee (Hit + Exp), Caster/Hunter (Hit), Tank (Defense + Hit + Exp), Healer (Mana Sustain &amp; ikincil
+                stat dengesi).
+              </p>
+              <p>
+                <strong className="text-purple-300">
+                  3. Kalıcı Enchant Bakımı ({config.rules.scoring.enchantMaxPoints} Puan):
+                </strong>{' '}
+                {config.rules.requiredEnchantSlots.length} zorunlu slot oransal puanlanır (her eksik enchant eşit puan
+                düşürür).
+              </p>
             </div>
             <div className="rounded-lg border border-border/60 bg-[#071422] p-3 font-mono text-[11px] text-cyan-200">
               <p>Level 60 WoW: Forever Rating Dönüşümleri:</p>
@@ -2319,11 +2474,6 @@ export function RaidReadinessView({
                 <br />• Defense (Tanklar): <strong>+140 Defense = 440 Cap</strong> (Warrior, Paladin ve Feral Bear)
               </p>
             </div>
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              <strong>Cap Koruması:</strong> Hit ve Expertise puanları hedef cap&apos;e kadar yüksek{' '}
-              <em>Pre-Cap</em> katsayısıyla, cap&apos;i aşan kısmı ise düşük <em>Post-Cap</em> katsayısıyla
-              hesaplanır ve tabloda <span className="text-amber-300">Overcap</span> olarak görünür.
-            </p>
           </Panel>
 
           <Panel className="space-y-2.5 p-5">
@@ -2331,23 +2481,28 @@ export function RaidReadinessView({
               <CheckCircle2 className="size-4" /> 3. Canlı Hazırlık Etiketleri (🟢 / 🟡 / 🔴)
             </div>
             <p className="text-xs text-muted-foreground">
-              Aşağıdaki eşikler şu an aktif olan Officer kural matrisinden canlı okunmaktadır:
+              Durum ışıkları puanla çelişmez — doğrudan toplam puan ve Level {config.rules.minLevel} şartına göre canlı
+              belirlenir:
             </p>
             <div className="space-y-2 text-xs">
               <div className="rounded-lg border border-emerald-500/35 bg-emerald-500/10 p-2.5">
-                <strong className="text-emerald-300">🟢 Hazır:</strong> Lv{config.rules.minLevel}, rol EP
-                hedefinin üstünde, ana cap&apos;ler tolerans içinde, zorunlu enchant eksiği ≤{' '}
-                {config.rules.maxMissingEnchantsForReady}, boş slot yok.
+                <strong className="text-emerald-300">
+                  🟢 Hazır (≥ {config.rules.scoring.readyMinScore} Puan):
+                </strong>{' '}
+                Lv{config.rules.minLevel} ve ekipman, cap ile enchant toplamında raid standardına ulaşmış karakter.
               </div>
               <div className="rounded-lg border border-amber-500/35 bg-amber-500/10 p-2.5">
-                <strong className="text-amber-300">🟡 Eksik Var:</strong> Eşiklere yakın ancak{' '}
-                {config.rules.maxMissingEnchantsForReady + 1}–{config.rules.maxMissingEnchantsForWarn} zorunlu
-                enchant eksiği, ufak Hit/Exp eksiği veya tek boş/düşük kalite slot bulunuyor.
+                <strong className="text-amber-300">
+                  🟡 Eksik Var ({config.rules.scoring.warnMinScore} – {config.rules.scoring.readyMinScore - 1} Puan):
+                </strong>{' '}
+                Lv{config.rules.minLevel} ancak birkaç eksik enchant, cap açığı veya ekipman geliştirmesiyle kolayca
+                yeşile çıkabilecek karakter.
               </div>
               <div className="rounded-lg border border-rose-500/35 bg-rose-500/10 p-2.5">
-                <strong className="text-rose-300">🔴 Hazır Değil:</strong> Seviye &lt;{config.rules.minLevel},
-                EP uyarı eşiğinin altında, {config.rules.maxMissingEnchantsForWarn + 1}+ eksik enchant veya
-                kritik cap/slot eksiği mevcut.
+                <strong className="text-rose-300">
+                  🔴 Hazır Değil (&lt; {config.rules.scoring.warnMinScore} Puan veya Lv &lt;{config.rules.minLevel}):
+                </strong>{' '}
+                Level {config.rules.minLevel} altı veya raid öncesi ciddi ekipman/cap/enchant hazırlığı gerekiyor.
               </div>
             </div>
           </Panel>
@@ -2490,19 +2645,21 @@ export function RaidReadinessView({
             {/* Key Metrics Grid */}
             <div className="grid gap-2.5 sm:grid-cols-4">
               <div className="rounded-lg border border-border/60 bg-[#071422] p-3">
-                <p className="text-[10px] text-muted-foreground uppercase">Raid EP (1.000 Bazlı)</p>
+                <p className="text-[10px] text-muted-foreground uppercase">Hazırlık Puanı</p>
                 <p
                   className={cn(
                     'mt-0.5 font-mono text-xl font-bold',
-                    displayedDetailRow.normalizedEp >= 1000
+                    displayedDetailRow.normalizedEp >= config.rules.scoring.readyMinScore
                       ? 'text-emerald-300'
-                      : displayedDetailRow.normalizedEp >= displayedDetailRow.normalizedWarnTarget
+                      : displayedDetailRow.normalizedEp >= config.rules.scoring.warnMinScore
                         ? 'text-gold'
                         : 'text-rose-400',
                   )}
                 >
                   {displayedDetailRow.normalizedEp.toLocaleString('tr-TR')}{' '}
-                  <span className="text-xs font-normal text-muted-foreground">/ 1.000</span>
+                  <span className="text-xs font-normal text-muted-foreground">
+                    / {(displayedDetailRow.scoreBreakdown?.totalMax ?? 1000).toLocaleString('tr-TR')}
+                  </span>
                 </p>
                 <p className="text-[10px] text-muted-foreground">
                   Spec Ham EP: {displayedDetailRow.epScore.toLocaleString('tr-TR')} /{' '}
@@ -2553,6 +2710,62 @@ export function RaidReadinessView({
                 </p>
               </div>
             </div>
+
+            {/* 3-Pillar Score Breakdown Strip */}
+            {displayedDetailRow.scoreBreakdown && displayedDetailRow.status !== 'UNSCANNED' && (() => {
+              const sb = displayedDetailRow.scoreBreakdown
+              const gearPct = Math.min(100, Math.round((sb.gearScore / Math.max(1, sb.gearMax)) * 100))
+              const capPct = Math.min(100, Math.round((sb.capScore / Math.max(1, sb.capMax)) * 100))
+              const enchPct = Math.min(100, Math.round((sb.enchantScore / Math.max(1, sb.enchantMax)) * 100))
+              return (
+                <div className="grid gap-2.5 sm:grid-cols-3">
+                  <div className="rounded-lg border border-gold/30 bg-gold/[0.04] p-2.5">
+                    <div className="flex items-baseline justify-between gap-1">
+                      <span className="text-[10px] font-bold text-gold uppercase">1. Ekipman &amp; Stat</span>
+                      <span className="font-mono text-xs font-bold text-foreground tabular-nums">
+                        {sb.gearScore} <span className="text-[10px] font-normal text-muted-foreground">/ {sb.gearMax}</span>
+                      </span>
+                    </div>
+                    <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                      <div className="h-full rounded-full bg-gold transition-all" style={{ width: `${gearPct}%` }} />
+                    </div>
+                    <p className="mt-1 text-[10px] text-muted-foreground">
+                      Ham EP: {displayedDetailRow.epScore.toLocaleString('tr-TR')} / {displayedDetailRow.epReadyTarget.toLocaleString('tr-TR')}
+                    </p>
+                  </div>
+
+                  <div className="rounded-lg border border-cyan-500/30 bg-cyan-500/[0.04] p-2.5">
+                    <div className="flex items-baseline justify-between gap-1">
+                      <span className="text-[10px] font-bold text-cyan-300 uppercase">2. Kritik Cap &amp; Rol</span>
+                      <span className="font-mono text-xs font-bold text-foreground tabular-nums">
+                        {sb.capScore} <span className="text-[10px] font-normal text-muted-foreground">/ {sb.capMax}</span>
+                      </span>
+                    </div>
+                    <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                      <div className="h-full rounded-full bg-cyan-400 transition-all" style={{ width: `${capPct}%` }} />
+                    </div>
+                    <p className="mt-1 truncate text-[10px] text-muted-foreground" title={sb.capDetail}>
+                      {sb.capDetail}
+                    </p>
+                  </div>
+
+                  <div className="rounded-lg border border-purple-500/30 bg-purple-500/[0.04] p-2.5">
+                    <div className="flex items-baseline justify-between gap-1">
+                      <span className="text-[10px] font-bold text-purple-300 uppercase">3. Kalıcı Enchant</span>
+                      <span className="font-mono text-xs font-bold text-foreground tabular-nums">
+                        {sb.enchantScore} <span className="text-[10px] font-normal text-muted-foreground">/ {sb.enchantMax}</span>
+                      </span>
+                    </div>
+                    <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                      <div className="h-full rounded-full bg-purple-400 transition-all" style={{ width: `${enchPct}%` }} />
+                    </div>
+                    <p className="mt-1 text-[10px] text-muted-foreground">
+                      {displayedDetailRow.enchants.presentCount} / {displayedDetailRow.enchants.requiredCount} zorunlu slot
+                    </p>
+                  </div>
+                </div>
+              )
+            })()}
 
             {/* Gear Stat Totals Pill Strip */}
             <div className="flex flex-wrap gap-1.5 rounded-lg border border-border/50 bg-[#06101d] p-2.5 text-[11px]">

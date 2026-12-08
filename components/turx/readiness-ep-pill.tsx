@@ -128,6 +128,8 @@ export function ReadinessEpPill({
   const st = STATUS_STYLE[badge.status]
 
   const displayEp = badge.normalizedEp ?? badge.epScore
+  const sb = badge.scoreBreakdown
+  const totalMax = sb?.totalMax ?? 1000
 
   return (
     <>
@@ -166,7 +168,7 @@ export function ReadinessEpPill({
                 st.pill,
               ),
         )}
-        title={`Raid Puanı: ${displayEp.toLocaleString('tr-TR')} / 1.000 (${st.label}) · Ham EP: ${badge.epScore}/${badge.epReadyTarget}${specMismatch ? ` · Armory: ${badge.armoryActiveSpec}` : ''}`}
+        title={`Hazırlık Puanı: ${displayEp.toLocaleString('tr-TR')} / ${totalMax.toLocaleString('tr-TR')} (${st.label})${sb ? ` · EP ${sb.gearScore}/${sb.gearMax} · Cap ${sb.capScore}/${sb.capMax} · Ench ${sb.enchantScore}/${sb.enchantMax}` : ''}${specMismatch ? ` · Armory: ${badge.armoryActiveSpec}` : ''}`}
       >
         <span className={cn('size-1.5 shrink-0 rounded-full', st.dot)} />
         <span>
@@ -190,15 +192,40 @@ export function ReadinessEpPill({
               <div className="flex items-center gap-1.5">
                 <Sparkles className="size-3.5 text-gold" />
                 <span className="font-mono text-xs font-bold text-gold">
-                  {displayEp.toLocaleString('tr-TR')} EP
+                  {displayEp.toLocaleString('tr-TR')} Puan
                 </span>
-                <span className="text-[10px] text-muted-foreground">/ 1.000</span>
+                <span className="text-[10px] text-muted-foreground">
+                  / {totalMax.toLocaleString('tr-TR')}
+                </span>
               </div>
               <span className={cn('inline-flex items-center gap-1 text-[10px] font-bold', st.text)}>
                 <span className={cn('size-1.5 rounded-full', st.dot)} />
                 {st.label}
               </span>
             </div>
+
+            {sb && (
+              <div className="mt-2 grid grid-cols-3 gap-1 rounded-lg border border-border/50 bg-black/30 p-1.5 text-center font-mono text-[10px] tabular-nums">
+                <div>
+                  <span className="block text-[9px] text-muted-foreground">Ekipman</span>
+                  <strong className="text-gold">
+                    {sb.gearScore}/{sb.gearMax}
+                  </strong>
+                </div>
+                <div className="border-x border-border/40">
+                  <span className="block text-[9px] text-muted-foreground">Cap/Rol</span>
+                  <strong className="text-cyan-300">
+                    {sb.capScore}/{sb.capMax}
+                  </strong>
+                </div>
+                <div>
+                  <span className="block text-[9px] text-muted-foreground">Enchant</span>
+                  <strong className="text-purple-300">
+                    {sb.enchantScore}/{sb.enchantMax}
+                  </strong>
+                </div>
+              </div>
+            )}
 
             <div className="mt-2 space-y-1.5">
               {/* Raw EP Reference */}

@@ -140,6 +140,26 @@ export type ReadinessAuditEntry = {
   summary: string
 }
 
+export type ScoringWeights = {
+  gearMaxPoints: number    // default 650
+  capMaxPoints: number     // default 200
+  enchantMaxPoints: number // default 150
+  readyMinScore: number    // default 850
+  warnMinScore: number     // default 650
+}
+
+export type ReadinessScoreBreakdown = {
+  gearScore: number
+  gearMax: number
+  capScore: number
+  capMax: number
+  capDetail: string
+  enchantScore: number
+  enchantMax: number
+  totalScore: number
+  totalMax: number
+}
+
 export type ReadinessRules = {
   minLevel: number
   requiredEnchantSlots: EnchantableSlotKey[]
@@ -149,6 +169,7 @@ export type ReadinessRules = {
   expMissingTolerancePct: number
   overcapWarnTolerancePct: number
   warnOnUncommonSlots: boolean
+  scoring: ScoringWeights
   roleThresholds: Record<ReadinessRoleGroup, RoleEpThresholds>
 }
 
@@ -293,9 +314,10 @@ export type EvaluatedReadinessRow = {
   scannedAt: string | null
   armoryLastUpdated: number | null
   status: ReadinessStatus
-  /** Normalized universal score where 1000 = Spec Ready Target (fair across all classes & roles) */
+  /** Universal 0-1000 Raid Readiness Score (Gear EP + Caps/Role + Enchants) */
   normalizedEp: number
   normalizedWarnTarget: number
+  scoreBreakdown: ReadinessScoreBreakdown
   /** Raw weighted EP before normalization */
   epScore: number
   epReadyTarget: number
@@ -368,6 +390,7 @@ export type CompactReadinessBadgeData = {
   spec: string
   roleGroup: ReadinessRoleGroup
   normalizedEp: number
+  scoreBreakdown: ReadinessScoreBreakdown
   epScore: number
   epReadyTarget: number
   status: ReadinessStatus
@@ -399,10 +422,10 @@ function makeWeight(
   partial: Partial<SpecStatWeights> & Pick<SpecStatWeights, 'wowClass' | 'spec' | 'roleGroup' | 'note'>,
 ): SpecStatWeights {
   const defaultThresholdsByRole: Record<ReadinessRoleGroup, RoleEpThresholds> = {
-    PHYSICAL_DPS: { readyMinEp: 950, warnMinEp: 650 },
-    CASTER_DPS: { readyMinEp: 420, warnMinEp: 280 },
-    HEALER: { readyMinEp: 520, warnMinEp: 340 },
-    TANK: { readyMinEp: 1050, warnMinEp: 750 },
+    PHYSICAL_DPS: { readyMinEp: 1100, warnMinEp: 770 },
+    CASTER_DPS: { readyMinEp: 500, warnMinEp: 350 },
+    HEALER: { readyMinEp: 600, warnMinEp: 420 },
+    TANK: { readyMinEp: 1300, warnMinEp: 910 },
   }
   const roleDef = defaultThresholdsByRole[partial.roleGroup]
   return {
@@ -868,8 +891,8 @@ export function createDefaultSpecWeights(): Record<string, SpecStatWeights> {
       hitCapPct: 8,
       expCapPct: 6.5,
       defCapSkill: 140,
-      readyMinEp: 1150,
-      warnMinEp: 850,
+      readyMinEp: 1350,
+      warnMinEp: 945,
       note: '440 Def (+140) cap + Plate/Kalkan Armor, Stam ve Threat',
     }),
     makeWeight({
@@ -894,8 +917,8 @@ export function createDefaultSpecWeights(): Record<string, SpecStatWeights> {
       hitCapPct: 8,
       expCapPct: 6.5,
       defCapSkill: 140,
-      readyMinEp: 1100,
-      warnMinEp: 800,
+      readyMinEp: 1300,
+      warnMinEp: 910,
       note: '440 Def (+140) cap + Consecration/Seal threat için SP kritik',
     }),
     makeWeight({
@@ -917,8 +940,8 @@ export function createDefaultSpecWeights(): Record<string, SpecStatWeights> {
       hitCapPct: 8,
       expCapPct: 6.5,
       defCapSkill: 140,
-      readyMinEp: 850,
-      warnMinEp: 600,
+      readyMinEp: 1000,
+      warnMinEp: 700,
       note: '440 Def (+140) + Thick Hide Armor & Agi (Deri/kalkansız ölçek)',
     }),
   ]
@@ -939,19 +962,26 @@ export function createDefaultReadinessRules(): ReadinessRules {
     hitMissingTolerancePct: 1.0,
     expMissingTolerancePct: 1.5,
     overcapWarnTolerancePct: 1.5,
-    warnOnUncommonSlots: true,
+    warnOnUncommonSlots: false,
+    scoring: {
+      gearMaxPoints: 650,
+      capMaxPoints: 200,
+      enchantMaxPoints: 150,
+      readyMinScore: 850,
+      warnMinScore: 650,
+    },
     roleThresholds: {
-      PHYSICAL_DPS: { readyMinEp: 950, warnMinEp: 650 },
-      CASTER_DPS: { readyMinEp: 420, warnMinEp: 280 },
-      HEALER: { readyMinEp: 520, warnMinEp: 340 },
-      TANK: { readyMinEp: 1050, warnMinEp: 750 },
+      PHYSICAL_DPS: { readyMinEp: 1100, warnMinEp: 770 },
+      CASTER_DPS: { readyMinEp: 500, warnMinEp: 350 },
+      HEALER: { readyMinEp: 600, warnMinEp: 420 },
+      TANK: { readyMinEp: 1300, warnMinEp: 910 },
     },
   }
 }
 
 export function createDefaultReadinessConfig(): ReadinessConfig {
   return {
-    version: 2,
+    version: 3,
     weights: createDefaultSpecWeights(),
     rules: createDefaultReadinessRules(),
     auditLog: [],
@@ -988,8 +1018,13 @@ export function normalizeReadinessConfig(raw?: Partial<ReadinessConfig> | null):
       continue
     }
     const isV1FeralTank = incomingVersion < 2 && key === 'Druid:Feral Tank' && (inc.defCapSkill ?? 0) === 0
-    const readyMinEp = Math.round(clampNum(inc.readyMinEp, def.readyMinEp, 50, 10000))
-    const warnMinEp = Math.round(clampNum(inc.warnMinEp, def.warnMinEp, 0, Math.max(0, readyMinEp)))
+    const isPreV3Migration = incomingVersion < 3
+    const readyMinEp = isPreV3Migration
+      ? def.readyMinEp
+      : Math.round(clampNum(inc.readyMinEp, def.readyMinEp, 50, 10000))
+    const warnMinEp = isPreV3Migration
+      ? def.warnMinEp
+      : Math.round(clampNum(inc.warnMinEp, def.warnMinEp, 0, Math.max(0, readyMinEp)))
     weights[key] = {
       ...def,
       str: clampNum(inc.str, def.str, 0, 20),
@@ -1041,6 +1076,21 @@ export function normalizeReadinessConfig(raw?: Partial<ReadinessConfig> | null):
     }
   }
 
+  const incScoring =
+    incRules.scoring && typeof incRules.scoring === 'object' ? incRules.scoring : ({} as Partial<ScoringWeights>)
+  const gearMaxPoints = Math.round(clampNum(incScoring.gearMaxPoints, defaults.rules.scoring.gearMaxPoints, 100, 900))
+  const capMaxPoints = Math.round(clampNum(incScoring.capMaxPoints, defaults.rules.scoring.capMaxPoints, 0, 500))
+  const enchantMaxPoints = Math.round(
+    clampNum(incScoring.enchantMaxPoints, defaults.rules.scoring.enchantMaxPoints, 0, 500),
+  )
+  const totalMax = Math.max(100, gearMaxPoints + capMaxPoints + enchantMaxPoints)
+  const readyMinScore = Math.round(
+    clampNum(incScoring.readyMinScore, defaults.rules.scoring.readyMinScore, 100, totalMax),
+  )
+  const warnMinScore = Math.round(
+    clampNum(incScoring.warnMinScore, defaults.rules.scoring.warnMinScore, 0, readyMinScore),
+  )
+
   const rules: ReadinessRules = {
     minLevel: Math.round(clampNum(incRules.minLevel, defaults.rules.minLevel, 1, 60)),
     requiredEnchantSlots,
@@ -1059,9 +1109,18 @@ export function normalizeReadinessConfig(raw?: Partial<ReadinessConfig> | null):
       10,
     ),
     warnOnUncommonSlots:
-      typeof incRules.warnOnUncommonSlots === 'boolean'
-        ? incRules.warnOnUncommonSlots
-        : defaults.rules.warnOnUncommonSlots,
+      incomingVersion < 3
+        ? false
+        : typeof incRules.warnOnUncommonSlots === 'boolean'
+          ? incRules.warnOnUncommonSlots
+          : defaults.rules.warnOnUncommonSlots,
+    scoring: {
+      gearMaxPoints,
+      capMaxPoints,
+      enchantMaxPoints,
+      readyMinScore,
+      warnMinScore,
+    },
     roleThresholds,
   }
 
@@ -1077,7 +1136,7 @@ export function normalizeReadinessConfig(raw?: Partial<ReadinessConfig> | null):
     : []
 
   return {
-    version: 2,
+    version: 3,
     weights,
     rules,
     updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : undefined,
@@ -1223,6 +1282,8 @@ export function evaluateCharacterReadiness(input: {
   }
 
   if (!snapshot || !snapshot.found) {
+    const sc = rules.scoring
+    const totalMax = sc.gearMaxPoints + sc.capMaxPoints + sc.enchantMaxPoints
     return {
       username,
       characterName,
@@ -1240,8 +1301,18 @@ export function evaluateCharacterReadiness(input: {
       armoryLastUpdated: snapshot?.armoryLastUpdated || null,
       status: 'UNSCANNED',
       normalizedEp: 0,
-      normalizedWarnTarget:
-        thresholds.readyMinEp > 0 ? Math.round((thresholds.warnMinEp / thresholds.readyMinEp) * 1000) : 700,
+      normalizedWarnTarget: sc.warnMinScore,
+      scoreBreakdown: {
+        gearScore: 0,
+        gearMax: sc.gearMaxPoints,
+        capScore: 0,
+        capMax: sc.capMaxPoints,
+        capDetail: 'Taranmadı',
+        enchantScore: 0,
+        enchantMax: sc.enchantMaxPoints,
+        totalScore: 0,
+        totalMax,
+      },
       epScore: 0,
       epReadyTarget: thresholds.readyMinEp,
       epWarnTarget: thresholds.warnMinEp,
@@ -1507,22 +1578,99 @@ export function evaluateCharacterReadiness(input: {
       !(armorySpecClean.includes('feral') && targetSpecClean.includes('feral')),
   )
 
-  // Flags & Status classification
+  // ===========================================================================
+  // 3-PILLAR UNIFIED 0-1000 RAID READINESS SCORE (650 Gear EP + 200 Cap/Role + 150 Enchants)
+  // ===========================================================================
+  const sc = rules.scoring
+  const gearMax = sc.gearMaxPoints
+  const capMax = sc.capMaxPoints
+  const enchantMax = sc.enchantMaxPoints
+  const totalMax = Math.max(100, gearMax + capMax + enchantMax)
+
+  // Pillar 1: Gear & Stat Power (0..650) — green items with great stats earn full credit, zero color penalty!
+  const gearRatio = thresholds.readyMinEp > 0 ? Math.min(1, epScore / thresholds.readyMinEp) : 1
+  const gearScore = Math.round(gearRatio * gearMax)
+
+  // Pillar 2: Role-Fair Caps & Sustain (0..200)
+  let capScore = 0
+  let capDetail = ''
+  if (weights.roleGroup === 'TANK') {
+    const defWeight = weights.defCapSkill > 0 ? 0.5 : 0
+    const hitWeight = weights.hitCapPct > 0 ? (defWeight > 0 ? 0.25 : 0.5) : 0
+    const expWeight = weights.expCapPct > 0 ? 1 - defWeight - hitWeight : 0
+    const defPart =
+      defWeight > 0 && weights.defCapSkill > 0
+        ? Math.round(Math.min(1, defBonusSkill / weights.defCapSkill) * (capMax * defWeight))
+        : 0
+    const hitPart =
+      hitWeight > 0 && weights.hitCapPct > 0
+        ? Math.round(Math.min(1, hitPercent / weights.hitCapPct) * (capMax * hitWeight))
+        : 0
+    const expPart =
+      expWeight > 0 && weights.expCapPct > 0
+        ? Math.round(Math.min(1, expPercent / weights.expCapPct) * (capMax * expWeight))
+        : 0
+    capScore = Math.min(capMax, defPart + hitPart + expPart)
+    const parts: string[] = []
+    if (defWeight > 0) parts.push(`Def ${defPart}/${Math.round(capMax * defWeight)}`)
+    if (hitWeight > 0) parts.push(`Hit ${hitPart}/${Math.round(capMax * hitWeight)}`)
+    if (expWeight > 0) parts.push(`Exp ${expPart}/${Math.round(capMax * expWeight)}`)
+    capDetail = parts.join(' · ')
+  } else if (weights.roleGroup === 'PHYSICAL_DPS') {
+    if (weights.expCapPct > 0) {
+      const hitMax = Math.round(capMax * 0.6)
+      const expMax = capMax - hitMax
+      const hitPart =
+        weights.hitCapPct > 0 ? Math.round(Math.min(1, hitPercent / weights.hitCapPct) * hitMax) : hitMax
+      const expPart = Math.round(Math.min(1, expPercent / weights.expCapPct) * expMax)
+      capScore = Math.min(capMax, hitPart + expPart)
+      capDetail = `Hit ${hitPart}/${hitMax} · Exp ${expPart}/${expMax}`
+    } else {
+      capScore =
+        weights.hitCapPct > 0 ? Math.round(Math.min(1, hitPercent / weights.hitCapPct) * capMax) : capMax
+      capDetail = `Hit ${capScore}/${capMax}`
+    }
+  } else if (weights.roleGroup === 'CASTER_DPS') {
+    capScore =
+      weights.hitCapPct > 0 ? Math.round(Math.min(1, hitPercent / weights.hitCapPct) * capMax) : capMax
+    capDetail = `Spell Hit ${capScore}/${capMax}`
+  } else {
+    // HEALER: Mana Sustain & Secondary Balance (MP5 + Spirit + Int + Crit + Haste)
+    const sustainEp =
+      totals.mp5 * weights.mp5 +
+      totals.spirit * weights.spirit +
+      totals.int * weights.int +
+      totals.critRating * weights.crit +
+      totals.hasteRating * weights.haste
+    const sustainTarget = Math.max(120, Math.round(thresholds.readyMinEp * 0.42))
+    capScore = Math.round(Math.min(1, sustainEp / sustainTarget) * capMax)
+    capDetail = `Mana & İkincil ${capScore}/${capMax}`
+  }
+
+  // Pillar 3: Permanent Enchants (0..150)
+  const enchantScore =
+    requiredEnchantCount > 0
+      ? Math.round((presentEnchantCount / requiredEnchantCount) * enchantMax)
+      : enchantMax
+
+  const totalScore = Math.min(totalMax, gearScore + capScore + enchantScore)
+  const scoreBreakdown: ReadinessScoreBreakdown = {
+    gearScore,
+    gearMax,
+    capScore,
+    capMax,
+    capDetail,
+    enchantScore,
+    enchantMax,
+    totalScore,
+    totalMax,
+  }
+
+  // Flags (clear actionable indicators; green items never penalize status)
   const flags: ReadinessFlag[] = []
-  let hasRedBlocker = false
-  let hasYellowIssue = false
 
   if (level !== null && level < rules.minLevel) {
     flags.push({ code: 'LOW_LEVEL', label: `Lv${level} (<${rules.minLevel})`, severity: 'error' })
-    hasRedBlocker = true
-  }
-
-  if (epScore < thresholds.warnMinEp) {
-    flags.push({ code: 'LOW_EP', label: `Düşük EP (<${thresholds.warnMinEp})`, severity: 'error' })
-    hasRedBlocker = true
-  } else if (epScore < thresholds.readyMinEp) {
-    flags.push({ code: 'LOW_EP', label: `EP Hedef Altı (<${thresholds.readyMinEp})`, severity: 'warn' })
-    hasYellowIssue = true
   }
 
   if (emptySlotCount > 0) {
@@ -1531,8 +1679,6 @@ export function evaluateCharacterReadiness(input: {
       label: `${emptySlotCount} Boş Slot`,
       severity: emptySlotCount >= 2 ? 'error' : 'warn',
     })
-    if (emptySlotCount >= 2) hasRedBlocker = true
-    else hasYellowIssue = true
   }
 
   if (hitStatus === 'missing') {
@@ -1542,8 +1688,6 @@ export function evaluateCharacterReadiness(input: {
       label: `Hit -%${gap.toFixed(1)}`,
       severity: gap >= 3 ? 'error' : 'warn',
     })
-    if (gap >= 4 && weights.roleGroup !== 'TANK') hasRedBlocker = true
-    else hasYellowIssue = true
   } else if (hitStatus === 'overcap') {
     flags.push({ code: 'HIT_OVERCAP', label: `Hit +%${hitDiff.toFixed(1)} Overcap`, severity: 'info' })
   }
@@ -1555,7 +1699,6 @@ export function evaluateCharacterReadiness(input: {
       label: `Exp -%${gap.toFixed(1)}`,
       severity: 'warn',
     })
-    hasYellowIssue = true
   } else if (expStatus === 'overcap') {
     flags.push({ code: 'EXP_OVERCAP', label: `Exp +%${expDiff.toFixed(1)} Overcap`, severity: 'info' })
   }
@@ -1566,24 +1709,21 @@ export function evaluateCharacterReadiness(input: {
       label: `Def ${defBonusSkill}/${weights.defCapSkill}`,
       severity: 'warn',
     })
-    hasYellowIssue = true
   }
 
   const missingEnchantCount = missingEnchantSlots.length
-  if (missingEnchantCount > rules.maxMissingEnchantsForWarn) {
+  if (missingEnchantCount > 0) {
     flags.push({
       code: 'ENCHANT_MISSING',
       label: `${missingEnchantCount} Enchant Eksik`,
-      severity: 'error',
+      severity: missingEnchantCount > rules.maxMissingEnchantsForWarn ? 'error' : 'warn',
     })
-    hasRedBlocker = true
-  } else if (missingEnchantCount > rules.maxMissingEnchantsForReady) {
-    flags.push({
-      code: 'ENCHANT_MISSING',
-      label: `${missingEnchantCount} Enchant Eksik`,
-      severity: 'warn',
-    })
-    hasYellowIssue = true
+  }
+
+  if (gearScore < Math.round(gearMax * 0.7)) {
+    flags.push({ code: 'LOW_EP', label: `Ekipman (${gearScore}/${gearMax})`, severity: 'error' })
+  } else if (gearScore < Math.round(gearMax * 0.88)) {
+    flags.push({ code: 'LOW_EP', label: `Ekipman (${gearScore}/${gearMax})`, severity: 'warn' })
   }
 
   const lowQCount = qualityCounts.uncommon + qualityCounts.common
@@ -1591,9 +1731,8 @@ export function evaluateCharacterReadiness(input: {
     flags.push({
       code: 'LOW_QUALITY',
       label: `${lowQCount} Yeşil/Düşük`,
-      severity: lowQCount >= 4 ? 'warn' : 'info',
+      severity: 'info',
     })
-    if (lowQCount >= 4) hasYellowIssue = true
   }
 
   if (specMismatch) {
@@ -1604,30 +1743,44 @@ export function evaluateCharacterReadiness(input: {
     })
   }
 
-  const status: ReadinessStatus = hasRedBlocker ? 'NOT_READY' : hasYellowIssue ? 'WARNING' : 'READY'
+  // Unified status directly derived from the 0-1000 score + Level 60 gate (ZERO score/light mismatch!)
+  const status: ReadinessStatus =
+    level !== null && level < rules.minLevel
+      ? 'NOT_READY'
+      : totalScore >= sc.readyMinScore
+        ? 'READY'
+        : totalScore >= sc.warnMinScore
+          ? 'WARNING'
+          : 'NOT_READY'
 
-  // Actionable quick tip
+  // Actionable quick tip showing the biggest point gain available
   let quickTip: string | null = null
+  const enchantGain = enchantMax - enchantScore
+  const capGain = capMax - capScore
+  const gearGain = gearMax - gearScore
+
   if (level !== null && level < rules.minLevel) {
     quickTip = `Karakter şu an Lv${level} — Raid öncesi Lv${rules.minLevel} gerekli.`
   } else if (emptySlotCount > 0) {
     const emptyNames = slots.filter((s) => s.isEmptyViolation).map((s) => s.slotLabel)
     quickTip = `Boş slotları doldur: ${emptyNames.join(', ')}.`
-  } else if (missingEnchantCount > 0) {
-    quickTip = `Eksik zorunlu enchant'ları bas: ${missingEnchantSlots
+  } else if (status === 'READY' && enchantGain === 0 && capGain <= 15) {
+    quickTip = `Raid standartlarını karşılıyor! (${totalScore} / ${totalMax} puan)`
+  } else if (enchantGain >= capGain && enchantGain > 0) {
+    quickTip = `Eksik enchant'ları (${missingEnchantSlots
       .slice(0, 3)
       .map((e) => e.label)
-      .join(', ')}${missingEnchantCount > 3 ? ` (+${missingEnchantCount - 3})` : ''}.`
-  } else if (hitStatus === 'missing') {
-    quickTip = `Hit cap için +%${Math.abs(hitDiff).toFixed(1)} (${Math.ceil(
-      Math.abs(hitDiff) * FOREVER_RATING_CONVERSIONS.hitRatingPerPercent,
-    )} rating) daha gerekiyor.`
-  } else if (hitStatus === 'overcap') {
-    quickTip = `Hit cap +%${hitDiff.toFixed(1)} aşılmış; fazla Hit yerine Crit/Haste/SP tercih edilebilir.`
-  } else if (expStatus === 'missing') {
-    quickTip = `Expertise cap için +%${Math.abs(expDiff).toFixed(1)} daha gerekiyor.`
-  } else if (lowQCount > 0) {
-    quickTip = `${lowQCount} adet yeşil/düşük kalite eşyayı Pre-Raid Mavi/Epic ile yükselt.`
+      .join(', ')}) basarak +${enchantGain} puan kazanabilirsin.`
+  } else if (capGain > 0 && (hitStatus === 'missing' || expStatus === 'missing' || defStatus === 'missing')) {
+    if (hitStatus === 'missing') {
+      quickTip = `Hit cap için +%${Math.abs(hitDiff).toFixed(1)} ekleyerek Cap puanını yükselt (+${capGain} puan potansiyeli).`
+    } else if (defStatus === 'missing') {
+      quickTip = `440 Defense cap için +${weights.defCapSkill - defBonusSkill} Defense ekleyebilirsin (+${capGain} puan potansiyeli).`
+    } else {
+      quickTip = `Expertise cap için +%${Math.abs(expDiff).toFixed(1)} ekleyebilirsin (+${capGain} puan potansiyeli).`
+    }
+  } else if (gearGain > 0) {
+    quickTip = `Ekipman statlarını yükselterek +${gearGain} puan daha kazanabilirsin.`
   } else {
     quickTip = 'Raid standartlarını karşılıyor!'
   }
@@ -1657,13 +1810,13 @@ export function evaluateCharacterReadiness(input: {
     scannedAt: snapshot.scannedAt,
     armoryLastUpdated: snapshot.armoryLastUpdated,
     status,
-    normalizedEp: thresholds.readyMinEp > 0 ? Math.round((epScore / thresholds.readyMinEp) * 1000) : 1000,
-    normalizedWarnTarget:
-      thresholds.readyMinEp > 0 ? Math.round((thresholds.warnMinEp / thresholds.readyMinEp) * 1000) : 700,
+    normalizedEp: totalScore,
+    normalizedWarnTarget: sc.warnMinScore,
+    scoreBreakdown,
     epScore,
     epReadyTarget: thresholds.readyMinEp,
     epWarnTarget: thresholds.warnMinEp,
-    epPercentOfTarget: thresholds.readyMinEp > 0 ? Math.round((epScore / thresholds.readyMinEp) * 100) : 100,
+    epPercentOfTarget: Math.round((totalScore / totalMax) * 100),
     avgItemLevel,
     avgReqLevel,
     qualityCounts,
@@ -1709,6 +1862,7 @@ export function toCompactReadinessBadge(row: EvaluatedReadinessRow): CompactRead
     spec: row.spec,
     roleGroup: row.roleGroup,
     normalizedEp: row.normalizedEp,
+    scoreBreakdown: row.scoreBreakdown,
     epScore: row.epScore,
     epReadyTarget: row.epReadyTarget,
     status: row.status,

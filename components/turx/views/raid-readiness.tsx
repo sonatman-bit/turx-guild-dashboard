@@ -215,6 +215,62 @@ function flagBadgeClass(severity: ReadinessFlag['severity']): string {
   return 'border-cyan-500/35 bg-cyan-500/10 text-cyan-200'
 }
 
+/** Splits a readiness flag into a compact { label, value } pair for equal-sized 2x2 grid boxes */
+function splitFlagForBox(flag: ReadinessFlag): { label: string; value: string } {
+  switch (flag.code) {
+    case 'HIT_MISSING':
+    case 'HIT_OVERCAP':
+      return {
+        label: 'Hit',
+        value: flag.label.replace(/^Hit\s*/i, '').replace(/\s*Overcap$/i, ''),
+      }
+    case 'EXP_MISSING':
+    case 'EXP_OVERCAP':
+      return {
+        label: 'Exp',
+        value: flag.label.replace(/^Exp\s*/i, '').replace(/\s*Overcap$/i, ''),
+      }
+    case 'DEF_MISSING':
+      return {
+        label: 'Def',
+        value: flag.label.replace(/^Def\s*/i, '+'),
+      }
+    case 'LOW_LEVEL':
+      return {
+        label: 'Seviye',
+        value: flag.label.split(' ')[0] || flag.label,
+      }
+    case 'LOW_EP': {
+      const m = flag.label.match(/\(([^)]+)\)/)
+      return {
+        label: 'EP',
+        value: m ? m[1] : 'Düşük',
+      }
+    }
+    case 'EMPTY_SLOT': {
+      const m = flag.label.match(/(\d+)/)
+      return {
+        label: 'Boş Slot',
+        value: m ? `${m[1]} adet` : flag.label,
+      }
+    }
+    case 'LOW_QUALITY': {
+      const m = flag.label.match(/(\d+)/)
+      return {
+        label: 'Yeşil',
+        value: m ? `${m[1]} adet` : flag.label,
+      }
+    }
+    case 'SPEC_MISMATCH':
+      return {
+        label: 'Armory',
+        value: flag.label.replace(/^Armory:\s*/i, ''),
+      }
+    default:
+      return { label: flag.label, value: '' }
+  }
+}
+
 type WeightColDef = {
   key: keyof Pick<
     SpecStatWeights,
@@ -1321,8 +1377,20 @@ export function RaidReadinessView({
 
           {/* Main Guild Readiness Table */}
           <Panel className="overflow-hidden p-0">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 bg-[#071526] px-4 py-2 text-[11px] text-cyan-200/90">
+              <span className="inline-flex items-center gap-1.5">
+                <Info className="size-3.5 shrink-0 text-cyan-300" />
+                <span>
+                  <strong>Karakter detay raporu</strong>, 17 slot ekipman puanı ve eksik enchant listesi için
+                  herhangi bir oyuncunun üzerine tıklayın.
+                </span>
+              </span>
+              <span className="text-[10px] text-muted-foreground">
+                {filteredRows.length} oyuncu listeleniyor
+              </span>
+            </div>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[760px] border-collapse text-left text-xs">
+              <table className="w-full min-w-[740px] border-collapse text-left text-xs">
                 <thead>
                   <tr className="border-b border-border/70 bg-[#06101d] text-[10px] font-bold tracking-wider text-muted-foreground uppercase">
                     {(
@@ -1330,7 +1398,7 @@ export function RaidReadinessView({
                         { col: 'player' as SortCol, label: 'Oyuncu & Spec', align: 'left', px: 'px-4' },
                         { col: 'gear' as SortCol, label: 'Ekipman', align: 'left', px: 'px-3' },
                         { col: 'ep' as SortCol, label: 'Stat Puanı (EP)', align: 'left', px: 'px-3' },
-                        { col: 'enchants' as SortCol, label: 'Eksik Enchant', align: 'left', px: 'px-3' },
+                        { col: 'enchants' as SortCol, label: 'Eksik Enchant', align: 'center', px: 'px-3 w-28' },
                         { col: 'flags' as SortCol, label: 'Eksik & Fazla Özeti', align: 'left', px: 'px-3' },
                         { col: 'status' as SortCol, label: 'Durum', align: 'center', px: 'px-2 w-16' },
                       ] as const
@@ -1440,15 +1508,25 @@ export function RaidReadinessView({
                             </div>
                           </td>
 
-                          {/* Gear Quality & Avg Req Lv / iLvl */}
+                          {/* Gear iLvL (prominent on top) + Colored Quality Pills below */}
                           <td className="px-3 py-3">
                             {row.status === 'UNSCANNED' ? (
                               <span className="text-muted-foreground/50">—</span>
                             ) : (
                               <div className="space-y-1">
+                                <p className="font-mono text-xs font-bold text-foreground tabular-nums">
+                                  {row.avgItemLevel ?? row.avgReqLevel ? (
+                                    <>
+                                      <span className="text-[10px] font-semibold text-muted-foreground">iLvL </span>
+                                      <span>{row.avgItemLevel ?? row.avgReqLevel}</span>
+                                    </>
+                                  ) : (
+                                    <span className="text-[11px] font-normal text-muted-foreground">iLvL —</span>
+                                  )}
+                                </p>
                                 <div className="flex items-center gap-1 text-[10px] font-bold">
                                   {row.qualityCounts.legendary > 0 && (
-                                    <span className="rounded px-1.5 py-0.5 text-[#ff8000] bg-[#ff8000]/15">
+                                    <span className="rounded bg-[#ff8000]/15 px-1.5 py-0.5 text-[#ff8000]">
                                       {row.qualityCounts.legendary}L
                                     </span>
                                   )}
@@ -1464,13 +1542,6 @@ export function RaidReadinessView({
                                     </span>
                                   )}
                                 </div>
-                                <p className="text-[10px] text-muted-foreground">
-                                  {row.avgItemLevel
-                                    ? `iLvL: ${row.avgItemLevel}`
-                                    : row.avgReqLevel
-                                      ? `iLvL: ${row.avgReqLevel}`
-                                      : 'Kalite özeti'}
-                                </p>
                               </div>
                             )}
                           </td>
@@ -1506,55 +1577,85 @@ export function RaidReadinessView({
                             )}
                           </td>
 
-                          {/* Missing Enchants */}
-                          <td className="px-3 py-3">
+                          {/* Missing Enchants (Count Only) */}
+                          <td className="px-3 py-3 text-center">
                             {row.status === 'UNSCANNED' ? (
                               <span className="text-muted-foreground/50">—</span>
                             ) : row.enchants.missingCount === 0 ? (
-                              <span className="inline-flex items-center gap-1 font-semibold text-emerald-300">
-                                <CheckCircle2 className="size-3.5" /> Tam ({row.enchants.presentCount})
+                              <span
+                                title="Tüm zorunlu enchant'lar tamam"
+                                className="inline-flex items-center gap-1 rounded-md border border-emerald-500/35 bg-emerald-500/10 px-2 py-0.5 font-mono text-[11px] font-bold text-emerald-300"
+                              >
+                                <CheckCircle2 className="size-3" /> 0
                               </span>
                             ) : (
-                              <div>
-                                <span
-                                  className={cn(
-                                    'font-bold',
-                                    row.enchants.missingCount > config.rules.maxMissingEnchantsForWarn
-                                      ? 'text-rose-300'
-                                      : 'text-amber-300',
-                                  )}
-                                >
-                                  {row.enchants.missingCount} Eksik
-                                </span>
-                                <p className="max-w-[160px] truncate text-[10px] text-muted-foreground">
-                                  {row.enchants.missingSlots.map((m) => m.label).join(', ')}
-                                </p>
-                              </div>
+                              <span
+                                title={`Eksik: ${row.enchants.missingSlots.map((m) => m.label).join(', ')} — Detay için tıklayın`}
+                                className={cn(
+                                  'inline-flex min-w-[34px] items-center justify-center rounded-md border px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums',
+                                  row.enchants.missingCount > config.rules.maxMissingEnchantsForWarn
+                                    ? 'border-rose-500/45 bg-rose-500/12 text-rose-300'
+                                    : 'border-amber-500/45 bg-amber-500/12 text-amber-300',
+                                )}
+                              >
+                                {row.enchants.missingCount}
+                              </span>
                             )}
                           </td>
 
-                          {/* Missing / Overcap Tags */}
-                          <td className="px-3 py-3">
+                          {/* Missing / Overcap Summary — Option A: Equal-Width 2x2 Grid Boxes */}
+                          <td className="px-3 py-2.5">
                             {row.status === 'UNSCANNED' ? (
                               <span className="text-[11px] text-muted-foreground/60">Tarama bekleniyor</span>
-                            ) : row.flags.length === 0 ? (
-                              <Badge className="border-emerald-500/35 bg-emerald-500/10 text-emerald-300">
-                                Eksik Yok
-                              </Badge>
-                            ) : (
-                              <div className="flex max-w-[320px] flex-wrap gap-1">
-                                {row.flags.slice(0, 4).map((fl) => (
-                                  <Badge key={`${fl.code}-${fl.label}`} className={cn('text-[10px]', flagBadgeClass(fl.severity))}>
-                                    {fl.label}
-                                  </Badge>
-                                ))}
-                                {row.flags.length > 4 && (
-                                  <Badge className="border-border bg-white/5 text-[10px] text-muted-foreground">
-                                    +{row.flags.length - 4}
-                                  </Badge>
-                                )}
-                              </div>
-                            )}
+                            ) : (() => {
+                                // Exclude ENCHANT_MISSING here since it has its own dedicated column right beside it
+                                const summaryFlags = row.flags.filter((f) => f.code !== 'ENCHANT_MISSING')
+                                if (summaryFlags.length === 0) {
+                                  return (
+                                    <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-300">
+                                      <CheckCircle2 className="size-3" /> Eksik Yok
+                                    </span>
+                                  )
+                                }
+                                const visible = summaryFlags.length > 4 ? summaryFlags.slice(0, 3) : summaryFlags
+                                const hiddenCount = summaryFlags.length > 4 ? summaryFlags.length - 3 : 0
+                                return (
+                                  <div className="grid w-[252px] grid-cols-2 gap-1.5">
+                                    {visible.map((fl) => {
+                                      const { label, value } = splitFlagForBox(fl)
+                                      return (
+                                        <div
+                                          key={`${fl.code}-${fl.label}`}
+                                          title={fl.label}
+                                          className={cn(
+                                            'flex h-6 items-center justify-between gap-1 rounded-md border px-2 text-[11px] leading-none',
+                                            flagBadgeClass(fl.severity),
+                                          )}
+                                        >
+                                          <span className="truncate font-medium opacity-90">{label}</span>
+                                          {value && (
+                                            <span className="shrink-0 font-mono font-bold tabular-nums">
+                                              {value}
+                                            </span>
+                                          )}
+                                        </div>
+                                      )
+                                    })}
+                                    {hiddenCount > 0 && (
+                                      <div
+                                        title={summaryFlags
+                                          .slice(3)
+                                          .map((f) => f.label)
+                                          .join(', ')}
+                                        className="flex h-6 items-center justify-between gap-1 rounded-md border border-border/70 bg-white/5 px-2 text-[11px] leading-none text-muted-foreground"
+                                      >
+                                        <span>Diğer</span>
+                                        <span className="font-mono font-bold">+{hiddenCount}</span>
+                                      </div>
+                                    )}
+                                  </div>
+                                )
+                              })()}
                           </td>
 
                           {/* Status Light Only (Compact) */}

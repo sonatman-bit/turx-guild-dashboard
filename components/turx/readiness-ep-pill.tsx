@@ -46,11 +46,13 @@ export function ReadinessEpPill({
   signupSpec,
   canOpenReport,
   onOpenReport,
+  variant = 'pill',
 }: {
   badge?: CompactReadinessBadgeData | null
   signupSpec: string
   canOpenReport?: boolean
   onOpenReport?: (slug: string) => void
+  variant?: 'pill' | 'attached'
 }) {
   const triggerRef = useRef<HTMLButtonElement>(null)
   const closeTimerRef = useRef<number | null>(null)
@@ -152,13 +154,23 @@ export function ReadinessEpPill({
           }
         }}
         className={cn(
-          'inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md border px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums transition focus:outline-none',
-          st.pill,
+          variant === 'attached'
+            ? cn(
+                'inline-flex shrink-0 cursor-pointer items-center gap-1 border-l border-white/15 bg-black/30 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums transition hover:bg-black/45 focus:outline-none',
+                st.text,
+              )
+            : cn(
+                'inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md border px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums transition focus:outline-none',
+                st.pill,
+              ),
         )}
         title={`Stat Puanı: ${badge.epScore} EP (${st.label})${specMismatch ? ` · Armory: ${badge.armoryActiveSpec}` : ''}`}
       >
         <span className={cn('size-1.5 shrink-0 rounded-full', st.dot)} />
-        <span>{badge.epScore.toLocaleString('tr-TR')} EP</span>
+        <span>
+          {badge.epScore.toLocaleString('tr-TR')}
+          {variant === 'pill' ? ' EP' : ''}
+        </span>
         {specMismatch && <AlertTriangle className="size-2.5 shrink-0 text-amber-300" />}
       </button>
 

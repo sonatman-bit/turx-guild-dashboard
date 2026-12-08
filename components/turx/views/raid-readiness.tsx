@@ -36,8 +36,11 @@ import { CLASS_COLORS, type WowClass } from '@/lib/guild-data'
 import {
   ENCHANTABLE_SLOTS,
   FOREVER_RATING_CONVERSIONS,
+  READINESS_PHASE_PRESETS,
   ROLE_GROUP_LABELS,
+  applyPhasePresetToConfig,
   evaluateCharacterReadiness,
+  scaleAllSpecCeilings,
   type CapStatus,
   type EnchantableSlotKey,
   type EvaluatedReadinessRow,
@@ -309,7 +312,7 @@ type WeightColDef = {
 
 const MATRIX_COLS_BY_ROLE: Record<ReadinessRoleGroup, WeightColDef[]> = {
   PHYSICAL_DPS: [
-    { key: 'readyMinEp', label: '650 Puan (Tam Ekipman) Spec Ham EP Hedefi', short: 'Hedef EP', step: 25, accent: 'ready' },
+    { key: 'readyMinEp', label: 'Aktif Faz Full BiS Ham EP Tavanı (650 Tam Puan)', short: 'Faz BiS EP', step: 25, accent: 'ready' },
     { key: 'str', label: 'Strength', short: 'Str', step: 0.05 },
     { key: 'agi', label: 'Agility', short: 'Agi', step: 0.05 },
     { key: 'int', label: 'Intellect', short: 'Int', step: 0.05 },
@@ -325,7 +328,7 @@ const MATRIX_COLS_BY_ROLE: Record<ReadinessRoleGroup, WeightColDef[]> = {
     { key: 'haste', label: 'Haste Rating', short: 'Haste', step: 0.05 },
   ],
   CASTER_DPS: [
-    { key: 'readyMinEp', label: '650 Puan (Tam Ekipman) Spec Ham EP Hedefi', short: 'Hedef EP', step: 25, accent: 'ready' },
+    { key: 'readyMinEp', label: 'Aktif Faz Full BiS Ham EP Tavanı (650 Tam Puan)', short: 'Faz BiS EP', step: 25, accent: 'ready' },
     { key: 'sp', label: 'Spell Power', short: 'SP', step: 0.05 },
     { key: 'hitCapPct', label: 'Spell Hit Cap %', short: 'Hit Cap', step: 0.5, suffix: '%' },
     { key: 'hitPre', label: 'Hit (Cap Öncesi)', short: 'Hit Pre', step: 0.05 },
@@ -337,7 +340,7 @@ const MATRIX_COLS_BY_ROLE: Record<ReadinessRoleGroup, WeightColDef[]> = {
     { key: 'stam', label: 'Stamina', short: 'Stam', step: 0.05 },
   ],
   HEALER: [
-    { key: 'readyMinEp', label: '650 Puan (Tam Ekipman) Spec Ham EP Hedefi', short: 'Hedef EP', step: 25, accent: 'ready' },
+    { key: 'readyMinEp', label: 'Aktif Faz Full BiS Ham EP Tavanı (650 Tam Puan)', short: 'Faz BiS EP', step: 25, accent: 'ready' },
     { key: 'heal', label: 'Healing Power', short: 'Heal', step: 0.05 },
     { key: 'sp', label: 'Spell Power', short: 'SP', step: 0.05 },
     { key: 'int', label: 'Intellect', short: 'Int', step: 0.05 },
@@ -347,7 +350,7 @@ const MATRIX_COLS_BY_ROLE: Record<ReadinessRoleGroup, WeightColDef[]> = {
     { key: 'haste', label: 'Haste Rating', short: 'Haste', step: 0.05 },
   ],
   TANK: [
-    { key: 'readyMinEp', label: '650 Puan (Tam Ekipman) Spec Ham EP Hedefi', short: 'Hedef EP', step: 25, accent: 'ready' },
+    { key: 'readyMinEp', label: 'Aktif Faz Full BiS Ham EP Tavanı (650 Tam Puan)', short: 'Faz BiS EP', step: 25, accent: 'ready' },
     { key: 'stam', label: 'Stamina', short: 'Stam', step: 0.05 },
     { key: 'defCapSkill', label: 'Def Cap (+Skill, 440 için 140)', short: 'Def Cap', step: 5 },
     { key: 'defPre', label: 'Def (Cap Öncesi)', short: 'Def Pre', step: 0.05 },
@@ -871,7 +874,7 @@ export function RaidReadinessView({
       'Cap / Rol Detayı',
       `Enchant Puanı (/${sc.enchantMaxPoints})`,
       'Spec Ham EP',
-      'Spec Hedef Ham EP',
+      `Spec Faz BiS Tavan EP (${config.rules.phaseLabel})`,
       'Hazırlık %',
       'iLvL',
       'Legendary',
@@ -986,7 +989,7 @@ export function RaidReadinessView({
       'Sınıf',
       'Spec',
       'Rol',
-      `Spec Hedef Ham EP (${sc.gearMaxPoints} Puan)`,
+      `Spec Faz BiS Tavan EP (${sc.gearMaxPoints} Puan)`,
       'Str',
       'Agi',
       'Int',
@@ -1402,6 +1405,12 @@ export function RaidReadinessView({
         description="Tüm guild kadrosunun gerçek WoW: Forever Armory ekipmanları üzerinden hesaplanan Stat Puanı (EP), Hit/Expertise/Defense cap durumu ve eksik enchant takibi."
         action={
           <div className="flex flex-wrap items-center gap-2">
+            <span
+              title="1.000 tam puan bu fazda ulaşılabilecek teorik Full BiS tavanını temsil eder"
+              className="rounded-lg border border-gold/40 bg-gold/10 px-3 py-1.5 text-[11px] font-semibold text-gold"
+            >
+              {config.rules.phaseLabel} Tavanı
+            </span>
             <span className="rounded-lg border border-border/70 bg-[#071422] px-3 py-1.5 text-[11px] text-muted-foreground">
               Son Tarama:{' '}
               <strong className="text-foreground">{formatRelativeTime(data.lastFullScanAt)}</strong>
@@ -1585,12 +1594,12 @@ export function RaidReadinessView({
               <div className="mt-3 grid gap-3 border-t border-cyan-500/20 pt-3 text-xs leading-relaxed text-muted-foreground md:grid-cols-3">
                 <div>
                   <p className="font-semibold text-foreground">
-                    1. Ekipman &amp; Stat Gücü ({config.rules.scoring.gearMaxPoints} Puan)
+                    1. Ekipman &amp; Stat Gücü ({config.rules.scoring.gearMaxPoints} Puan · {config.rules.phaseLabel})
                   </p>
                   <p className="mt-1">
-                    Eşya statları <em>Katsayı Matrisi</em>&apos;ndeki spec ağırlıklarıyla hesaplanır ve spec hedefine
-                    oranlanır. <strong>Yeşil eşyalara renk cezası uygulanmaz</strong> — iyi statlı her eşya Ham EP
-                    üzerinden tam hakkını alır.
+                    <strong>1.000 tavanı</strong> bu fazın teorik Full BiS zirvesidir; böylece raidlerden parça
+                    aldıkça puanın yükselmeye devam eder. <strong>Yeşil eşyalara renk cezası yoktur</strong> — statı
+                    iyiyse Ham EP&apos;den tam puan alır.
                   </p>
                 </div>
                 <div>
@@ -1598,19 +1607,23 @@ export function RaidReadinessView({
                     2. Kritik Cap &amp; Rol Dengesi ({config.rules.scoring.capMaxPoints} Puan)
                   </p>
                   <p className="mt-1">
-                    Melee için Hit+Exp, Caster/Hunter için Hit, Tank için Defense+Hit+Exp, Healer için Mana Sustain ve
-                    ikincil stat dengesi ölçülür. Cap fazlası düşük katsayıyla hesaplanır.
+                    Gerçek boss Hit, Expertise ve Defense cap tavanları (Healer&apos;da Mana Sustain &amp; ikincil
+                    stat dengesi) ölçülür. Raid eşyalarıyla cap&apos;e yaklaştıkça puan otomatik artar.
                   </p>
                 </div>
                 <div>
                   <p className="font-semibold text-foreground">
-                    3. Kalıcı Enchant ({config.rules.scoring.enchantMaxPoints} Puan) &amp; Net Eşikler
+                    3. Kalıcı Enchant ({config.rules.scoring.enchantMaxPoints} Puan) &amp; Eşikler
                   </p>
                   <p className="mt-1">
-                    {config.rules.requiredEnchantSlots.length} zorunlu slot oransal puanlanır. Toplamda{' '}
-                    <strong className="text-emerald-300">≥{config.rules.scoring.readyMinScore}</strong> 🟢 Hazır,{' '}
-                    <strong className="text-amber-300">{config.rules.scoring.warnMinScore}–{config.rules.scoring.readyMinScore - 1}</strong> 🟡 Eksik Var,{' '}
-                    <strong className="text-rose-300">&lt;{config.rules.scoring.warnMinScore}</strong> 🔴 Hazır Değil.
+                    {config.rules.requiredEnchantSlots.length} slot oransal puanlanır (2H/caster offhand otomatik
+                    hariç). <strong className="text-emerald-300">≥{config.rules.scoring.readyMinScore}</strong> 🟢
+                    Raid Hazır,{' '}
+                    <strong className="text-amber-300">
+                      {config.rules.scoring.warnMinScore}–{config.rules.scoring.readyMinScore - 1}
+                    </strong>{' '}
+                    🟡 Olabilir,{' '}
+                    <strong className="text-rose-300">&lt;{config.rules.scoring.warnMinScore}</strong> 🔴 Dışarda.
                   </p>
                 </div>
               </div>
@@ -1952,12 +1965,100 @@ export function RaidReadinessView({
             </Panel>
           ) : (
             /* General Raid Rules & Thresholds */
-            <div className="grid gap-4 lg:grid-cols-2">
+            <div className="space-y-4">
+              {/* Active Raid Phase Preset & Bulk Ceiling Scaler */}
+              <Panel className="space-y-3 border-cyan-500/35 bg-cyan-500/[0.04] p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <PanelTitle>Aktif Raid Fazı &amp; 1.000 Tavan Yönetimi</PanelTitle>
+                  <Badge className="border-gold/45 bg-gold/15 text-[11px] text-gold">
+                    {draftConfig.rules.phaseLabel}
+                  </Badge>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  <strong>1.000 tavanı</strong>, aktif fazda teorik olarak ulaşılabilecek Full BiS zirvesini temsil
+                  eder. Yeni raid fazı açıldığında aşağıdan tek tıkla faz şablonunu uygulayabilir veya tüm spec BiS
+                  tavanlarını yüzdelik ölçekleyebilirsin (uyguladıktan sonra <em>Kaydet &amp; Yeniden Hesapla</em>&apos;ya
+                  bas).
+                </p>
+
+                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                  {READINESS_PHASE_PRESETS.map((preset) => {
+                    const active = draftConfig.rules.phaseId === preset.id
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        disabled={!isOfficer}
+                        onClick={() => {
+                          setDraftConfig((prev) => (prev ? applyPhasePresetToConfig(prev, preset.id) : prev))
+                          toast({
+                            title: `${preset.label} şablonu yüklendi`,
+                            description: 'Tüm spec Faz BiS tavanları ve enchant slotları güncellendi (Kaydetmeyi unutma).',
+                          })
+                        }}
+                        className={cn(
+                          'rounded-lg border p-2.5 text-left transition',
+                          isOfficer ? 'cursor-pointer' : 'cursor-default opacity-80',
+                          active
+                            ? 'border-gold/70 bg-gold/15 text-foreground shadow-[0_0_12px_rgba(212,175,55,0.15)]'
+                            : 'border-border/60 bg-[#071422] text-muted-foreground hover:border-cyan-400/50 hover:text-foreground',
+                        )}
+                      >
+                        <p className={cn('text-xs font-bold', active ? 'text-gold' : 'text-foreground')}>
+                          {preset.shortLabel}
+                        </p>
+                        <p className="mt-0.5 text-[10px] leading-snug text-muted-foreground">{preset.description}</p>
+                      </button>
+                    )
+                  })}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/50 pt-3">
+                  <label className="flex flex-1 min-w-[220px] items-center gap-2 text-xs">
+                    <span className="shrink-0 text-muted-foreground">Aktif Faz Etiketi:</span>
+                    <input
+                      type="text"
+                      maxLength={60}
+                      disabled={!isOfficer}
+                      value={draftConfig.rules.phaseLabel}
+                      onChange={(e) =>
+                        setDraftConfig((p) =>
+                          p ? { ...p, rules: { ...p.rules, phaseLabel: e.target.value } } : p,
+                        )
+                      }
+                      className={cn(inputClass, 'py-1.5 text-xs')}
+                    />
+                  </label>
+                  {isOfficer && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[11px] text-muted-foreground">Toplu Tavan Ölçekle:</span>
+                      {([-10, 10, 20] as const).map((pct) => (
+                        <GhostButton
+                          key={pct}
+                          type="button"
+                          onClick={() => {
+                            setDraftConfig((prev) => (prev ? scaleAllSpecCeilings(prev, pct) : prev))
+                            toast({
+                              title: `Spec tavanları ${pct > 0 ? `+${pct}%` : `${pct}%`} ölçeklendi`,
+                              description: 'Değişikliği canlıya almak için Kaydet butonuna bas.',
+                            })
+                          }}
+                          className="px-2.5 py-1 font-mono text-[11px]"
+                        >
+                          {pct > 0 ? `+%${pct}` : `-%${Math.abs(pct)}`}
+                        </GhostButton>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </Panel>
+
+              <div className="grid gap-4 lg:grid-cols-2">
               <div className="space-y-4">
                 {/* 3-Pillar Scoring Weights & Universal 1.000 Thresholds */}
                 <Panel className="space-y-4 border-gold/35 bg-gold/[0.03] p-5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <PanelTitle>1.000 Puan Dağılımı &amp; Hazırlık Eşikleri</PanelTitle>
+                    <PanelTitle>1.000 Puan Dağılımı &amp; Raid Giriş Eşikleri</PanelTitle>
                     {(() => {
                       const s = draftConfig.rules.scoring
                       const sum = s.gearMaxPoints + s.capMaxPoints + s.enchantMaxPoints
@@ -1976,8 +2077,9 @@ export function RaidReadinessView({
                     })()}
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    Tüm sınıflar ve roller 3 sütundan oluşan ortak <strong>0–1.000</strong> ölçeğinde değerlendirilir.
-                    🟢/🟡/🔴 ışıkları doğrudan bu puana ve Level {draftConfig.rules.minLevel} şartına bağlıdır.
+                    Tüm sınıflar ve roller 3 sütundan oluşan ortak <strong>0–1.000</strong> Faz BiS ölçeğinde
+                    değerlendirilir. Raid açılış dönemlerinde 🟢/🟡 giriş eşiklerini aşağıdan anlık esnetebilirsin
+                    (ör. <code>500+</code>).
                   </p>
 
                   <div className="grid gap-3 sm:grid-cols-3">
@@ -2122,12 +2224,14 @@ export function RaidReadinessView({
 
                 {/* Role EP Benchmarks (Bulk Apply Helper) */}
                 <Panel className="space-y-4 p-5">
-                  <PanelTitle>Rol Bazlı Tam Ekipman Ham EP Hedefi ({draftConfig.rules.scoring.gearMaxPoints} Puan)</PanelTitle>
+                  <PanelTitle>
+                    Rol Bazlı Faz Full BiS Ham EP Tavanı ({draftConfig.rules.scoring.gearMaxPoints} Puan)
+                  </PanelTitle>
                   <p className="text-xs text-muted-foreground">
-                    Her sınıf/spec kendi tam ekipman ({draftConfig.rules.scoring.gearMaxPoints} puan) Ham EP hedefine
-                    sahiptir (ör. Plate Warrior Tank <code>1350</code>, Deri Feral Tank <code>1000</code>). Tek tek
-                    düzenlemek için ilgili rol sekmesindeki <strong>Hedef EP</strong> sütununu, ya da toplu uygulamak
-                    için aşağıyı kullanabilirsin.
+                    Her sınıf/spec kendi Faz Full BiS ({draftConfig.rules.scoring.gearMaxPoints} tam puan) Ham EP
+                    tavanına sahiptir (ör. Faz 1 Plate Warrior Tank <code>1950</code>, Deri Feral Tank{' '}
+                    <code>1450</code>). Tek tek düzenlemek için ilgili rol sekmesindeki <strong>Faz BiS EP</strong>{' '}
+                    sütununu, toplu uygulamak için aşağıyı kullanabilirsin.
                   </p>
                   <div className="space-y-2.5">
                     {(['PHYSICAL_DPS', 'CASTER_DPS', 'HEALER', 'TANK'] as ReadinessRoleGroup[]).map((rg) => {
@@ -2359,6 +2463,7 @@ export function RaidReadinessView({
                   <span>Yeşil eşyalar için bilgilendirici uyarı etiketi göster (puan cezası uygulamaz)</span>
                 </label>
               </Panel>
+              </div>
             </div>
           )}
 
@@ -2396,143 +2501,162 @@ export function RaidReadinessView({
       {/* =================================================================== */}
       {/* TAB 3: SİSTEM NASIL ÇALIŞIR?                                        */}
       {/* =================================================================== */}
-      {subTab === 'guide' && (
-        <div className="grid gap-4 md:grid-cols-2">
-          <Panel className="space-y-2.5 p-5">
-            <div className="flex items-center gap-2 text-sm font-bold text-neon">
-              <Info className="size-4" /> 1. Veri Kaynağı & Güncelleme
-            </div>
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              Sistem, tüm TURX üyelerinin kayıtlı Main karakterlerini resmi{' '}
-              <strong>WoW: Forever (EU) Armory</strong> üzerinden tarar. Ekipman slotları, eşya statları,
-              kalıcı enchant&apos;lar, aktif set bonusları ve aktif talent ağacı otomatik okunur.
-            </p>
-            <ul className="list-disc space-y-1 pl-4 text-xs text-muted-foreground">
-              <li>
-                Oyun içinde değiştirdiğin eşyalar veya yeni bastığın enchant&apos;lar, karakterinle{' '}
-                <strong>logout (çıkış)</strong> yaptıktan sonra Armory&apos;ye yansır.
-              </li>
-              <li>
-                <strong>Raid Kayıt (İmza)</strong> sayfasındaki EP rozetleri her açılışta Armory&apos;ye
-                istek atmaz; önbellekteki son taramayı milisaniyeler içinde gösterir.
-              </li>
-              <li>
-                Geçici silah yağları/zehirleri/Shaman imbue&apos;ları (<em>Flametongue, Windfury, Poison</em>)
-                kalıcı enchant sayılmaz.
-              </li>
-            </ul>
-          </Panel>
-
-          <Panel className="space-y-2.5 p-5">
-            <div className="flex items-center gap-2 text-sm font-bold text-gold">
-              <Sparkles className="size-4" /> 2. Ortak 1.000 Puanlık 3-Sütunlu Sistem
-            </div>
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              Farklı sınıfların ve rollerin (ör. Plate Warrior Tank vs Deri Druid Tank vs Healer/Caster) birebir ve
-              adil kıyaslanabilmesi için herkes{' '}
-              <strong>
-                0 –{' '}
-                {(
-                  config.rules.scoring.gearMaxPoints +
-                  config.rules.scoring.capMaxPoints +
-                  config.rules.scoring.enchantMaxPoints
-                ).toLocaleString('tr-TR')}
-              </strong>{' '}
-              puan üzerinden ölçülür:
-            </p>
-            <div className="space-y-1.5 rounded-lg border border-gold/30 bg-gold/[0.06] p-2.5 text-[11px] text-foreground/95">
-              <p>
-                <strong className="text-gold">
-                  1. Ekipman &amp; Stat Gücü ({config.rules.scoring.gearMaxPoints} Puan):
-                </strong>{' '}
-                <code className="font-mono text-xs">min(1, Ham EP ÷ Spec Hedefi) × {config.rules.scoring.gearMaxPoints}</code>.
-                Yeşil (Uncommon) eşyalar renk yüzünden cezalandırılmaz; iyi stat veriyorsa tam puan alır.
-              </p>
-              <p>
-                <strong className="text-cyan-300">
-                  2. Kritik Cap &amp; Rol Dengesi ({config.rules.scoring.capMaxPoints} Puan):
-                </strong>{' '}
-                Melee (Hit + Exp), Caster/Hunter (Hit), Tank (Defense + Hit + Exp), Healer (Mana Sustain &amp; ikincil
-                stat dengesi).
-              </p>
-              <p>
-                <strong className="text-purple-300">
-                  3. Kalıcı Enchant Bakımı ({config.rules.scoring.enchantMaxPoints} Puan):
-                </strong>{' '}
-                {config.rules.requiredEnchantSlots.length} zorunlu slot oransal puanlanır (her eksik enchant eşit puan
-                düşürür).
-              </p>
-            </div>
-            <div className="rounded-lg border border-border/60 bg-[#071422] p-3 font-mono text-[11px] text-cyan-200">
-              <p>Level 60 WoW: Forever Rating Dönüşümleri:</p>
-              <p className="mt-1 text-muted-foreground">
-                • Hit Rating: <strong>{FOREVER_RATING_CONVERSIONS.hitRatingPerPercent} Rating = %1</strong>
-                <br />• Crit Rating: <strong>{FOREVER_RATING_CONVERSIONS.critRatingPerPercent} Rating = %1</strong>
-                <br />• Haste Rating: <strong>{FOREVER_RATING_CONVERSIONS.hasteRatingPerPercent} Rating = %1</strong>
-                <br />• Expertise Rating:{' '}
-                <strong>{FOREVER_RATING_CONVERSIONS.expertiseRatingPerPercent} Rating = %1</strong>
-                <br />• Defense (Tanklar): <strong>+140 Defense = 440 Cap</strong> (Warrior, Paladin ve Feral Bear)
-              </p>
-            </div>
-          </Panel>
-
-          <Panel className="space-y-2.5 p-5">
-            <div className="flex items-center gap-2 text-sm font-bold text-emerald-300">
-              <CheckCircle2 className="size-4" /> 3. Canlı Hazırlık Etiketleri (🟢 / 🟡 / 🔴)
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Durum ışıkları puanla çelişmez — doğrudan toplam puan ve Level {config.rules.minLevel} şartına göre canlı
-              belirlenir:
-            </p>
-            <div className="space-y-2 text-xs">
-              <div className="rounded-lg border border-emerald-500/35 bg-emerald-500/10 p-2.5">
-                <strong className="text-emerald-300">
-                  🟢 Hazır (≥ {config.rules.scoring.readyMinScore} Puan):
-                </strong>{' '}
-                Lv{config.rules.minLevel} ve ekipman, cap ile enchant toplamında raid standardına ulaşmış karakter.
+      {subTab === 'guide' && (() => {
+        const sc = config.rules.scoring
+        const totalMax = sc.gearMaxPoints + sc.capMaxPoints + sc.enchantMaxPoints
+        return (
+          <div className="space-y-4">
+            {/* Top Summary Callout */}
+            <Panel className="border-gold/35 bg-gold/[0.05] p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-sm font-bold text-gold">
+                  <Sparkles className="size-4" />
+                  TURX Raid Hazırlık Puanı — Özet ({config.rules.phaseLabel})
+                </div>
+                <Badge className="border-gold/45 bg-gold/15 font-mono text-[11px] text-gold">
+                  Tavan: {totalMax.toLocaleString('tr-TR')} = Faz Full BiS
+                </Badge>
               </div>
-              <div className="rounded-lg border border-amber-500/35 bg-amber-500/10 p-2.5">
-                <strong className="text-amber-300">
-                  🟡 Eksik Var ({config.rules.scoring.warnMinScore} – {config.rules.scoring.readyMinScore - 1} Puan):
-                </strong>{' '}
-                Lv{config.rules.minLevel} ancak birkaç eksik enchant, cap açığı veya ekipman geliştirmesiyle kolayca
-                yeşile çıkabilecek karakter.
-              </div>
-              <div className="rounded-lg border border-rose-500/35 bg-rose-500/10 p-2.5">
-                <strong className="text-rose-300">
-                  🔴 Hazır Değil (&lt; {config.rules.scoring.warnMinScore} Puan veya Lv &lt;{config.rules.minLevel}):
-                </strong>{' '}
-                Level {config.rules.minLevel} altı veya raid öncesi ciddi ekipman/cap/enchant hazırlığı gerekiyor.
-              </div>
-            </div>
-          </Panel>
+              <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+                Farklı sınıfların ve rollerin (ör. Plate Warrior Tank, Deri Druid Tank, Healer ve Caster) adil şekilde
+                kıyaslanabilmesi için herkes aynı <strong>0 – {totalMax.toLocaleString('tr-TR')}</strong> puan
+                ölçeğinde değerlendirilir. <strong>{totalMax.toLocaleString('tr-TR')} puan</strong>, aktif fazda (
+                <strong>{config.rules.phaseLabel}</strong>) teorik olarak ulaşılabilecek kusursuz{' '}
+                <strong>Full BiS + tam cap + eksiksiz enchant</strong> tavanını temsil eder — böylece kimse erken
+                tavana takılmaz ve raidlerden yeni eşya aldıkça puanın sürekli yukarı tırmanır.
+              </p>
+            </Panel>
 
-          <Panel className="space-y-2.5 p-5">
-            <div className="flex items-center gap-2 text-sm font-bold text-purple-300">
-              <SlidersHorizontal className="size-4" /> 4. Raid İmza Entegrasyonu & Off-Spec Uyarısı
+            <div className="grid gap-4 md:grid-cols-2">
+              <Panel className="space-y-2.5 p-5">
+                <div className="flex items-center gap-2 text-sm font-bold text-gold">
+                  <Sparkles className="size-4" /> 1. Üç Sütunlu Puan Hesabı ({sc.gearMaxPoints} + {sc.capMaxPoints} + {sc.enchantMaxPoints} = {totalMax})
+                </div>
+                <div className="space-y-2 text-xs leading-relaxed">
+                  <div className="rounded-lg border border-gold/30 bg-gold/[0.06] p-3">
+                    <p className="font-bold text-gold">
+                      1. Ekipman &amp; Stat Gücü — Maks. {sc.gearMaxPoints} Puan
+                    </p>
+                    <p className="mt-1 text-muted-foreground">
+                      17 slottaki eşya statları ve aktif set bonusları <em>Katsayı Matrisi</em>&apos;ndeki spec
+                      ağırlıklarıyla çarpılıp Ham EP bulunur ve spec&apos;in <strong>Faz Full BiS EP</strong> tavanına
+                      oranlanır:{' '}
+                      <code className="font-mono text-foreground">
+                        min(1, Ham EP ÷ Faz BiS EP) × {sc.gearMaxPoints}
+                      </code>
+                      .
+                    </p>
+                    <p className="mt-1 text-[11px] text-emerald-300/95">
+                      ✓ <strong>Yeşil (Uncommon) eşyalara renk cezası yoktur:</strong> İyi stat veren bir yeşil eşya
+                      (ör. yüksek Healing Power&apos;lı wand) Ham EP üzerinden tam hakkını alır.
+                    </p>
+                  </div>
+
+                  <div className="rounded-lg border border-cyan-500/30 bg-cyan-500/[0.05] p-3">
+                    <p className="font-bold text-cyan-300">
+                      2. Kritik Cap &amp; Rol Dengesi — Maks. {sc.capMaxPoints} Puan
+                    </p>
+                    <ul className="mt-1 list-disc space-y-0.5 pl-4 text-muted-foreground">
+                      <li>
+                        <strong>Melee DPS:</strong> Hit Cap (%60 pay) + Expertise Cap (%40 pay)
+                      </li>
+                      <li>
+                        <strong>Ranged &amp; Caster DPS:</strong> Boss Hit / Spell Hit Cap (%100 pay)
+                      </li>
+                      <li>
+                        <strong>Tanklar:</strong> 440 Defense (+140) (%50) + Hit (%25) + Expertise (%25)
+                      </li>
+                      <li>
+                        <strong>Healer&apos;lar:</strong> Faz BiS Mana Sustain &amp; ikincil stat dengesi (MP5, Spirit,
+                        Int, Crit, Haste)
+                      </li>
+                    </ul>
+                  </div>
+
+                  <div className="rounded-lg border border-purple-500/30 bg-purple-500/[0.05] p-3">
+                    <p className="font-bold text-purple-300">
+                      3. Kalıcı Enchant Bakımı — Maks. {sc.enchantMaxPoints} Puan
+                    </p>
+                    <p className="mt-1 text-muted-foreground">
+                      Aktif <strong>{config.rules.requiredEnchantSlots.length} slot</strong> (Silah, Göğüs, Eldiven,
+                      Pelerin, Bileklik, Bot, Kafa, Pantolon ve varsa İkincil El) oransal puanlanır. 2H silah veya
+                      enchantlanamayan caster off-hand kullananlarda İkincil El otomatik hariç tutulur. Geçici yağ,
+                      zehir ve Shaman silah imbue&apos;ları kalıcı enchant sayılmaz.
+                    </p>
+                  </div>
+                </div>
+              </Panel>
+
+              <div className="space-y-4">
+                <Panel className="space-y-2.5 p-5">
+                  <div className="flex items-center gap-2 text-sm font-bold text-emerald-300">
+                    <CheckCircle2 className="size-4" /> 2. Canlı Durum Işıkları (🟢 / 🟡 / 🔴) &amp; Faz Güncellemesi
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Durum ışıkları puanla birebir uyumludur; toplam puan ve Level {config.rules.minLevel} şartına göre
+                    otomatik belirlenir:
+                  </p>
+                  <div className="space-y-2 text-xs">
+                    <div className="rounded-lg border border-emerald-500/35 bg-emerald-500/10 p-2.5">
+                      <strong className="text-emerald-300">
+                        🟢 Raid Hazır (≥ {sc.readyMinScore} / {totalMax} Puan):
+                      </strong>{' '}
+                      Lv{config.rules.minLevel} ve ana raid kadrosu standardını karşılayan karakter.
+                    </div>
+                    <div className="rounded-lg border border-amber-500/35 bg-amber-500/10 p-2.5">
+                      <strong className="text-amber-300">
+                        🟡 Olabilir / Eksik Var ({sc.warnMinScore} – {sc.readyMinScore - 1} Puan):
+                      </strong>{' '}
+                      Lv{config.rules.minLevel}; birkaç enchant, cap veya ekipman takviyesiyle hızla yeşile çıkabilecek
+                      karakter.
+                    </div>
+                    <div className="rounded-lg border border-rose-500/35 bg-rose-500/10 p-2.5">
+                      <strong className="text-rose-300">
+                        🔴 Hazır Değil (&lt; {sc.warnMinScore} Puan veya Lv &lt;{config.rules.minLevel}):
+                      </strong>{' '}
+                      Seviye {config.rules.minLevel} altı veya raid öncesi temel hazırlık eksiği bulunan karakter.
+                    </div>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">
+                    <strong>Esnek Officer Kontrolü:</strong> Yeni raid fazları açıldıkça Officer&apos;lar{' '}
+                    <em>Katsayı &amp; Kural Matrisi</em> üzerinden Faz Tavanını (BWL / AQ40 / Naxx) ve raid giriş
+                    eşiklerini tek tıkla güncelleyebilir.
+                  </p>
+                </Panel>
+
+                <Panel className="space-y-2.5 p-5">
+                  <div className="flex items-center gap-2 text-sm font-bold text-neon">
+                    <Info className="size-4" /> 3. Armory Senkronizasyonu, Ratingler &amp; Raid İmza
+                  </div>
+                  <div className="rounded-lg border border-border/60 bg-[#071422] p-2.5 font-mono text-[11px] text-cyan-200">
+                    <p>WoW: Forever Lv60 Dönüşümleri:</p>
+                    <p className="mt-1 text-muted-foreground">
+                      • Hit / Haste / Expertise:{' '}
+                      <strong>{FOREVER_RATING_CONVERSIONS.hitRatingPerPercent} Rating = %1</strong> · Crit:{' '}
+                      <strong>{FOREVER_RATING_CONVERSIONS.critRatingPerPercent} Rating = %1</strong>
+                      <br />• Tank Defense: <strong>+140 Defense = 440 Uncrittable Cap</strong>
+                    </p>
+                  </div>
+                  <ul className="list-disc space-y-1 pl-4 text-xs text-muted-foreground">
+                    <li>
+                      Oyun içi ekipman/enchant değişiklikleri karakterinle <strong>logout</strong> olduktan sonra
+                      WoW: Forever Armory&apos;ye yansır ve sonraki taramada güncellenir.
+                    </li>
+                    <li>
+                      <strong>Raid Kayıt</strong> sayfasındaki her oyuncu kartında puan + 🟢/🟡/🔴 rozeti, her raid
+                      takımı başlığında ise adil kıyaslama için <strong>Ort. Puan</strong> görünür.
+                    </li>
+                    <li>
+                      Oyuncu satırına tıklayıp <strong>Spec Önizleme</strong> ile mevcut ekipmanın Off-Spec puanını
+                      anında simüle edebilirsin.
+                    </li>
+                  </ul>
+                </Panel>
+              </div>
             </div>
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              <strong>Raid Kayıt</strong> sayfasındaki her oyuncu kutusunda aktif spec&apos;in hemen yanında
-              oyuncunun <strong>EP puanı</strong> ve <strong>🟢 / 🟡 / 🔴</strong> hazırlık rozeti görünür.
-            </p>
-            <ul className="list-disc space-y-1 pl-4 text-xs text-muted-foreground">
-              <li>
-                EP rozetinin üzerine geldiğinde Hit/Exp, eksik enchant listesi ve kalite özeti açılır; tek
-                tıkla oyuncunun bu sayfadaki slot detayına atlayabilirsin.
-              </li>
-              <li>
-                Oyuncu Armory&apos;de farklı bir spec ekipmanıyla logout olmuşsa kutuda{' '}
-                <strong className="text-amber-300">⚠️</strong> uyarısı çıkar (ör. Armory: Fury, Raid İmza:
-                Protection).
-              </li>
-              <li>
-                Oyuncunun detay penceresinde <em>&quot;Spec Önizleme&quot;</em> menüsünden aynı ekipmanın
-                Off-Spec&apos;te kaç EP ettiğini de anında görebilirsin.
-              </li>
-            </ul>
-          </Panel>
-        </div>
-      )}
+          </div>
+        )
+      })()}
 
       {/* =================================================================== */}
       {/* PLAYER DETAIL MODAL (17-Slot Gear, Stats, Caps, Spec Simulator)     */}

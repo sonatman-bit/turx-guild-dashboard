@@ -984,6 +984,15 @@ function parseRawItemStats(raw: RawArmoryGearItem): GearItemStats {
       case 'DEFENSE_SKILL_RATING':
         addStat(stats, 'defRating', val)
         break
+      case 'EXTRA_ARMOR':
+      case 'BONUS_ARMOR':
+        addStat(stats, 'armor', val)
+        break
+      case 'DODGE_RATING':
+      case 'PARRY_RATING':
+      case 'BLOCK_RATING':
+        addStat(stats, 'avoidRating', val)
+        break
       case 'BLOCK_VALUE':
         addStat(stats, 'blockValue', val)
         break

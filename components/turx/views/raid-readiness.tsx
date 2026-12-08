@@ -233,16 +233,22 @@ type WeightColDef = {
     | 'defPre'
     | 'defPost'
     | 'armor'
+    | 'avoid'
     | 'blockValue'
+    | 'readyMinEp'
+    | 'warnMinEp'
   >
   label: string
   short: string
   step?: number
   suffix?: string
+  accent?: 'ready' | 'warn'
 }
 
 const MATRIX_COLS_BY_ROLE: Record<ReadinessRoleGroup, WeightColDef[]> = {
   PHYSICAL_DPS: [
+    { key: 'readyMinEp', label: 'Spec Hazır EP Eşiği (🟢)', short: '🟢 Hazır', step: 25, accent: 'ready' },
+    { key: 'warnMinEp', label: 'Spec Uyarı EP Eşiği (🟡)', short: '🟡 Uyarı', step: 25, accent: 'warn' },
     { key: 'str', label: 'Strength', short: 'Str', step: 0.05 },
     { key: 'agi', label: 'Agility', short: 'Agi', step: 0.05 },
     { key: 'int', label: 'Intellect', short: 'Int', step: 0.05 },
@@ -258,6 +264,8 @@ const MATRIX_COLS_BY_ROLE: Record<ReadinessRoleGroup, WeightColDef[]> = {
     { key: 'haste', label: 'Haste Rating', short: 'Haste', step: 0.05 },
   ],
   CASTER_DPS: [
+    { key: 'readyMinEp', label: 'Spec Hazır EP Eşiği (🟢)', short: '🟢 Hazır', step: 25, accent: 'ready' },
+    { key: 'warnMinEp', label: 'Spec Uyarı EP Eşiği (🟡)', short: '🟡 Uyarı', step: 25, accent: 'warn' },
     { key: 'sp', label: 'Spell Power', short: 'SP', step: 0.05 },
     { key: 'hitCapPct', label: 'Spell Hit Cap %', short: 'Hit Cap', step: 0.5, suffix: '%' },
     { key: 'hitPre', label: 'Hit (Cap Öncesi)', short: 'Hit Pre', step: 0.05 },
@@ -269,6 +277,8 @@ const MATRIX_COLS_BY_ROLE: Record<ReadinessRoleGroup, WeightColDef[]> = {
     { key: 'stam', label: 'Stamina', short: 'Stam', step: 0.05 },
   ],
   HEALER: [
+    { key: 'readyMinEp', label: 'Spec Hazır EP Eşiği (🟢)', short: '🟢 Hazır', step: 25, accent: 'ready' },
+    { key: 'warnMinEp', label: 'Spec Uyarı EP Eşiği (🟡)', short: '🟡 Uyarı', step: 25, accent: 'warn' },
     { key: 'heal', label: 'Healing Power', short: 'Heal', step: 0.05 },
     { key: 'sp', label: 'Spell Power', short: 'SP', step: 0.05 },
     { key: 'int', label: 'Intellect', short: 'Int', step: 0.05 },
@@ -278,11 +288,14 @@ const MATRIX_COLS_BY_ROLE: Record<ReadinessRoleGroup, WeightColDef[]> = {
     { key: 'haste', label: 'Haste Rating', short: 'Haste', step: 0.05 },
   ],
   TANK: [
+    { key: 'readyMinEp', label: 'Spec Hazır EP Eşiği (🟢)', short: '🟢 Hazır', step: 25, accent: 'ready' },
+    { key: 'warnMinEp', label: 'Spec Uyarı EP Eşiği (🟡)', short: '🟡 Uyarı', step: 25, accent: 'warn' },
     { key: 'stam', label: 'Stamina', short: 'Stam', step: 0.05 },
-    { key: 'defCapSkill', label: 'Def Cap Skill', short: 'Def Cap', step: 5 },
+    { key: 'defCapSkill', label: 'Def Cap (+Skill, 440 için 140)', short: 'Def Cap', step: 5 },
     { key: 'defPre', label: 'Def (Cap Öncesi)', short: 'Def Pre', step: 0.05 },
     { key: 'defPost', label: 'Def (Cap Sonrası)', short: 'Def Post', step: 0.05 },
     { key: 'armor', label: 'Armor', short: 'Armor', step: 0.01 },
+    { key: 'avoid', label: 'Dodge/Parry/Block Rating', short: 'Avoid', step: 0.05 },
     { key: 'agi', label: 'Agility', short: 'Agi', step: 0.05 },
     { key: 'str', label: 'Strength', short: 'Str', step: 0.05 },
     { key: 'hitCapPct', label: 'Hit Cap %', short: 'Hit Cap', step: 0.5, suffix: '%' },
@@ -1469,6 +1482,7 @@ export function RaidReadinessView({
                         </td>
                         {MATRIX_COLS_BY_ROLE[matrixTab].map((col) => {
                           const val = specRow[col.key]
+                          const isEpCol = col.accent === 'ready' || col.accent === 'warn'
                           return (
                             <td key={col.key} className="px-1.5 py-1.5 text-center">
                               {isOfficer ? (
@@ -1478,13 +1492,27 @@ export function RaidReadinessView({
                                   min={0}
                                   value={val}
                                   onChange={(e) => updateWeightField(specRow.key, col.key, e.target.value)}
-                                  className="w-16 rounded border border-border/70 bg-[#050d18] px-1.5 py-1 text-center font-mono text-[11px] text-foreground focus:border-gold focus:outline-none"
+                                  className={cn(
+                                    'rounded border bg-[#050d18] px-1.5 py-1 text-center font-mono text-[11px] focus:outline-none',
+                                    col.accent === 'ready'
+                                      ? 'w-[70px] border-emerald-500/45 font-bold text-emerald-300 focus:border-emerald-400'
+                                      : col.accent === 'warn'
+                                        ? 'w-[70px] border-amber-500/45 font-bold text-amber-300 focus:border-amber-400'
+                                        : 'w-16 border-border/70 text-foreground focus:border-gold',
+                                  )}
                                 />
                               ) : (
                                 <span
                                   className={cn(
                                     'font-mono text-[11px] tabular-nums',
-                                    val > 0 ? 'text-foreground' : 'text-muted-foreground/40',
+                                    col.accent === 'ready'
+                                      ? 'font-bold text-emerald-300'
+                                      : col.accent === 'warn'
+                                        ? 'font-bold text-amber-300'
+                                        : val > 0
+                                          ? 'text-foreground'
+                                          : 'text-muted-foreground/40',
+                                    isEpCol && 'px-1',
                                   )}
                                 >
                                   {val}
@@ -1506,12 +1534,14 @@ export function RaidReadinessView({
           ) : (
             /* General Raid Rules & Thresholds */
             <div className="grid gap-4 lg:grid-cols-2">
-              {/* Role EP Thresholds */}
+              {/* Role EP Thresholds (Bulk Apply Helper) */}
               <Panel className="space-y-4 p-5">
-                <PanelTitle>Rol Bazlı EP Eşikleri (🟢 Hazır / 🟡 Eksik Var)</PanelTitle>
+                <PanelTitle>Rol Bazlı Toplu EP Eşiği (Spec Bazlı Özelleştirilebilir)</PanelTitle>
                 <p className="text-xs text-muted-foreground">
-                  Her rolün EP ölçeği farklı olduğu için (ör. Fiziksel DPS 1 AP=1, Caster 1 SP=1), minimum EP
-                  eşikleri rol bazlı belirlenir.
+                  Her sınıf ve spec kendi <strong>🟢 Hazır</strong> / <strong>🟡 Uyarı</strong> EP eşiğine
+                  sahiptir (ör. Plate+Kalkan Warrior Tank <code>1150</code>, Deri Feral Tank <code>850</code>).
+                  Tek tek ayarlamak için ilgili rol sekmesindeki ilk iki sütunu kullanabilir, ya da buradan bir
+                  rolün tüm spec&apos;lerine toplu değer uygulayabilirsin.
                 </p>
                 <div className="space-y-3">
                   {(['PHYSICAL_DPS', 'CASTER_DPS', 'HEALER', 'TANK'] as ReadinessRoleGroup[]).map((rg) => {
@@ -1522,9 +1552,9 @@ export function RaidReadinessView({
                         className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/60 bg-[#071422] p-3"
                       >
                         <span className="text-xs font-bold text-foreground">{ROLE_GROUP_LABELS[rg]}</span>
-                        <div className="flex items-center gap-3">
+                        <div className="flex flex-wrap items-center gap-2.5">
                           <label className="flex items-center gap-1.5 text-[11px] text-emerald-300">
-                            <span>🟢 Hazır ≥</span>
+                            <span>🟢 ≥</span>
                             <input
                               type="number"
                               disabled={!isOfficer}
@@ -1550,7 +1580,7 @@ export function RaidReadinessView({
                             />
                           </label>
                           <label className="flex items-center gap-1.5 text-[11px] text-amber-300">
-                            <span>🟡 Uyarı ≥</span>
+                            <span>🟡 ≥</span>
                             <input
                               type="number"
                               disabled={!isOfficer}
@@ -1575,6 +1605,34 @@ export function RaidReadinessView({
                               className="w-20 rounded border border-amber-500/40 bg-[#050d18] px-2 py-1 text-center font-mono text-xs text-foreground disabled:opacity-70"
                             />
                           </label>
+                          {isOfficer && (
+                            <GhostButton
+                              type="button"
+                              onClick={() => {
+                                setDraftConfig((prev) => {
+                                  if (!prev) return prev
+                                  const nextWeights = { ...prev.weights }
+                                  for (const [k, w] of Object.entries(nextWeights)) {
+                                    if (w.roleGroup === rg) {
+                                      nextWeights[k] = {
+                                        ...w,
+                                        readyMinEp: th.readyMinEp,
+                                        warnMinEp: th.warnMinEp,
+                                      }
+                                    }
+                                  }
+                                  return { ...prev, weights: nextWeights }
+                                })
+                                toast({
+                                  title: 'Role uygulandı',
+                                  description: `${ROLE_GROUP_LABELS[rg]} altındaki tüm spec'ler ${th.readyMinEp}/${th.warnMinEp} olarak güncellendi (Kaydetmeyi unutma).`,
+                                })
+                              }}
+                              className="px-2 py-1 text-[10px]"
+                            >
+                              Tüm Role Uygula
+                            </GhostButton>
+                          )}
                         </div>
                       </div>
                     )
@@ -1860,6 +1918,7 @@ export function RaidReadinessView({
                 <br />• Haste Rating: <strong>{FOREVER_RATING_CONVERSIONS.hasteRatingPerPercent} Rating = %1</strong>
                 <br />• Expertise Rating:{' '}
                 <strong>{FOREVER_RATING_CONVERSIONS.expertiseRatingPerPercent} Rating = %1</strong>
+                <br />• Defense (Tanklar): <strong>+140 Defense = 440 Cap</strong> (Warrior, Paladin ve Feral Bear)
               </p>
             </div>
             <p className="text-xs leading-relaxed text-muted-foreground">
@@ -2103,6 +2162,7 @@ export function RaidReadinessView({
                 ['Haste', displayedDetailRow.totals.hasteRating],
                 ['Exp', displayedDetailRow.totals.expRating],
                 ['Def', displayedDetailRow.totals.defRating],
+                ['Avoid', displayedDetailRow.totals.avoidRating],
                 ['Armor', displayedDetailRow.totals.armor],
               ]
                 .filter(([, val]) => Number(val) > 0)

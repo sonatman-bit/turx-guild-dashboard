@@ -83,7 +83,8 @@ export const FOREVER_RATING_CONVERSIONS = {
   critRatingPerPercent: 14,
   hasteRatingPerPercent: 10,
   expertiseRatingPerPercent: 10,
-  defenseRatingPerSkill: 2.4,
+  /** In WoW: Forever Armory, DEFENSE_SKILL_RATING is directly +Defense skill points (+140 needed for 440 cap) */
+  defenseRatingPerSkill: 1,
 } as const
 
 export type SpellSchoolKey = 'fire' | 'frost' | 'shadow' | 'arcane' | 'nature' | 'holy'
@@ -118,10 +119,14 @@ export type SpecStatWeights = {
   defPost: number
   armor: number
   blockValue: number
+  avoid: number
   // Target caps for this spec (percentage for Hit/Exp, bonus defense skill for Tank)
   hitCapPct: number
   expCapPct: number
   defCapSkill: number
+  // Per-spec readiness EP thresholds (individually editable by Officers)
+  readyMinEp: number
+  warnMinEp: number
 }
 
 export type RoleEpThresholds = {
@@ -172,6 +177,7 @@ export type GearItemStats = {
   hasteRating?: number
   expRating?: number
   defRating?: number
+  avoidRating?: number
   blockValue?: number
   armor?: number
   schoolSp?: Partial<Record<SpellSchoolKey, number>>
@@ -316,6 +322,7 @@ export type EvaluatedReadinessRow = {
     hasteRating: number
     expRating: number
     defRating: number
+    avoidRating: number
     armor: number
     blockValue: number
   }
@@ -386,6 +393,13 @@ export function specWeightKey(wowClass: WowClass, spec: string): string {
 function makeWeight(
   partial: Partial<SpecStatWeights> & Pick<SpecStatWeights, 'wowClass' | 'spec' | 'roleGroup' | 'note'>,
 ): SpecStatWeights {
+  const defaultThresholdsByRole: Record<ReadinessRoleGroup, RoleEpThresholds> = {
+    PHYSICAL_DPS: { readyMinEp: 950, warnMinEp: 650 },
+    CASTER_DPS: { readyMinEp: 420, warnMinEp: 280 },
+    HEALER: { readyMinEp: 520, warnMinEp: 340 },
+    TANK: { readyMinEp: 1050, warnMinEp: 750 },
+  }
+  const roleDef = defaultThresholdsByRole[partial.roleGroup]
   return {
     key: specWeightKey(partial.wowClass, partial.spec),
     wowClass: partial.wowClass,
@@ -412,9 +426,12 @@ function makeWeight(
     defPost: partial.defPost ?? 0,
     armor: partial.armor ?? 0,
     blockValue: partial.blockValue ?? 0,
+    avoid: partial.avoid ?? 0,
     hitCapPct: partial.hitCapPct ?? 0,
     expCapPct: partial.expCapPct ?? 0,
     defCapSkill: partial.defCapSkill ?? 0,
+    readyMinEp: partial.readyMinEp ?? roleDef.readyMinEp,
+    warnMinEp: partial.warnMinEp ?? roleDef.warnMinEp,
   }
 }
 
@@ -834,6 +851,7 @@ export function createDefaultSpecWeights(): Record<string, SpecStatWeights> {
       defPre: 1.35,
       defPost: 0.45,
       armor: 0.12,
+      avoid: 0.9,
       agi: 0.8,
       str: 0.65,
       ap: 0.3,
@@ -845,7 +863,9 @@ export function createDefaultSpecWeights(): Record<string, SpecStatWeights> {
       hitCapPct: 8,
       expCapPct: 6.5,
       defCapSkill: 140,
-      note: 'Uncrittable Def cap sonrası Stam / Armor / Threat',
+      readyMinEp: 1150,
+      warnMinEp: 850,
+      note: '440 Def (+140) cap + Plate/Kalkan Armor, Stam ve Threat',
     }),
     makeWeight({
       wowClass: 'Paladin',
@@ -856,6 +876,7 @@ export function createDefaultSpecWeights(): Record<string, SpecStatWeights> {
       defPre: 1.35,
       defPost: 0.45,
       armor: 0.12,
+      avoid: 0.9,
       agi: 0.5,
       str: 0.4,
       sp: 0.95,
@@ -868,16 +889,19 @@ export function createDefaultSpecWeights(): Record<string, SpecStatWeights> {
       hitCapPct: 8,
       expCapPct: 6.5,
       defCapSkill: 140,
-      note: 'Consecration/Seal threat için SP + Def/Stam kritik',
+      readyMinEp: 1100,
+      warnMinEp: 800,
+      note: '440 Def (+140) cap + Consecration/Seal threat için SP kritik',
     }),
     makeWeight({
       wowClass: 'Druid',
       spec: 'Feral Tank',
       roleGroup: 'TANK',
       stam: 1.0,
-      defPre: 0.95,
-      defPost: 0.25,
+      defPre: 1.25,
+      defPost: 0.35,
       armor: 0.18,
+      avoid: 0.85,
       agi: 1.25,
       str: 0.7,
       ap: 0.35,
@@ -887,8 +911,10 @@ export function createDefaultSpecWeights(): Record<string, SpecStatWeights> {
       expPost: 0.25,
       hitCapPct: 8,
       expCapPct: 6.5,
-      defCapSkill: 0,
-      note: 'Bonus Armor & Agi (Dodge+Armor+Crit) zirvede',
+      defCapSkill: 140,
+      readyMinEp: 850,
+      warnMinEp: 600,
+      note: '440 Def (+140) + Thick Hide Armor & Agi (Deri/kalkansız ölçek)',
     }),
   ]
 
@@ -913,14 +939,14 @@ export function createDefaultReadinessRules(): ReadinessRules {
       PHYSICAL_DPS: { readyMinEp: 950, warnMinEp: 650 },
       CASTER_DPS: { readyMinEp: 420, warnMinEp: 280 },
       HEALER: { readyMinEp: 520, warnMinEp: 340 },
-      TANK: { readyMinEp: 700, warnMinEp: 480 },
+      TANK: { readyMinEp: 1050, warnMinEp: 750 },
     },
   }
 }
 
 export function createDefaultReadinessConfig(): ReadinessConfig {
   return {
-    version: 1,
+    version: 2,
     weights: createDefaultSpecWeights(),
     rules: createDefaultReadinessRules(),
     auditLog: [],
@@ -947,6 +973,7 @@ export function normalizeReadinessConfig(raw?: Partial<ReadinessConfig> | null):
   const defaults = createDefaultReadinessConfig()
   if (!raw || typeof raw !== 'object') return defaults
 
+  const incomingVersion = typeof raw.version === 'number' ? raw.version : 1
   const weights: Record<string, SpecStatWeights> = {}
   const incomingWeights = raw.weights && typeof raw.weights === 'object' ? raw.weights : {}
   for (const [key, def] of Object.entries(defaults.weights)) {
@@ -955,6 +982,9 @@ export function normalizeReadinessConfig(raw?: Partial<ReadinessConfig> | null):
       weights[key] = { ...def }
       continue
     }
+    const isV1FeralTank = incomingVersion < 2 && key === 'Druid:Feral Tank' && (inc.defCapSkill ?? 0) === 0
+    const readyMinEp = Math.round(clampNum(inc.readyMinEp, def.readyMinEp, 50, 10000))
+    const warnMinEp = Math.round(clampNum(inc.warnMinEp, def.warnMinEp, 0, Math.max(0, readyMinEp)))
     weights[key] = {
       ...def,
       str: clampNum(inc.str, def.str, 0, 20),
@@ -972,13 +1002,16 @@ export function normalizeReadinessConfig(raw?: Partial<ReadinessConfig> | null):
       haste: clampNum(inc.haste, def.haste, 0, 20),
       expPre: clampNum(inc.expPre, def.expPre, 0, 20),
       expPost: clampNum(inc.expPost, def.expPost, 0, 20),
-      defPre: clampNum(inc.defPre, def.defPre, 0, 20),
-      defPost: clampNum(inc.defPost, def.defPost, 0, 20),
+      defPre: isV1FeralTank ? def.defPre : clampNum(inc.defPre, def.defPre, 0, 20),
+      defPost: isV1FeralTank ? def.defPost : clampNum(inc.defPost, def.defPost, 0, 20),
       armor: clampNum(inc.armor, def.armor, 0, 10),
       blockValue: clampNum(inc.blockValue, def.blockValue, 0, 20),
+      avoid: clampNum(inc.avoid, def.avoid, 0, 20),
       hitCapPct: clampNum(inc.hitCapPct, def.hitCapPct, 0, 25),
       expCapPct: clampNum(inc.expCapPct, def.expCapPct, 0, 20),
-      defCapSkill: clampNum(inc.defCapSkill, def.defCapSkill, 0, 200),
+      defCapSkill: isV1FeralTank ? def.defCapSkill : clampNum(inc.defCapSkill, def.defCapSkill, 0, 200),
+      readyMinEp,
+      warnMinEp,
       note: typeof inc.note === 'string' && inc.note.trim() ? inc.note.trim().slice(0, 160) : def.note,
     }
   }
@@ -1039,7 +1072,7 @@ export function normalizeReadinessConfig(raw?: Partial<ReadinessConfig> | null):
     : []
 
   return {
-    version: 1,
+    version: 2,
     weights,
     rules,
     updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : undefined,
@@ -1157,6 +1190,7 @@ function calculateItemBaseEp(
     (stats.critRating || 0) * weights.crit +
     (stats.hasteRating || 0) * weights.haste +
     (stats.armor || 0) * weights.armor +
+    (stats.avoidRating || 0) * weights.avoid +
     (stats.blockValue || 0) * weights.blockValue
 
   return ep
@@ -1177,7 +1211,11 @@ export function evaluateCharacterReadiness(input: {
   const { username, characterName, slug, armoryUrl, wowClass, spec, offSpec, snapshot, config } = input
   const weights = resolveSpecWeights(config, wowClass, spec)
   const rules = config.rules
-  const thresholds = rules.roleThresholds[weights.roleGroup]
+  const roleFallback = rules.roleThresholds[weights.roleGroup]
+  const thresholds: RoleEpThresholds = {
+    readyMinEp: weights.readyMinEp > 0 ? weights.readyMinEp : roleFallback.readyMinEp,
+    warnMinEp: weights.warnMinEp >= 0 ? weights.warnMinEp : roleFallback.warnMinEp,
+  }
 
   if (!snapshot || !snapshot.found) {
     return {
@@ -1207,7 +1245,7 @@ export function evaluateCharacterReadiness(input: {
       totals: {
         str: 0, agi: 0, int: 0, stam: 0, spirit: 0,
         ap: 0, sp: 0, heal: 0, mp5: 0,
-        hitRating: 0, critRating: 0, hasteRating: 0, expRating: 0, defRating: 0,
+        hitRating: 0, critRating: 0, hasteRating: 0, expRating: 0, defRating: 0, avoidRating: 0,
         armor: 0, blockValue: 0,
       },
       hit: {
@@ -1258,6 +1296,7 @@ export function evaluateCharacterReadiness(input: {
     hasteRating: 0,
     expRating: 0,
     defRating: 0,
+    avoidRating: 0,
     armor: 0,
     blockValue: 0,
   }
@@ -1312,7 +1351,7 @@ export function evaluateCharacterReadiness(input: {
     const st = item.stats || {}
     const sp = effectiveSpellPowerForSpec(st, weights)
     const ap = effectiveApForSpec(st, weights)
-    const itemArmor = st.armor ?? item.armor ?? 0
+    const itemArmor = (item.armor || 0) + (st.armor || 0)
 
     totals.str += st.str || 0
     totals.agi += st.agi || 0
@@ -1328,6 +1367,7 @@ export function evaluateCharacterReadiness(input: {
     totals.hasteRating += st.hasteRating || 0
     totals.expRating += st.expRating || 0
     totals.defRating += st.defRating || 0
+    totals.avoidRating += st.avoidRating || 0
     totals.armor += itemArmor
     totals.blockValue += st.blockValue || 0
 
@@ -1397,6 +1437,7 @@ export function evaluateCharacterReadiness(input: {
     totals.hasteRating += st.hasteRating || 0
     totals.expRating += st.expRating || 0
     totals.defRating += st.defRating || 0
+    totals.avoidRating += st.avoidRating || 0
     totals.armor += st.armor || 0
     totals.blockValue += st.blockValue || 0
     nonCapEp += calculateItemBaseEp(st, weights)

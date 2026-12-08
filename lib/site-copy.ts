@@ -527,15 +527,15 @@ export const SITE_COPY_PAGES: SiteCopyPageDef[] = [
     pageTitle: 'Strateji Merkezi',
     fields: [
       { key: 'nav.strategy.label', label: 'Menü Başlığı', group: 'Sol Menü', defaultValue: 'Strateji Merkezi', maxLength: 40 },
-      { key: 'nav.strategy.short', label: 'Menü Alt Yazısı', group: 'Sol Menü', defaultValue: 'Attunement & WeakAura', maxLength: 60 },
+      { key: 'nav.strategy.short', label: 'Menü Alt Yazısı', group: 'Sol Menü', defaultValue: 'Taktik, Addon & Attunement', maxLength: 60 },
       { key: 'strategy.eyebrow', label: 'Üst Küçük Başlık (Eyebrow)', group: 'Sayfa Başlığı', defaultValue: 'Strategy Hub', maxLength: 90 },
-      { key: 'strategy.title', label: 'Ana Sayfa Başlığı', group: 'Sayfa Başlığı', defaultValue: 'Strateji, Attunement & WeakAura Merkezi', maxLength: 120 },
+      { key: 'strategy.title', label: 'Ana Sayfa Başlığı', group: 'Sayfa Başlığı', defaultValue: 'Strateji, Addon & Attunement Merkezi', maxLength: 120 },
       {
         key: 'strategy.description',
         label: 'Sayfa Açıklaması',
         group: 'Sayfa Başlığı',
         multiline: true,
-        defaultValue: 'WoW: Forever boss taktikleri, Attunement durumu ve zorunlu Addon / WeakAura paketleri.',
+        defaultValue: 'WoW: Forever boss taktikleri, CurseForge addon rehberi ve Attunement durumu.',
         maxLength: 400,
       },
       { key: 'strategy.tactics.title', label: 'Boss Taktikleri Panel Başlığı', group: 'Sayfa Panelleri', defaultValue: 'Boss Taktikleri', maxLength: 80 },
@@ -554,8 +554,7 @@ export const SITE_COPY_PAGES: SiteCopyPageDef[] = [
         defaultValue: 'Hyjal Summit (20-Man): Attunement gerektirmez (Level 60 yeterli).',
         maxLength: 200,
       },
-      { key: 'strategy.addons.title', label: 'Addon Listesi Panel Başlığı', group: 'Sayfa Panelleri', defaultValue: 'Zorunlu Addon Listesi', maxLength: 80 },
-      { key: 'strategy.weakaura.title', label: 'WeakAura Panel Başlığı', group: 'Sayfa Panelleri', defaultValue: 'WeakAura & Macro Paketleri', maxLength: 80 },
+      { key: 'strategy.addons.title', label: 'Addon Listesi Panel Başlığı', group: 'Sayfa Panelleri', defaultValue: 'Addon Merkezi & CurseForge Kurulum Rehberi', maxLength: 80 },
     ],
   },
   {

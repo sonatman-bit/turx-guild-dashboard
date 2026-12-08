@@ -1597,7 +1597,7 @@ interface AdminMainChangeRequestDto {
             Kapalı olan üye modülleri sol menüde yalnızca <strong>GM ve Officerlar</strong> tarafından görülür. Açtığınız modüller yalnızca giriş yapmış TURX guild üyelerine görünür (Road Map herkese açıktır).
           </p>
 
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {(
               [
                 ['raidSignup', 'Raid Kayıt', 'İmza takvimi, çoklu roster ve konfirmasyon'],
@@ -1605,41 +1605,54 @@ interface AdminMainChangeRequestDto {
                 ['loot', 'Loot Sistemi', 'Şeffaf öncelik sıraları, BoE ve BoP tarifler'],
                 ['attendance', 'Devam Takibi', 'Puan sıralaması ve 1 Ocak 40-Man hedefi'],
                 ['bank', 'Guild Bank', 'Malzeme talebi ve lonca banka defteri'],
-                ['strategy', 'Strateji Merkezi', 'Boss taktikleri, attunement ve WeakAura'],
+                ['strategy', 'Strateji Merkezi', 'Boss taktikleri, addon rehberi ve attunement'],
               ] as const
             ).map(([key, title, desc]) => {
               const isPublic = publicModules[key]
               return (
                 <button
                   key={key}
+                  type="button"
                   disabled={modulesBusy}
                   onClick={() => void togglePublicModule(key)}
                   className={cn(
-                    'cursor-pointer rounded-xl border p-4 text-left transition',
+                    'flex h-full min-w-0 cursor-pointer flex-col justify-between gap-3 overflow-hidden rounded-xl border p-4 text-left transition disabled:cursor-not-allowed disabled:opacity-60',
                     isPublic
-                      ? 'border-emerald-500/50 bg-emerald-500/10'
-                      : 'border-border bg-[#071422] hover:border-purple-400/50',
+                      ? 'border-emerald-500/50 bg-emerald-500/10 hover:border-emerald-400/70 hover:bg-emerald-500/15'
+                      : 'border-border bg-[#071422] hover:border-purple-400/50 hover:bg-[#0b1b2d]',
                   )}
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="font-display text-sm font-bold text-foreground">{title}</span>
-                    {isPublic ? (
-                      <Eye className="size-4 text-emerald-400" />
-                    ) : (
-                      <EyeOff className="size-4 text-muted-foreground" />
-                    )}
+                  <div className="w-full min-w-0">
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="font-display text-sm font-bold leading-snug text-foreground">
+                        {title}
+                      </span>
+                      {isPublic ? (
+                        <Eye className="mt-0.5 size-4 shrink-0 text-emerald-400" />
+                      ) : (
+                        <EyeOff className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                      )}
+                    </div>
+                    <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{desc}</p>
                   </div>
-                  <p className="mt-1 text-[11px] text-muted-foreground">{desc}</p>
-                  <Badge
-                    className={cn(
-                      'mt-3',
-                      isPublic
-                        ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
-                        : 'border-amber-500/40 bg-amber-500/10 text-amber-300',
-                    )}
-                  >
-                    {isPublic ? 'CANLI (Tüm Guild Görür)' : 'BETA (Sadece GM & Officer)'}
-                  </Badge>
+                  <div className="flex w-full min-w-0 items-center">
+                    <Badge
+                      className={cn(
+                        'max-w-full whitespace-normal px-2.5 py-1 text-left text-[11px] leading-tight',
+                        isPublic
+                          ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                          : 'border-amber-500/40 bg-amber-500/10 text-amber-300',
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          'size-1.5 shrink-0 rounded-full',
+                          isPublic ? 'bg-emerald-400' : 'bg-amber-400',
+                        )}
+                      />
+                      <span>{isPublic ? 'CANLI (Tüm Guild Görür)' : 'BETA (Sadece GM & Officer)'}</span>
+                    </Badge>
+                  </div>
                 </button>
               )
             })}
@@ -3125,7 +3138,7 @@ interface AdminMainChangeRequestDto {
                     type="text"
                     value={msgAttachmentName}
                     onChange={(e) => setMsgAttachmentName(e.target.value)}
-                    placeholder="Ek Adı (Örn: WeakAura String)"
+                    placeholder="Ek Adı (Örn: Raid Taktik Rehberi)"
                     className={inputClass}
                   />
                   <input

@@ -161,7 +161,7 @@ export const BOSS_TACTICS = [
     tips: [
       'Giriş koşulu: Attunement gerekmez (Level 60)',
       'Önerilen kadro: 3 Tank · 5 Healer · 12 DPS',
-      'DBM, WeakAuras 2 ve RCLootCouncil güncel olmalı',
+      'DBM Core, Attune ve RCLootCouncil güncel olmalı',
     ],
   },
   {
@@ -188,20 +188,164 @@ export const ATTUNEMENTS = [
   },
 ]
 
-export const WEAKAURAS = [
-  { title: 'TURX Raid Cooldown Tracker', type: 'WeakAura', code: '!WA:2!TURX9xkzVPnUYyFv1Kc2Yk0Barrow+Hyjal+Onyxia_CD_TRACKER_v3.2_ForeverEU' },
-  { title: 'Onyxia Deep Breath Uyarısı', type: 'WeakAura', code: '!WA:2!TURXonyBreathAlert9mL0q8RkVa_Phase3_FearWardTimer_v1.4' },
-  { title: 'Tank Taunt Macro', type: 'Macro', code: '#showtooltip Taunt\n/cast [@mouseover,harm,nodead][] Taunt\n/raid >> %t Taunt kullanıldı! <<' },
-  { title: 'Healer Mana Bildirimi', type: 'Macro', code: '/run local p=UnitPower("player",0)/UnitPowerMax("player",0)*100 SendChatMessage(format("Mana: %%d%%%%",p),"RAID")' },
-]
+export type GuildAddon = {
+  id: string
+  name: string
+  curseforgeQuery: string
+  curseforgeUrl: string
+  required: boolean
+  category: string
+  summary: string
+  highlights: string[]
+  image: string
+  command?: string
+}
 
-export const ADDONS = [
-  { name: 'Deadly Boss Mods (DBM)', required: true },
-  { name: 'WeakAuras 2', required: true },
-  { name: 'Details! Damage Meter', required: true },
-  { name: 'RCLootCouncil Classic', required: true },
-  { name: 'Questie', required: false },
-  { name: 'AtlasLoot Classic', required: false },
+export type CurseForgeStep = {
+  step: string
+  title: string
+  description: string
+}
+
+export const CURSEFORGE_GUIDE = {
+  title: 'CurseForge Uygulaması ile Hızlı Kurulum',
+  subtitle:
+    'Addonları el ile klasöre taşımakla uğraşmayın; CurseForge uygulaması tüm eklentileri doğru WoW: Forever klasörüne tek tıkla kurar ve güncel tutar.',
+  downloadUrl: 'https://www.curseforge.com/download/app',
+  image: '/images/addons/curseforge-guide.jpg',
+  tip: 'CurseForge indirme ekranında Overwolf olmadan çalışan hafif "Standalone" sürümü seçmenizi öneririz.',
+  ingameNote:
+    'Kurulumdan sonra karakter seçim ekranının sol altındaki "AddOns" menüsünden eklentilerin aktif olduğunu kontrol edin.',
+  steps: [
+    {
+      step: '01',
+      title: 'CurseForge Uygulamasını İndir',
+      description: 'curseforge.com/download/app adresinden masaüstü uygulamasını (tercihen Standalone) indirip kurun.',
+    },
+    {
+      step: '02',
+      title: 'WoW: Forever Klasörünü Seç',
+      description:
+        'World of Warcraft sekmesine girip sağ üstteki sürüm menüsünden WoW: Forever / Classic kurulumunu seçin (görünmezse Scan / Locate Game ile klasörü gösterin).',
+    },
+    {
+      step: '03',
+      title: 'Addonları Ara ve Yükle',
+      description:
+        'Get More Addons sekmesinde aşağıdaki eklenti adlarını tek tıkla kopyalayıp aratın ve "Install" butonuna basarak kurun.',
+    },
+    {
+      step: '04',
+      title: 'Raid Öncesi Güncelle',
+      description:
+        'Her raid günü öncesi "My Addons" sekmesinden "Update All" butonuna basarak DBM Core ve RCLootCouncil başta olmak üzere tüm paketleri güncel tutun.',
+    },
+  ] satisfies CurseForgeStep[],
+}
+
+export const ADDONS: GuildAddon[] = [
+  {
+    id: 'rclootcouncil',
+    name: 'RCLootCouncil',
+    curseforgeQuery: 'RCLootCouncil',
+    curseforgeUrl: 'https://www.curseforge.com/wow/search?class=addons&search=RCLootCouncil',
+    required: true,
+    category: 'Raid Loot',
+    summary:
+      'Boss kesildikten sonra oyun içi pencereden hızlıca loot talebi (BIS / Major / Minor / OS / Pass) toplar. Nihai dağıtım her zaman TURX Öncelik Sırası ve Devam Puanı kurallarına göre yapılır.',
+    highlights: ['Tek tıkla loot talep oylaması', 'TURX öncelik sistemine tam uyum'],
+    image: '/images/addons/rclootcouncil.jpg',
+    command: '/rc',
+  },
+  {
+    id: 'attune',
+    name: 'Attune',
+    curseforgeQuery: 'Attune',
+    curseforgeUrl: 'https://www.curseforge.com/wow/search?class=addons&search=Attune',
+    required: true,
+    category: 'Attunement Takibi',
+    summary:
+      'Raid ve zindan giriş görev zincirlerini (özellikle Onyxia — Drakefire Amulet) görsel ağaç yapısıyla adım adım takip eder ve ilerlemenizi lonca içi otomatik paylaşır.',
+    highlights: ['Görsel görev zinciri ağacı', 'Lonca içi otomatik ilerleme senkronizasyonu'],
+    image: '/images/addons/attune.jpg',
+    command: '/attune',
+  },
+  {
+    id: 'dbm-core',
+    name: 'Deadly Boss Mods (DBM Core)',
+    curseforgeQuery: 'Deadly Boss Mods',
+    curseforgeUrl: 'https://www.curseforge.com/wow/search?class=addons&search=Deadly%20Boss%20Mods',
+    required: true,
+    category: 'Boss Uyarıları',
+    summary:
+      'Boss yetenek geri sayımları, faz geçişleri, kritik alan hasarı uyarıları ve pull timer sunarak tüm raid ekibinin tek ritimde ve hatasız hareket etmesini sağlar.',
+    highlights: ['Canlı yetenek geri sayım barları', 'Sesli & görsel kritik mekanik uyarıları'],
+    image: '/images/addons/dbm.jpg',
+    command: '/dbm',
+  },
+  {
+    id: 'atlasloot',
+    name: 'AtlasLoot',
+    curseforgeQuery: 'AtlasLoot',
+    curseforgeUrl: 'https://www.curseforge.com/wow/search?class=addons&search=AtlasLoot',
+    required: false,
+    category: 'Ganimet Tablosu',
+    summary:
+      'Raid, zindan, PvP ve meslek eşyalarının düşme tablolarını oyun içinden anında inceleyip hedef BIS ekipmanlarınızı ve set parçalarınızı kolayca planlamanızı sağlar.',
+    highlights: ['Boss bazlı tam loot katalogları', 'Favori eşya & set önizleme'],
+    image: '/images/addons/atlasloot.jpg',
+    command: '/al',
+  },
+  {
+    id: 'polestar',
+    name: 'Polestar',
+    curseforgeQuery: 'Polestar',
+    curseforgeUrl: 'https://www.curseforge.com/wow/search?class=addons&search=Polestar',
+    required: false,
+    category: 'Leveling Rehberi',
+    summary:
+      '1–60 seviye kasma rotalarını adım adım takip etmenizi sağlayan, ekran üstü 3B yönlendirme oku ve akıllı görev hatırlatmaları sunan ücretsiz açık kaynak rehber addonu.',
+    highlights: ['Adım adım 1–60 leveling rotaları', 'Ekran üstü 3B navigasyon oku'],
+    image: '/images/addons/polestar.jpg',
+  },
+  {
+    id: 'layerswap',
+    name: 'LayerSwap',
+    curseforgeQuery: 'Layer-Swap',
+    curseforgeUrl: 'https://www.curseforge.com/wow/search?class=addons&search=Layer-Swap',
+    required: false,
+    category: 'Katman Geçişi',
+    summary:
+      'Kalabalık haritalarda tek tıkla farklı sunucu katmanına (layer) geçiş yapmanıza yardımcı olur ve bulunduğunuz güncel layer numarasını arayüzde anlık gösterir.',
+    highlights: ['Aktif layer numarasını anlık gösterim', 'Yoğun bölgelerde hızlı katman değişimi'],
+    image: '/images/addons/layerswap.jpg',
+  },
+  {
+    id: 'dungeon-journal',
+    name: 'Dungeon Journal',
+    curseforgeQuery: 'DungeonJournal',
+    curseforgeUrl: 'https://www.curseforge.com/wow/search?class=addons&search=DungeonJournal',
+    required: false,
+    category: 'Zindan Rehberi',
+    summary:
+      'Zindan ve raid bosslarının yeteneklerini, ganimet listelerini, görev zincirlerini ve giriş haritalarını oyun içinde modern bir rehber penceresinde bir araya getirir.',
+    highlights: ['Boss yetenek & mekanik özeti', 'Zindan görevleri ve giriş haritaları'],
+    image: '/images/addons/dungeon-journal.jpg',
+    command: '/dj',
+  },
+  {
+    id: 'questie',
+    name: 'Questie',
+    curseforgeQuery: 'Questie',
+    curseforgeUrl: 'https://www.curseforge.com/wow/search?class=addons&search=Questie',
+    required: false,
+    category: 'Görev Haritası',
+    summary:
+      'Dünya haritasında ve minimap üzerinde alınabilir, devam eden ve teslim edilecek tüm görev noktalarını simgelerle işaretleyerek hızlı ve eksiksiz görev takibi sunar.',
+    highlights: ['Harita & minimap görev işaretleri', 'Hedef mob ve eşya konum ipuçları'],
+    image: '/images/addons/questie.jpg',
+    command: '/questie',
+  },
 ]
 
 export const ACTIVE_POLL = {

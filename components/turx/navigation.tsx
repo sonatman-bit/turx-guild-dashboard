@@ -58,7 +58,7 @@ export const NAV_ITEMS: {
   { id: 'roadmap', label: 'Road Map', short: 'Sistem Sunumu & Rehber', icon: Map, section: 'public' },
   { id: 'roster', label: 'Guild Kadrosu', short: 'Roster & Analitik', icon: Users, section: 'public' },
   { id: 'applications', label: 'Guild Başvuru', short: 'Recruitment', icon: UserPlus, section: 'public' },
-  { id: 'strategy', label: 'Strateji Merkezi', short: 'Attunement & WeakAura', icon: ScrollText, section: 'public', moduleFlag: 'strategy' },
+  { id: 'strategy', label: 'Strateji Merkezi', short: 'Taktik, Addon & Attunement', icon: ScrollText, section: 'public', moduleFlag: 'strategy' },
   { id: 'anonymous', label: 'Anonim Mesaj Kutusu', short: 'GM & Görevli', icon: MessageSquareLock, section: 'public' },
   { id: 'raid-signup', label: 'Raid Kayıt', short: 'Takvim & 4 Rol Panosu', icon: CalendarCheck, section: 'member', moduleFlag: 'raidSignup' },
   { id: 'raid-readiness', label: 'Raid Hazırlık', short: 'EP, Cap & Enchant Analizi', icon: Activity, section: 'member', moduleFlag: 'raidReadiness' },

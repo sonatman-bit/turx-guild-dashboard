@@ -55,6 +55,7 @@ import { cn } from '@/lib/utils'
 import { classIconUrl } from '@/lib/wow-armory'
 import { CLASS_SPECS } from '@/lib/wow-specs'
 import { downloadXlsxWorkbook, type XlsxCellValue } from '@/lib/xlsx-export'
+import { useAuth } from '../auth-provider'
 import { useToast } from '../toast'
 import { Badge, GhostButton, GoldButton, Modal, Panel, PanelTitle, SectionHeader, inputClass } from '../ui'
 
@@ -376,7 +377,9 @@ export function RaidReadinessView({
   focusPlayerSlug?: string | null
   onClearFocusPlayer?: () => void
 }) {
+  const { user } = useAuth()
   const toast = useToast()
+  const currentUsernameLower = (user?.username || '').trim().toLowerCase()
   const [data, setData] = useState<ReadinessApiPayload | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -517,18 +520,20 @@ export function RaidReadinessView({
 
   const handleScanOne = async (username: string) => {
     setScanningOneUser(username)
+    const useSelfAction = !data?.isOfficer && username.toLowerCase() === currentUsernameLower
     try {
       const res = await fetch('/api/raid-readiness', {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json', ...authHeaders() },
-        body: JSON.stringify({ action: 'scan_one', username }),
+        body: JSON.stringify(useSelfAction ? { action: 'scan_self' } : { action: 'scan_one', username }),
       })
       const json = (await res.json()) as {
         ok?: boolean
         found?: boolean
         error?: string
         message?: string
+        row?: EvaluatedReadinessRow | null
         rows?: EvaluatedReadinessRow[]
         summary?: ReadinessApiPayload['summary']
       }
@@ -536,15 +541,26 @@ export function RaidReadinessView({
         toast({ variant: 'error', title: 'Güncellenemedi', description: json.error || 'Karakter taranamadı.' })
         return
       }
-      setData((prev) =>
-        prev
-          ? {
-              ...prev,
-              rows: json.rows || prev.rows,
-              summary: json.summary || prev.summary,
-            }
-          : prev,
-      )
+      setData((prev) => {
+        if (!prev) return prev
+        if (json.rows) {
+          return {
+            ...prev,
+            rows: json.rows,
+            summary: json.summary || prev.summary,
+          }
+        }
+        if (json.row) {
+          const updatedRow = json.row
+          return {
+            ...prev,
+            rows: prev.rows.map((r) =>
+              r.username.toLowerCase() === updatedRow.username.toLowerCase() ? updatedRow : r,
+            ),
+          }
+        }
+        return prev
+      })
       toast({
         variant: json.found ? 'success' : 'error',
         title: json.found ? 'Oyuncu güncellendi' : 'Armory yanıt vermedi',
@@ -2639,8 +2655,9 @@ export function RaidReadinessView({
                   </div>
                   <ul className="list-disc space-y-1 pl-4 text-xs text-muted-foreground">
                     <li>
-                      Oyun içi ekipman/enchant değişiklikleri karakterinle <strong>logout</strong> olduktan sonra
-                      WoW: Forever Armory&apos;ye yansır ve sonraki taramada güncellenir.
+                      Tüm guild her gece otomatik taranır; yeni eşya aldığında veya enchant bastığında karakterinle{' '}
+                      <strong>logout</strong> yapıp <strong>Profilim</strong> sayfanızdaki <em>Şimdi Tara</em>{' '}
+                      butonuyla kendini anında güncelleyebilirsin.
                     </li>
                     <li>
                       <strong>Raid Kayıt</strong> sayfasındaki her oyuncu kartında puan + 🟢/🟡/🔴 rozeti, her raid
@@ -2741,7 +2758,7 @@ export function RaidReadinessView({
                   Armory <ExternalLink className="size-3" />
                 </a>
 
-                {isOfficer && (
+                {(isOfficer || displayedDetailRow.username.toLowerCase() === currentUsernameLower) && (
                   <GoldButton
                     onClick={() => void handleScanOne(displayedDetailRow.username)}
                     disabled={scanningOneUser === displayedDetailRow.username}

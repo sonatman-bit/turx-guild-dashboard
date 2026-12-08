@@ -244,8 +244,67 @@ export async function GET(request: Request) {
     }
 
     const { searchParams } = new URL(request.url)
+    const selfOnly = searchParams.get('self') === '1'
     const summaryOnly = searchParams.get('summary') === '1'
     const publicMods = store.raidSystem?.settings?.publicModules
+
+    // Self readiness card on Profile page: any logged-in member can view their own character's readiness
+    if (selfOnly && session) {
+      const readiness = normalizeRaidReadinessState(store.raidReadiness)
+      const caller = store.users.find((u) => u.username.toLowerCase() === session.username.toLowerCase())
+      const target = caller ? resolveMainTarget(caller) : null
+      if (!target) {
+        return NextResponse.json(
+          {
+            ok: true,
+            row: null,
+            phaseLabel: readiness.config.rules.phaseLabel,
+            scoring: readiness.config.rules.scoring,
+            minLevel: readiness.config.rules.minLevel,
+            cooldownRemainingSec: 0,
+            isOfficer,
+          },
+          { headers: { 'Cache-Control': 'no-store' } },
+        )
+      }
+
+      const selfKey = target.username.toLowerCase()
+      const snap = readiness.snapshots[selfKey] || null
+      const validSnap = snap && snap.slug === target.slug ? snap : null
+      const row = evaluateCharacterReadiness({
+        username: target.username,
+        characterName: target.characterName,
+        slug: target.slug,
+        armoryUrl: target.armoryUrl,
+        wowClass: target.wowClass,
+        spec: target.spec,
+        offSpec: target.offSpec,
+        level: target.level,
+        snapshot: validSnap,
+        config: readiness.config,
+      })
+
+      let cooldownRemainingSec = 0
+      if (!isOfficer && validSnap?.scannedAt) {
+        const elapsedSec = Math.floor((Date.now() - new Date(validSnap.scannedAt).getTime()) / 1000)
+        if (Number.isFinite(elapsedSec) && elapsedSec >= 0 && elapsedSec < 300) {
+          cooldownRemainingSec = 300 - elapsedSec
+        }
+      }
+
+      return NextResponse.json(
+        {
+          ok: true,
+          row,
+          phaseLabel: readiness.config.rules.phaseLabel,
+          scoring: readiness.config.rules.scoring,
+          minLevel: readiness.config.rules.minLevel,
+          cooldownRemainingSec,
+          isOfficer,
+        },
+        { headers: { 'Cache-Control': 'no-store' } },
+      )
+    }
 
     if (!isOfficer) {
       const allowedForSummary = Boolean(publicMods?.raidReadiness || publicMods?.raidSignup)
@@ -331,20 +390,110 @@ export async function POST(request: Request) {
 
     const preStore = await loadGuildStore(true)
     let actorName = 'Sistem'
+    let isOfficer = secretOk
+    let sessionUsername = ''
     if (!secretOk) {
       const caller = preStore.users.find((u) => u.username.toLowerCase() === session!.username.toLowerCase())
-      if (!caller || !canAccessAdminPanel(resolveUserRole(caller))) {
-        return NextResponse.json({ error: 'Bu işlem için GM veya Görevli yetkisi gereklidir.' }, { status: 403 })
+      if (!caller) {
+        return NextResponse.json({ error: 'Hesap bulunamadı.' }, { status: 401 })
       }
+      const role = resolveUserRole(caller)
+      isOfficer = isGuildMasterEmail(caller.email) || role === 'Guild Master' || canAccessAdminPanel(role)
       actorName = caller.username
+      sessionUsername = caller.username.toLowerCase()
     }
 
     const body = (await request.json().catch(() => ({}))) as {
-      action?: 'scan_all' | 'scan_one' | 'reset_config'
+      action?: 'scan_all' | 'scan_one' | 'scan_self' | 'reset_config'
       username?: string
     }
 
     const action = body.action || 'scan_all'
+
+    // Self-scan: any logged-in TURX member can refresh their own Main character (5-min cooldown for non-officers)
+    if (action === 'scan_self') {
+      if (!sessionUsername) {
+        return NextResponse.json({ error: 'Oturum gerekli.' }, { status: 401 })
+      }
+      const account = preStore.users.find((u) => u.username.toLowerCase() === sessionUsername)
+      if (!account) {
+        return NextResponse.json({ error: 'Kullanıcı bulunamadı.' }, { status: 404 })
+      }
+      const target = resolveMainTarget(account)
+      if (!target) {
+        return NextResponse.json({ error: 'Hesabınızda kayıtlı Main karakter bulunamadı.' }, { status: 400 })
+      }
+
+      const preReadiness = normalizeRaidReadinessState(preStore.raidReadiness)
+      const existingSnap = preReadiness.snapshots[sessionUsername]
+      if (!isOfficer && existingSnap && existingSnap.slug === target.slug && existingSnap.scannedAt) {
+        const elapsedSec = Math.floor((Date.now() - new Date(existingSnap.scannedAt).getTime()) / 1000)
+        const cooldownSec = 300
+        if (Number.isFinite(elapsedSec) && elapsedSec >= 0 && elapsedSec < cooldownSec) {
+          const left = cooldownSec - elapsedSec
+          const mins = Math.floor(left / 60)
+          const secs = left % 60
+          return NextResponse.json(
+            {
+              ok: false,
+              cooldownRemainingSec: left,
+              error: `Çok sık tarama yapılamaz. ${mins > 0 ? `${mins} dk ` : ''}${secs} sn sonra tekrar deneyin (oyundan logout olmayı unutmayın).`,
+            },
+            { status: 429 },
+          )
+        }
+      }
+
+      const snap = await loadArmoryReadinessProfile(target.firstName, target.lastName, target.wowClass)
+      let updatedStore!: GuildStore
+      await mutateGuildStore((store) => {
+        const current = normalizeRaidReadinessState(store.raidReadiness)
+        if (snap.found) {
+          current.snapshots[sessionUsername] = snap
+        }
+        store.raidReadiness = current
+        updatedStore = store
+      })
+
+      const finalReadiness = normalizeRaidReadinessState(updatedStore.raidReadiness)
+      const validSnap =
+        finalReadiness.snapshots[sessionUsername] &&
+        finalReadiness.snapshots[sessionUsername].slug === target.slug
+          ? finalReadiness.snapshots[sessionUsername]
+          : null
+      const row = evaluateCharacterReadiness({
+        username: target.username,
+        characterName: target.characterName,
+        slug: target.slug,
+        armoryUrl: target.armoryUrl,
+        wowClass: target.wowClass,
+        spec: target.spec,
+        offSpec: target.offSpec,
+        level: target.level,
+        snapshot: validSnap,
+        config: finalReadiness.config,
+      })
+
+      return NextResponse.json(
+        {
+          ok: true,
+          found: snap.found,
+          row,
+          phaseLabel: finalReadiness.config.rules.phaseLabel,
+          scoring: finalReadiness.config.rules.scoring,
+          minLevel: finalReadiness.config.rules.minLevel,
+          cooldownRemainingSec: isOfficer ? 0 : 300,
+          message: snap.found
+            ? `${target.characterName} Armory'den güncellendi! (${row.normalizedEp} / ${row.scoreBreakdown.totalMax} puan)`
+            : `${target.characterName} Armory'de bulunamadı veya yanıt vermedi. Oyundan çıkış (logout) yaptığınızdan emin olun.`,
+        },
+        { headers: { 'Cache-Control': 'no-store' } },
+      )
+    }
+
+    if (!isOfficer) {
+      return NextResponse.json({ error: 'Bu işlem için GM veya Görevli yetkisi gereklidir.' }, { status: 403 })
+    }
 
     if (action === 'reset_config') {
       const nowIso = new Date().toISOString()

@@ -9,6 +9,10 @@
       "schedule": "0 2 * * *"
     },
     {
+      "path": "/api/cron/readiness-sync",
+      "schedule": "15 2 * * *"
+    },
+    {
       "path": "/api/cron/weekly-progress",
       "schedule": "0 2 * * 3"
     }

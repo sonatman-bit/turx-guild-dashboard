@@ -29,6 +29,7 @@ import { foreverArmoryUrl, type ArmoryVerificationResult } from '@/lib/wow-armor
 import { getAvatarName, getAvatarSrc, WOW_AVATARS, WOW_AVATAR_CATEGORIES, type WowAvatarCategory } from '@/lib/wow-avatars'
 import { roleDisplayLabel, roleForWowSpec, type ExtendedRole } from '@/lib/wow-specs'
 import { StaffRoleBadge } from '../staff-role-icons'
+import { ProfileReadinessCard } from '../profile-readiness-card'
 import { WowArmoryLogo } from '../wow-armory-badge'
 import { useAuth } from '../auth-provider'
 import { useToast } from '../toast'
@@ -2305,6 +2306,9 @@ export function ProfileView() {
 
       {/* Lonca Bildirim & Mesaj Kutusu (Onaylı üyeler için üstte görünür) */}
       {profileComplete && <ProfileMessagesInbox />}
+
+      {/* Raid Hazırlık Durumum & Anlık Armory Tarama */}
+      {profileComplete && <ProfileReadinessCard />}
 
       {/* 5-Step Guided Navigation Stepper */}
       <Panel

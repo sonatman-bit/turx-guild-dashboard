@@ -340,6 +340,7 @@ export async function GET(request: Request) {
 
     const anyMemberModulePublic = Boolean(
       rs.settings.publicModules.raidSignup ||
+        rs.settings.publicModules.raidReadiness ||
         rs.settings.publicModules.loot ||
         rs.settings.publicModules.attendance ||
         rs.settings.publicModules.bank,

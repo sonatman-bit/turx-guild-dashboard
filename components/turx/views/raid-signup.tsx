@@ -31,7 +31,9 @@ import {
 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import type { ArmoryRankColorId } from '@/lib/armory-ranks'
+import { authHeaders } from '@/lib/client-session'
 import { CLASS_COLORS, type WowClass } from '@/lib/guild-data'
+import type { CompactReadinessBadgeData } from '@/lib/raid-readiness'
 import {
   calculateSignupPoints,
   deriveOutcomeFromFlags,
@@ -59,6 +61,7 @@ import { useLiveNow, useRaidSystem } from '@/lib/use-raid-system'
 import { cn } from '@/lib/utils'
 import { useAuth } from '../auth-provider'
 import { RaidCalendarGrid } from '../raid-calendar-grid'
+import { ReadinessEpPill } from '../readiness-ep-pill'
 import { useSiteCopy } from '../site-copy-provider'
 import { useToast } from '../toast'
 import {
@@ -347,6 +350,9 @@ function SignupSpecRow({
   canEdit,
   busy,
   onToggleOffSpec,
+  readinessBadge,
+  canOpenReadinessPage,
+  onOpenReadinessPlayer,
   trailing,
 }: {
   signup: RaidEventSignup
@@ -355,6 +361,9 @@ function SignupSpecRow({
   canEdit: boolean
   busy: boolean
   onToggleOffSpec?: (signup: RaidEventSignup) => void
+  readinessBadge?: CompactReadinessBadgeData | null
+  canOpenReadinessPage?: boolean
+  onOpenReadinessPlayer?: (slug: string) => void
   trailing?: React.ReactNode
 }) {
   const mainSpecLabel = signup.mainSpec || (!signup.isOffSpec ? signup.spec : null) || signup.spec
@@ -372,82 +381,102 @@ function SignupSpecRow({
   return (
     <div className="flex items-start justify-between gap-1.5 text-[11px]">
       <div className="flex min-w-0 flex-col items-start gap-1.5">
-        {canToggleOs && signup.isOffSpec ? (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => onToggleOffSpec!(signup)}
-            title={`Ana Spec'e geri döndür: ${mainSpecLabel} (${ROLE_META[mainRoleKey].label})`}
-            className="inline-flex max-w-full cursor-pointer items-center gap-1 rounded-md border border-border/35 bg-transparent px-1.5 py-0.5 text-[10px] font-normal text-muted-foreground/55 line-through transition hover:border-neon/50 hover:text-silver hover:no-underline disabled:cursor-default disabled:opacity-50"
-          >
-            <span className="truncate">
-              {mainSpecLabel} · {ROLE_META[mainRoleKey].label.split(' ')[0]}
-            </span>
-          </button>
-        ) : (
-          <span
-            className={cn(
-              'inline-flex max-w-full items-center gap-1 rounded-md border transition',
-              signup.isOffSpec
-                ? 'border-border/35 bg-transparent px-1.5 py-0.5 text-[10px] font-normal text-muted-foreground/50 line-through'
-                : cn('px-2 py-0.5 text-[11px] font-bold', ACTIVE_MAIN_SPEC_CHIP[mainRoleKey]),
-            )}
-          >
-            <span className="truncate">
-              {mainSpecLabel} · {ROLE_META[mainRoleKey].label.split(' ')[0]}
-            </span>
-          </span>
-        )}
-
-        {hasDistinctOffSpec || signup.isOffSpec ? (
-          canToggleOs ? (
+        <div className="flex max-w-full flex-wrap items-center gap-1.5">
+          {canToggleOs && signup.isOffSpec ? (
             <button
               type="button"
               disabled={busy}
               onClick={() => onToggleOffSpec!(signup)}
-              title={
-                signup.isOffSpec
-                  ? `OFF-SPEC AKTİF (${signup.spec}) — Tıklayarak Ana Spec'e (${mainSpecLabel}) döndür`
-                  : `Tıklayarak oyuncuyu Off-Spec (${offSpecLabel}) ile raide dahil et`
-              }
-              className={cn(
-                'inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-md border transition disabled:cursor-default disabled:opacity-50',
-                signup.isOffSpec
-                  ? 'border-amber-400/85 bg-amber-500/20 px-2 py-0.5 text-[11px] font-bold text-amber-200 shadow-[0_0_14px_rgba(251,191,36,0.38)] hover:bg-amber-500/30'
-                  : 'border-border/40 bg-transparent px-1.5 py-0.5 text-[10px] font-normal text-muted-foreground/65 hover:border-amber-400/70 hover:bg-amber-500/15 hover:text-amber-200',
-              )}
+              title={`Ana Spec'e geri döndür: ${mainSpecLabel} (${ROLE_META[mainRoleKey].label})`}
+              className="inline-flex max-w-full cursor-pointer items-center gap-1 rounded-md border border-border/35 bg-transparent px-1.5 py-0.5 text-[10px] font-normal text-muted-foreground/55 line-through transition hover:border-neon/50 hover:text-silver hover:no-underline disabled:cursor-default disabled:opacity-50"
             >
-              {signup.isOffSpec && (
-                <OffSpecWarningLight title={`Off-Spec ile dahil edildi (${signup.spec})`} />
-              )}
               <span className="truncate">
-                {signup.isOffSpec ? `Off-Spec: ${signup.spec}` : `OS: ${offSpecLabel}`}
-                {offRoleKey ? ` · ${ROLE_META[offRoleKey].label.split(' ')[0]}` : ''}
+                {mainSpecLabel} · {ROLE_META[mainRoleKey].label.split(' ')[0]}
               </span>
             </button>
           ) : (
             <span
-              title={
-                signup.isOffSpec
-                  ? `OFF-SPEC UYARISI: Bu raide Off-Spec (${signup.spec}) ile dahil edildi! (Ana Spec: ${mainSpecLabel})`
-                  : `Off-Spec: ${offSpecLabel}`
-              }
               className={cn(
-                'inline-flex max-w-full items-center gap-1.5 rounded-md border',
+                'inline-flex max-w-full items-center gap-1 rounded-md border transition',
                 signup.isOffSpec
-                  ? 'border-amber-400/85 bg-amber-500/20 px-2 py-0.5 text-[11px] font-bold text-amber-200 shadow-[0_0_14px_rgba(251,191,36,0.38)]'
-                  : 'border-border/35 bg-transparent px-1.5 py-0.5 text-[10px] font-normal text-muted-foreground/60',
+                  ? 'border-border/35 bg-transparent px-1.5 py-0.5 text-[10px] font-normal text-muted-foreground/50 line-through'
+                  : cn('px-2 py-0.5 text-[11px] font-bold', ACTIVE_MAIN_SPEC_CHIP[mainRoleKey]),
               )}
             >
-              {signup.isOffSpec && (
-                <OffSpecWarningLight title={`Off-Spec ile dahil edildi (${signup.spec})`} />
-              )}
               <span className="truncate">
-                {signup.isOffSpec ? `Off-Spec: ${signup.spec}` : `OS: ${offSpecLabel}`}
-                {offRoleKey ? ` · ${ROLE_META[offRoleKey].label.split(' ')[0]}` : ''}
+                {mainSpecLabel} · {ROLE_META[mainRoleKey].label.split(' ')[0]}
               </span>
             </span>
-          )
+          )}
+          {!signup.isOffSpec && readinessBadge && (
+            <ReadinessEpPill
+              badge={readinessBadge}
+              signupSpec={signup.spec}
+              canOpenReport={canOpenReadinessPage}
+              onOpenReport={onOpenReadinessPlayer}
+            />
+          )}
+        </div>
+
+        {hasDistinctOffSpec || signup.isOffSpec ? (
+          <div className="flex max-w-full flex-wrap items-center gap-1.5">
+            {canToggleOs ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => onToggleOffSpec!(signup)}
+                title={
+                  signup.isOffSpec
+                    ? `OFF-SPEC AKTİF (${signup.spec}) — Tıklayarak Ana Spec'e (${mainSpecLabel}) döndür`
+                    : `Tıklayarak oyuncuyu Off-Spec (${offSpecLabel}) ile raide dahil et`
+                }
+                className={cn(
+                  'inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-md border transition disabled:cursor-default disabled:opacity-50',
+                  signup.isOffSpec
+                    ? 'border-amber-400/85 bg-amber-500/20 px-2 py-0.5 text-[11px] font-bold text-amber-200 shadow-[0_0_14px_rgba(251,191,36,0.38)] hover:bg-amber-500/30'
+                    : 'border-border/40 bg-transparent px-1.5 py-0.5 text-[10px] font-normal text-muted-foreground/65 hover:border-amber-400/70 hover:bg-amber-500/15 hover:text-amber-200',
+                )}
+              >
+                {signup.isOffSpec && (
+                  <OffSpecWarningLight title={`Off-Spec ile dahil edildi (${signup.spec})`} />
+                )}
+                <span className="truncate">
+                  {signup.isOffSpec ? `Off-Spec: ${signup.spec}` : `OS: ${offSpecLabel}`}
+                  {offRoleKey ? ` · ${ROLE_META[offRoleKey].label.split(' ')[0]}` : ''}
+                </span>
+              </button>
+            ) : (
+              <span
+                title={
+                  signup.isOffSpec
+                    ? `OFF-SPEC UYARISI: Bu raide Off-Spec (${signup.spec}) ile dahil edildi! (Ana Spec: ${mainSpecLabel})`
+                    : `Off-Spec: ${offSpecLabel}`
+                }
+                className={cn(
+                  'inline-flex max-w-full items-center gap-1.5 rounded-md border',
+                  signup.isOffSpec
+                    ? 'border-amber-400/85 bg-amber-500/20 px-2 py-0.5 text-[11px] font-bold text-amber-200 shadow-[0_0_14px_rgba(251,191,36,0.38)]'
+                    : 'border-border/35 bg-transparent px-1.5 py-0.5 text-[10px] font-normal text-muted-foreground/60',
+                )}
+              >
+                {signup.isOffSpec && (
+                  <OffSpecWarningLight title={`Off-Spec ile dahil edildi (${signup.spec})`} />
+                )}
+                <span className="truncate">
+                  {signup.isOffSpec ? `Off-Spec: ${signup.spec}` : `OS: ${offSpecLabel}`}
+                  {offRoleKey ? ` · ${ROLE_META[offRoleKey].label.split(' ')[0]}` : ''}
+                </span>
+              </span>
+            )}
+            {signup.isOffSpec && readinessBadge && (
+              <ReadinessEpPill
+                badge={readinessBadge}
+                signupSpec={signup.spec}
+                canOpenReport={canOpenReadinessPage}
+                onOpenReport={onOpenReadinessPlayer}
+              />
+            )}
+          </div>
         ) : (
           <span
             aria-label="Off-Spec tanımlı değil"
@@ -617,11 +646,48 @@ function defaultRaidScheduleMs(raidId = 'barrow') {
   return weekAhead.getTime()
 }
 
-export function RaidSignupView() {
+export function RaidSignupView({
+  onOpenReadinessPlayer,
+}: {
+  onOpenReadinessPlayer?: (slug: string) => void
+} = {}) {
   const { user } = useAuth()
   const { copy } = useSiteCopy()
   const toast = useToast()
   const { data, loading, busy, error, postAction } = useRaidSystem()
+  const [readinessBadges, setReadinessBadges] = useState<Record<string, CompactReadinessBadgeData>>({})
+  const [offSpecReadinessBadges, setOffSpecReadinessBadges] = useState<Record<string, CompactReadinessBadgeData>>({})
+  const [canOpenReadinessPage, setCanOpenReadinessPage] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    ;(async () => {
+      try {
+        const res = await fetch('/api/raid-readiness?summary=1', {
+          credentials: 'same-origin',
+          headers: authHeaders(),
+          cache: 'no-store',
+        })
+        if (!res.ok) return
+        const json = (await res.json()) as {
+          ok?: boolean
+          badges?: Record<string, CompactReadinessBadgeData>
+          offSpecBadges?: Record<string, CompactReadinessBadgeData>
+          canOpenReadinessPage?: boolean
+        }
+        if (active && json.ok) {
+          setReadinessBadges(json.badges || {})
+          setOffSpecReadinessBadges(json.offSpecBadges || {})
+          setCanOpenReadinessPage(Boolean(json.canOpenReadinessPage))
+        }
+      } catch {
+        // non-blocking enhancement
+      }
+    })()
+    return () => {
+      active = false
+    }
+  }, [user?.username])
 
   const [showCycle, setShowCycle] = useState(false)
   const [calendarFilter, setCalendarFilter] = useState<string>('all')
@@ -1126,6 +1192,10 @@ export function RaidSignupView() {
           pointsByUser={pointsByUser}
           rankByUser={rankByUser}
           offSpecByUser={offSpecByUser}
+          readinessBadges={readinessBadges}
+          offSpecReadinessBadges={offSpecReadinessBadges}
+          canOpenReadinessPage={canOpenReadinessPage}
+          onOpenReadinessPlayer={onOpenReadinessPlayer}
           unsignedCount={(() => {
             const signedSet = new Set(selectedEvent.signups.map((s) => s.username.toLowerCase()))
             return guildMembers.filter((m) => !signedSet.has(m.username.toLowerCase())).length
@@ -2162,6 +2232,10 @@ function EventWorkspace({
   pointsByUser,
   rankByUser,
   offSpecByUser,
+  readinessBadges,
+  offSpecReadinessBadges,
+  canOpenReadinessPage,
+  onOpenReadinessPlayer,
   unsignedCount,
   isOfficer,
   busy,
@@ -2193,6 +2267,10 @@ function EventWorkspace({
   pointsByUser: Map<string, number>
   rankByUser: Map<string, RankMeta>
   offSpecByUser: Map<string, OffSpecMeta>
+  readinessBadges: Record<string, CompactReadinessBadgeData>
+  offSpecReadinessBadges: Record<string, CompactReadinessBadgeData>
+  canOpenReadinessPage: boolean
+  onOpenReadinessPlayer?: (slug: string) => void
   unsignedCount: number
   isOfficer: boolean
   busy: boolean
@@ -2665,7 +2743,7 @@ function EventWorkspace({
                         </span>
                       </div>
 
-                      {/* Row 2: Main Spec & Off-Spec Selector / Warning Light */}
+                      {/* Row 2: Main Spec & Off-Spec Selector / Warning Light + EP Pill */}
                       <SignupSpecRow
                         signup={s}
                         offSpecInfo={osInfo}
@@ -2673,6 +2751,15 @@ function EventWorkspace({
                         canEdit={event.status !== 'ARCHIVED'}
                         busy={busy}
                         onToggleOffSpec={onToggleOffSpec}
+                        readinessBadge={
+                          s.isOffSpec
+                            ? offSpecReadinessBadges[s.username.toLowerCase()] ||
+                              readinessBadges[s.username.toLowerCase()] ||
+                              null
+                            : readinessBadges[s.username.toLowerCase()] || null
+                        }
+                        canOpenReadinessPage={canOpenReadinessPage}
+                        onOpenReadinessPlayer={onOpenReadinessPlayer}
                         trailing={
                           !isOfficer ? (
                             <ConfirmDot
@@ -3075,7 +3162,7 @@ function EventWorkspace({
                                     </span>
                                   </div>
 
-                                  {/* Row 2: Main Spec & Off-Spec Selector / Warning Light */}
+                                  {/* Row 2: Main Spec & Off-Spec Selector / Warning Light + EP Pill */}
                                   <SignupSpecRow
                                     signup={s}
                                     offSpecInfo={osInfo}
@@ -3083,6 +3170,15 @@ function EventWorkspace({
                                     canEdit={event.status !== 'ARCHIVED'}
                                     busy={busy}
                                     onToggleOffSpec={onToggleOffSpec}
+                                    readinessBadge={
+                                      s.isOffSpec
+                                        ? offSpecReadinessBadges[s.username.toLowerCase()] ||
+                                          readinessBadges[s.username.toLowerCase()] ||
+                                          null
+                                        : readinessBadges[s.username.toLowerCase()] || null
+                                    }
+                                    canOpenReadinessPage={canOpenReadinessPage}
+                                    onOpenReadinessPlayer={onOpenReadinessPlayer}
                                     trailing={
                                       !isOfficer ? (
                                         <ConfirmDot
@@ -3205,7 +3301,7 @@ function EventWorkspace({
                         </span>
                       </div>
 
-                      {/* Row 2: Main Spec & Off-Spec Selector / Warning Light */}
+                      {/* Row 2: Main Spec & Off-Spec Selector / Warning Light + EP Pill */}
                       <SignupSpecRow
                         signup={s}
                         offSpecInfo={osInfo}
@@ -3213,6 +3309,15 @@ function EventWorkspace({
                         canEdit={event.status !== 'ARCHIVED'}
                         busy={busy}
                         onToggleOffSpec={onToggleOffSpec}
+                        readinessBadge={
+                          s.isOffSpec
+                            ? offSpecReadinessBadges[s.username.toLowerCase()] ||
+                              readinessBadges[s.username.toLowerCase()] ||
+                              null
+                            : readinessBadges[s.username.toLowerCase()] || null
+                        }
+                        canOpenReadinessPage={canOpenReadinessPage}
+                        onOpenReadinessPlayer={onOpenReadinessPlayer}
                         trailing={
                           !isOfficer ? (
                             <ConfirmDot

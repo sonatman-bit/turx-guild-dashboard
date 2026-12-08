@@ -1,0 +1,552 @@
+import { NextResponse } from 'next/server'
+import { sessionFromRequest } from '@/lib/auth-email'
+import { CLASS_COLORS, type WowClass } from '@/lib/guild-data'
+import {
+  createDefaultReadinessConfig,
+  evaluateCharacterReadiness,
+  normalizeRaidReadinessState,
+  normalizeReadinessConfig,
+  toCompactReadinessBadge,
+  type CompactReadinessBadgeData,
+  type EvaluatedReadinessRow,
+  type ReadinessConfig,
+  type ReadinessRoleGroup,
+  type ReadinessRules,
+  type SpecStatWeights,
+} from '@/lib/raid-readiness'
+import { canAccessAdminPanel, isGuildMasterEmail } from '@/lib/turx-identity'
+import {
+  blobConfigured,
+  loadGuildStore,
+  mutateGuildStore,
+  resolveUserRole,
+  type GuildStore,
+  type StoredAccount,
+} from '@/lib/turx-store'
+import {
+  foreverArmorySlug,
+  foreverArmoryUrl,
+  loadArmoryReadinessProfile,
+  loadArmoryReadinessProfilesBatch,
+} from '@/lib/wow-armory'
+import { CLASS_SPECS, hasValidOffSpec } from '@/lib/wow-specs'
+
+export const dynamic = 'force-dynamic'
+export const maxDuration = 60
+
+type StoredChar = {
+  id?: string
+  firstName?: string
+  lastName?: string
+  wowClass?: string
+  spec?: string
+  offSpec?: string
+  role?: string
+  level?: number
+  armoryLevel?: number | null
+  isMain?: boolean
+}
+
+function isWowClass(value: unknown): value is WowClass {
+  return typeof value === 'string' && value in CLASS_COLORS
+}
+
+function isAuthorizedBySecret(request: Request): boolean {
+  const secret = process.env.AUTH_SECRET?.trim()
+  if (secret && secret.length >= 16 && request.headers.get('x-admin-secret')?.trim() === secret) {
+    return true
+  }
+  const cronSecret = process.env.CRON_SECRET?.trim()
+  if (cronSecret && request.headers.get('authorization')?.trim() === `Bearer ${cronSecret}`) {
+    return true
+  }
+  return false
+}
+
+function resolveMainTarget(account: StoredAccount): {
+  username: string
+  firstName: string
+  lastName: string
+  characterName: string
+  slug: string
+  armoryUrl: string
+  wowClass: WowClass
+  spec: string
+  offSpec: string | null
+  level: number | null
+} | null {
+  const chars = Array.isArray(account.characters) ? (account.characters as StoredChar[]) : []
+  const main =
+    chars.find((c) => c.isMain && Boolean(c.firstName?.trim()) && Boolean(c.lastName?.trim())) ||
+    chars.find((c) => Boolean(c.firstName?.trim()) && Boolean(c.lastName?.trim()))
+
+  if (!main || !main.firstName?.trim() || !main.lastName?.trim()) return null
+
+  const firstName = main.firstName.trim()
+  const lastName = main.lastName.trim()
+  const wowClass: WowClass = isWowClass(main.wowClass) ? main.wowClass : 'Warrior'
+  const spec = (main.spec || '').trim() || CLASS_SPECS[wowClass][0].label
+  const offSpec = hasValidOffSpec(main.offSpec) ? main.offSpec!.trim() : null
+  const level =
+    typeof main.armoryLevel === 'number' && main.armoryLevel > 0
+      ? main.armoryLevel
+      : typeof main.level === 'number' && main.level > 0
+        ? main.level
+        : null
+
+  return {
+    username: account.username,
+    firstName,
+    lastName,
+    characterName: `${firstName} ${lastName}`,
+    slug: foreverArmorySlug(firstName, lastName),
+    armoryUrl: foreverArmoryUrl(firstName, lastName),
+    wowClass,
+    spec,
+    offSpec,
+    level,
+  }
+}
+
+function evaluateAllGuildRows(store: GuildStore): {
+  rows: EvaluatedReadinessRow[]
+  summary: {
+    totalMembers: number
+    lv60Count: number
+    scannedCount: number
+    readyCount: number
+    warningCount: number
+    notReadyCount: number
+    unscannedCount: number
+    avgEpByRole: Record<ReadinessRoleGroup, number>
+  }
+} {
+  const readiness = normalizeRaidReadinessState(store.raidReadiness)
+  const rows: EvaluatedReadinessRow[] = []
+
+  for (const account of store.users) {
+    const target = resolveMainTarget(account)
+    if (!target) continue
+    const snap = readiness.snapshots[account.username.toLowerCase()] || null
+    // Only reuse snapshot if it matches the player's current main character slug
+    const validSnap = snap && snap.slug === target.slug ? snap : null
+
+    rows.push(
+      evaluateCharacterReadiness({
+        username: target.username,
+        characterName: target.characterName,
+        slug: target.slug,
+        armoryUrl: target.armoryUrl,
+        wowClass: target.wowClass,
+        spec: target.spec,
+        offSpec: target.offSpec,
+        level: target.level,
+        snapshot: validSnap,
+        config: readiness.config,
+      }),
+    )
+  }
+
+  // Sort: READY / WARNING / NOT_READY first by EP descending, UNSCANNED at bottom alphabetically
+  const statusRank: Record<EvaluatedReadinessRow['status'], number> = {
+    READY: 0,
+    WARNING: 1,
+    NOT_READY: 2,
+    UNSCANNED: 3,
+  }
+  rows.sort((a, b) => {
+    if (a.status === 'UNSCANNED' && b.status !== 'UNSCANNED') return 1
+    if (b.status === 'UNSCANNED' && a.status !== 'UNSCANNED') return -1
+    if (b.epScore !== a.epScore) return b.epScore - a.epScore
+    if (statusRank[a.status] !== statusRank[b.status]) return statusRank[a.status] - statusRank[b.status]
+    return a.characterName.localeCompare(b.characterName, 'tr')
+  })
+
+  const roleSums: Record<ReadinessRoleGroup, { total: number; count: number }> = {
+    PHYSICAL_DPS: { total: 0, count: 0 },
+    CASTER_DPS: { total: 0, count: 0 },
+    HEALER: { total: 0, count: 0 },
+    TANK: { total: 0, count: 0 },
+  }
+
+  let lv60Count = 0
+  let scannedCount = 0
+  let readyCount = 0
+  let warningCount = 0
+  let notReadyCount = 0
+  let unscannedCount = 0
+
+  for (const r of rows) {
+    if ((r.level ?? 0) >= 60) lv60Count += 1
+    if (r.status === 'UNSCANNED') {
+      unscannedCount += 1
+    } else {
+      scannedCount += 1
+      roleSums[r.roleGroup].total += r.epScore
+      roleSums[r.roleGroup].count += 1
+      if (r.status === 'READY') readyCount += 1
+      else if (r.status === 'WARNING') warningCount += 1
+      else notReadyCount += 1
+    }
+  }
+
+  const avgEpByRole: Record<ReadinessRoleGroup, number> = {
+    PHYSICAL_DPS: roleSums.PHYSICAL_DPS.count
+      ? Math.round(roleSums.PHYSICAL_DPS.total / roleSums.PHYSICAL_DPS.count)
+      : 0,
+    CASTER_DPS: roleSums.CASTER_DPS.count
+      ? Math.round(roleSums.CASTER_DPS.total / roleSums.CASTER_DPS.count)
+      : 0,
+    HEALER: roleSums.HEALER.count ? Math.round(roleSums.HEALER.total / roleSums.HEALER.count) : 0,
+    TANK: roleSums.TANK.count ? Math.round(roleSums.TANK.total / roleSums.TANK.count) : 0,
+  }
+
+  return {
+    rows,
+    summary: {
+      totalMembers: rows.length,
+      lv60Count,
+      scannedCount,
+      readyCount,
+      warningCount,
+      notReadyCount,
+      unscannedCount,
+      avgEpByRole,
+    },
+  }
+}
+
+export async function GET(request: Request) {
+  try {
+    if (!blobConfigured()) {
+      return NextResponse.json({ error: 'Veritabanı bağlı değil.' }, { status: 503 })
+    }
+
+    const secretOk = isAuthorizedBySecret(request)
+    const session = sessionFromRequest(request)
+    if (!secretOk && !session) {
+      return NextResponse.json({ error: 'Bu alan yalnızca giriş yapmış TURX üyelerine açıktır.' }, { status: 401 })
+    }
+
+    const store = await loadGuildStore()
+    let isOfficer = secretOk
+    let isGm = secretOk
+
+    if (!secretOk && session) {
+      const caller = store.users.find((u) => u.username.toLowerCase() === session.username.toLowerCase())
+      if (!caller) {
+        return NextResponse.json({ error: 'Hesap bulunamadı.' }, { status: 401 })
+      }
+      const role = resolveUserRole(caller)
+      isGm = isGuildMasterEmail(caller.email) || role === 'Guild Master'
+      isOfficer = isGm || canAccessAdminPanel(role)
+    }
+
+    const { searchParams } = new URL(request.url)
+    const summaryOnly = searchParams.get('summary') === '1'
+    const publicMods = store.raidSystem?.settings?.publicModules
+
+    if (!isOfficer) {
+      const allowedForSummary = Boolean(publicMods?.raidReadiness || publicMods?.raidSignup)
+      const allowedForFull = Boolean(publicMods?.raidReadiness)
+      if ((summaryOnly && !allowedForSummary) || (!summaryOnly && !allowedForFull)) {
+        return NextResponse.json(
+          { error: 'Raid Hazırlık modülü şu an yalnızca GM ve Görevli deneme yayınına açıktır.' },
+          { status: 403 },
+        )
+      }
+    }
+
+    const readiness = normalizeRaidReadinessState(store.raidReadiness)
+    const { rows, summary } = evaluateAllGuildRows(store)
+
+    if (summaryOnly) {
+      const badges: Record<string, CompactReadinessBadgeData> = {}
+      const offSpecBadges: Record<string, CompactReadinessBadgeData> = {}
+      for (const row of rows) {
+        const key = row.username.toLowerCase()
+        badges[key] = toCompactReadinessBadge(row)
+        // Also pre-evaluate off-spec EP if the player has a distinct off-spec and a snapshot exists
+        const snap = readiness.snapshots[key]
+        if (row.offSpec && snap && snap.found && snap.slug === row.slug) {
+          const offEval = evaluateCharacterReadiness({
+            username: row.username,
+            characterName: row.characterName,
+            slug: row.slug,
+            armoryUrl: row.armoryUrl,
+            wowClass: row.wowClass,
+            spec: row.offSpec,
+            offSpec: row.spec,
+            level: row.level,
+            snapshot: snap,
+            config: readiness.config,
+          })
+          offSpecBadges[key] = toCompactReadinessBadge(offEval)
+        }
+      }
+      return NextResponse.json(
+        {
+          ok: true,
+          lastFullScanAt: readiness.lastFullScanAt,
+          badges,
+          offSpecBadges,
+          canOpenReadinessPage: isOfficer || Boolean(publicMods?.raidReadiness),
+        },
+        { headers: { 'Cache-Control': 'no-store' } },
+      )
+    }
+
+    return NextResponse.json(
+      {
+        ok: true,
+        rows,
+        summary,
+        config: readiness.config,
+        lastFullScanAt: readiness.lastFullScanAt,
+        lastFullScanBy: readiness.lastFullScanBy,
+        lastFullScanSource: readiness.lastFullScanSource,
+        isOfficer,
+        isGm,
+      },
+      { headers: { 'Cache-Control': 'no-store' } },
+    )
+  } catch (err) {
+    console.error('raid-readiness GET', err)
+    return NextResponse.json({ error: 'Raid hazırlık verisi yüklenemedi.' }, { status: 500 })
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    if (!blobConfigured()) {
+      return NextResponse.json({ error: 'Veritabanı bağlı değil.' }, { status: 503 })
+    }
+
+    const secretOk = isAuthorizedBySecret(request)
+    const session = sessionFromRequest(request)
+    if (!secretOk && !session) {
+      return NextResponse.json({ error: 'Oturum gerekli.' }, { status: 401 })
+    }
+
+    const preStore = await loadGuildStore(true)
+    let actorName = 'Sistem'
+    if (!secretOk) {
+      const caller = preStore.users.find((u) => u.username.toLowerCase() === session!.username.toLowerCase())
+      if (!caller || !canAccessAdminPanel(resolveUserRole(caller))) {
+        return NextResponse.json({ error: 'Bu işlem için GM veya Görevli yetkisi gereklidir.' }, { status: 403 })
+      }
+      actorName = caller.username
+    }
+
+    const body = (await request.json().catch(() => ({}))) as {
+      action?: 'scan_all' | 'scan_one' | 'reset_config'
+      username?: string
+    }
+
+    const action = body.action || 'scan_all'
+
+    if (action === 'reset_config') {
+      const nowIso = new Date().toISOString()
+      const freshConfig = createDefaultReadinessConfig()
+      let updatedStore!: GuildStore
+      await mutateGuildStore((store) => {
+        const current = normalizeRaidReadinessState(store.raidReadiness)
+        freshConfig.updatedAt = nowIso
+        freshConfig.updatedBy = actorName
+        freshConfig.auditLog = [
+          { at: nowIso, by: actorName, summary: 'Varsayılan WoW: Forever katsayı ve kurallarına dönüldü.' },
+          ...current.config.auditLog,
+        ].slice(0, 30)
+        store.raidReadiness = {
+          ...current,
+          config: freshConfig,
+        }
+        updatedStore = store
+      })
+      const { rows, summary } = evaluateAllGuildRows(updatedStore)
+      return NextResponse.json({
+        ok: true,
+        config: updatedStore.raidReadiness!.config,
+        rows,
+        summary,
+      })
+    }
+
+    if (action === 'scan_one') {
+      const targetUsername = (body.username || '').trim().toLowerCase()
+      const account = preStore.users.find((u) => u.username.toLowerCase() === targetUsername)
+      if (!account) {
+        return NextResponse.json({ error: 'Kullanıcı bulunamadı.' }, { status: 404 })
+      }
+      const target = resolveMainTarget(account)
+      if (!target) {
+        return NextResponse.json({ error: 'Kullanıcının kayıtlı Main karakteri yok.' }, { status: 400 })
+      }
+
+      const snap = await loadArmoryReadinessProfile(target.firstName, target.lastName, target.wowClass)
+      let updatedStore!: GuildStore
+      await mutateGuildStore((store) => {
+        const current = normalizeRaidReadinessState(store.raidReadiness)
+        if (snap.found) {
+          current.snapshots[targetUsername] = snap
+        }
+        store.raidReadiness = current
+        updatedStore = store
+      })
+
+      const { rows, summary } = evaluateAllGuildRows(updatedStore)
+      const row = rows.find((r) => r.username.toLowerCase() === targetUsername) || null
+      return NextResponse.json({
+        ok: true,
+        found: snap.found,
+        row,
+        rows,
+        summary,
+        message: snap.found
+          ? `${target.characterName} Armory'den güncellendi.`
+          : `${target.characterName} Armory'de bulunamadı veya yanıt vermedi.`,
+      })
+    }
+
+    // action === 'scan_all'
+    const targets = preStore.users
+      .map((u) => resolveMainTarget(u))
+      .filter((t): t is NonNullable<typeof t> => t !== null)
+
+    const scannedMap = await loadArmoryReadinessProfilesBatch(
+      targets.map((t) => ({
+        username: t.username,
+        firstName: t.firstName,
+        lastName: t.lastName,
+        wowClass: t.wowClass,
+      })),
+      5,
+    )
+
+    const nowIso = new Date().toISOString()
+    let foundCount = 0
+    let failedCount = 0
+
+    let updatedStore!: GuildStore
+    await mutateGuildStore((store) => {
+      const current = normalizeRaidReadinessState(store.raidReadiness)
+      for (const [uKey, snap] of scannedMap.entries()) {
+        if (snap.found) {
+          current.snapshots[uKey] = snap
+          foundCount += 1
+        } else {
+          failedCount += 1
+        }
+      }
+      // Clean up snapshots for users no longer in guild store
+      const validUsers = new Set(store.users.map((u) => u.username.toLowerCase()))
+      for (const key of Object.keys(current.snapshots)) {
+        if (!validUsers.has(key)) delete current.snapshots[key]
+      }
+      current.lastFullScanAt = nowIso
+      current.lastFullScanBy = actorName
+      current.lastFullScanSource = secretOk ? 'cron' : 'manual'
+      store.raidReadiness = current
+      updatedStore = store
+    })
+
+    const { rows, summary } = evaluateAllGuildRows(updatedStore)
+    return NextResponse.json(
+      {
+        ok: true,
+        scannedCount: targets.length,
+        foundCount,
+        failedCount,
+        lastFullScanAt: nowIso,
+        lastFullScanBy: actorName,
+        rows,
+        summary,
+      },
+      { headers: { 'Cache-Control': 'no-store' } },
+    )
+  } catch (err) {
+    console.error('raid-readiness POST', err)
+    return NextResponse.json({ error: 'Armory hazırlık taraması başarısız oldu.' }, { status: 500 })
+  }
+}
+
+export async function PUT(request: Request) {
+  try {
+    if (!blobConfigured()) {
+      return NextResponse.json({ error: 'Veritabanı bağlı değil.' }, { status: 503 })
+    }
+
+    const session = sessionFromRequest(request)
+    if (!session) {
+      return NextResponse.json({ error: 'Oturum gerekli.' }, { status: 401 })
+    }
+
+    const body = (await request.json().catch(() => ({}))) as {
+      weights?: Record<string, Partial<SpecStatWeights>>
+      rules?: Partial<ReadinessRules>
+      note?: string
+    }
+
+    const nowIso = new Date().toISOString()
+    let updatedStore!: GuildStore
+
+    await mutateGuildStore((store) => {
+      const caller = store.users.find((u) => u.username.toLowerCase() === session.username.toLowerCase())
+      if (!caller || !canAccessAdminPanel(resolveUserRole(caller))) {
+        throw new Error('FORBIDDEN')
+      }
+
+      const current = normalizeRaidReadinessState(store.raidReadiness)
+      const mergedWeights: Record<string, SpecStatWeights> = { ...current.config.weights }
+      if (body.weights && typeof body.weights === 'object') {
+        for (const [k, patch] of Object.entries(body.weights)) {
+          if (mergedWeights[k] && patch && typeof patch === 'object') {
+            mergedWeights[k] = { ...mergedWeights[k], ...patch }
+          }
+        }
+      }
+
+      const nextConfig: ReadinessConfig = normalizeReadinessConfig({
+        ...current.config,
+        weights: mergedWeights,
+        rules: body.rules ? { ...current.config.rules, ...body.rules } : current.config.rules,
+        updatedAt: nowIso,
+        updatedBy: caller.username,
+        auditLog: [
+          {
+            at: nowIso,
+            by: caller.username,
+            summary:
+              typeof body.note === 'string' && body.note.trim()
+                ? body.note.trim().slice(0, 200)
+                : 'Katsayı matrisi ve hazırlık kuralları güncellendi.',
+          },
+          ...current.config.auditLog,
+        ].slice(0, 30),
+      })
+
+      store.raidReadiness = {
+        ...current,
+        config: nextConfig,
+      }
+      updatedStore = store
+    })
+
+    const { rows, summary } = evaluateAllGuildRows(updatedStore)
+    return NextResponse.json(
+      {
+        ok: true,
+        config: updatedStore.raidReadiness!.config,
+        rows,
+        summary,
+      },
+      { headers: { 'Cache-Control': 'no-store' } },
+    )
+  } catch (err: unknown) {
+    if (err instanceof Error && err.message === 'FORBIDDEN') {
+      return NextResponse.json({ error: 'Matrisi yalnızca GM ve Görevliler düzenleyebilir.' }, { status: 403 })
+    }
+    console.error('raid-readiness PUT', err)
+    return NextResponse.json({ error: 'Katsayı matrisi kaydedilemedi.' }, { status: 500 })
+  }
+}

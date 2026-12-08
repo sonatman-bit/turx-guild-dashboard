@@ -1,0 +1,2171 @@
+'use client'
+
+import {
+  Activity,
+  AlertTriangle,
+  BookOpen,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Cross,
+  ExternalLink,
+  Filter,
+  HelpCircle,
+  History,
+  Info,
+  Lock,
+  RefreshCw,
+  RotateCcw,
+  Save,
+  Search,
+  Shield,
+  SlidersHorizontal,
+  Sparkles,
+  Swords,
+  Target,
+  Wrench,
+  XCircle,
+} from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { authHeaders } from '@/lib/client-session'
+import { CLASS_COLORS, type WowClass } from '@/lib/guild-data'
+import {
+  ENCHANTABLE_SLOTS,
+  FOREVER_RATING_CONVERSIONS,
+  ROLE_GROUP_LABELS,
+  evaluateCharacterReadiness,
+  type CapStatus,
+  type EnchantableSlotKey,
+  type EvaluatedReadinessRow,
+  type GearQualityType,
+  type ReadinessConfig,
+  type ReadinessFlag,
+  type ReadinessRoleGroup,
+  type ReadinessStatus,
+  type SpecStatWeights,
+} from '@/lib/raid-readiness'
+import { cn } from '@/lib/utils'
+import { CLASS_SPECS } from '@/lib/wow-specs'
+import { useToast } from '../toast'
+import { Badge, GhostButton, GoldButton, Modal, Panel, PanelTitle, SectionHeader, inputClass } from '../ui'
+
+type SubTab = 'report' | 'matrix' | 'guide'
+type MatrixRoleTab = ReadinessRoleGroup | 'RULES'
+type SortKey = 'ep_desc' | 'ep_asc' | 'status_worst' | 'enchants_desc' | 'name_asc'
+
+type ReadinessApiPayload = {
+  ok: boolean
+  rows: EvaluatedReadinessRow[]
+  summary: {
+    totalMembers: number
+    lv60Count: number
+    scannedCount: number
+    readyCount: number
+    warningCount: number
+    notReadyCount: number
+    unscannedCount: number
+    avgEpByRole: Record<ReadinessRoleGroup, number>
+  }
+  config: ReadinessConfig
+  lastFullScanAt: string | null
+  lastFullScanBy: string | null
+  lastFullScanSource: 'manual' | 'cron' | null
+  isOfficer: boolean
+  isGm: boolean
+  error?: string
+}
+
+const QUALITY_STYLES: Record<GearQualityType, { text: string; border: string; bg: string; short: string }> = {
+  LEGENDARY: { text: '#ff8000', border: '#ff800088', bg: 'rgba(255,128,0,0.12)', short: 'L' },
+  EPIC: { text: '#c084fc', border: '#a335ee88', bg: 'rgba(163,53,238,0.14)', short: 'E' },
+  RARE: { text: '#60a5fa', border: '#0070dd88', bg: 'rgba(0,112,221,0.14)', short: 'R' },
+  UNCOMMON: { text: '#4ade80', border: '#1eff0066', bg: 'rgba(30,255,0,0.10)', short: 'G' },
+  COMMON: { text: '#cbd5e1', border: '#94a3b855', bg: 'rgba(148,163,184,0.10)', short: 'W' },
+  POOR: { text: '#94a3b8', border: '#64748b55', bg: 'rgba(100,116,139,0.10)', short: 'P' },
+}
+
+const STATUS_META: Record<
+  ReadinessStatus,
+  { label: string; dot: string; badge: string; rank: number }
+> = {
+  READY: {
+    label: 'Hazır',
+    dot: 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.75)]',
+    badge: 'border-emerald-500/40 bg-emerald-500/12 text-emerald-300',
+    rank: 2,
+  },
+  WARNING: {
+    label: 'Eksik Var',
+    dot: 'bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.75)]',
+    badge: 'border-amber-500/40 bg-amber-500/12 text-amber-300',
+    rank: 1,
+  },
+  NOT_READY: {
+    label: 'Hazır Değil',
+    dot: 'bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.75)]',
+    badge: 'border-rose-500/40 bg-rose-500/12 text-rose-300',
+    rank: 0,
+  },
+  UNSCANNED: {
+    label: 'Taranmadı',
+    dot: 'bg-slate-500',
+    badge: 'border-slate-600/40 bg-slate-700/20 text-slate-400',
+    rank: 3,
+  },
+}
+
+const ROLE_ICON: Record<ReadinessRoleGroup, React.ComponentType<{ className?: string }>> = {
+  PHYSICAL_DPS: Swords,
+  CASTER_DPS: Target,
+  HEALER: Cross,
+  TANK: Shield,
+}
+
+function formatRelativeTime(iso: string | null | undefined): string {
+  if (!iso) return 'Henüz taranmadı'
+  const ts = new Date(iso).getTime()
+  if (!Number.isFinite(ts)) return iso
+  const diffMin = Math.floor((Date.now() - ts) / 60_000)
+  if (diffMin < 1) return 'Az önce'
+  if (diffMin < 60) return `${diffMin} dk önce`
+  const diffHr = Math.floor(diffMin / 60)
+  if (diffHr < 24) return `${diffHr} saat önce`
+  const diffDay = Math.floor(diffHr / 24)
+  return `${diffDay} gün önce`
+}
+
+function formatTrTimestamp(iso: string | null | undefined): string {
+  if (!iso) return '—'
+  try {
+    return new Intl.DateTimeFormat('tr-TR', {
+      timeZone: 'Europe/Istanbul',
+      day: '2-digit',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(new Date(iso))
+  } catch {
+    return iso
+  }
+}
+
+function capToneClass(status: CapStatus): string {
+  if (status === 'ok') return 'text-emerald-300'
+  if (status === 'missing') return 'text-rose-300'
+  if (status === 'overcap') return 'text-amber-300'
+  return 'text-muted-foreground/60'
+}
+
+function flagBadgeClass(severity: ReadinessFlag['severity']): string {
+  if (severity === 'error') return 'border-rose-500/40 bg-rose-500/12 text-rose-300'
+  if (severity === 'warn') return 'border-amber-500/40 bg-amber-500/12 text-amber-200'
+  return 'border-cyan-500/35 bg-cyan-500/10 text-cyan-200'
+}
+
+type WeightColDef = {
+  key: keyof Pick<
+    SpecStatWeights,
+    | 'str'
+    | 'agi'
+    | 'int'
+    | 'stam'
+    | 'spirit'
+    | 'ap'
+    | 'sp'
+    | 'heal'
+    | 'mp5'
+    | 'hitCapPct'
+    | 'hitPre'
+    | 'hitPost'
+    | 'crit'
+    | 'haste'
+    | 'expCapPct'
+    | 'expPre'
+    | 'expPost'
+    | 'defCapSkill'
+    | 'defPre'
+    | 'defPost'
+    | 'armor'
+    | 'blockValue'
+  >
+  label: string
+  short: string
+  step?: number
+  suffix?: string
+}
+
+const MATRIX_COLS_BY_ROLE: Record<ReadinessRoleGroup, WeightColDef[]> = {
+  PHYSICAL_DPS: [
+    { key: 'str', label: 'Strength', short: 'Str', step: 0.05 },
+    { key: 'agi', label: 'Agility', short: 'Agi', step: 0.05 },
+    { key: 'int', label: 'Intellect', short: 'Int', step: 0.05 },
+    { key: 'ap', label: 'Attack Power', short: 'AP', step: 0.05 },
+    { key: 'sp', label: 'Spell Power', short: 'SP', step: 0.05 },
+    { key: 'hitCapPct', label: 'Hit Cap %', short: 'Hit Cap', step: 0.5, suffix: '%' },
+    { key: 'hitPre', label: 'Hit (Cap Öncesi)', short: 'Hit Pre', step: 0.05 },
+    { key: 'hitPost', label: 'Hit (Cap Sonrası)', short: 'Hit Post', step: 0.05 },
+    { key: 'crit', label: 'Crit Rating', short: 'Crit', step: 0.05 },
+    { key: 'expCapPct', label: 'Exp Cap %', short: 'Exp Cap', step: 0.5, suffix: '%' },
+    { key: 'expPre', label: 'Exp (Cap Öncesi)', short: 'Exp Pre', step: 0.05 },
+    { key: 'expPost', label: 'Exp (Cap Sonrası)', short: 'Exp Post', step: 0.05 },
+    { key: 'haste', label: 'Haste Rating', short: 'Haste', step: 0.05 },
+  ],
+  CASTER_DPS: [
+    { key: 'sp', label: 'Spell Power', short: 'SP', step: 0.05 },
+    { key: 'hitCapPct', label: 'Spell Hit Cap %', short: 'Hit Cap', step: 0.5, suffix: '%' },
+    { key: 'hitPre', label: 'Hit (Cap Öncesi)', short: 'Hit Pre', step: 0.05 },
+    { key: 'hitPost', label: 'Hit (Cap Sonrası)', short: 'Hit Post', step: 0.05 },
+    { key: 'crit', label: 'Crit Rating', short: 'Crit', step: 0.05 },
+    { key: 'haste', label: 'Haste Rating', short: 'Haste', step: 0.05 },
+    { key: 'int', label: 'Intellect', short: 'Int', step: 0.05 },
+    { key: 'spirit', label: 'Spirit', short: 'Spirit', step: 0.05 },
+    { key: 'stam', label: 'Stamina', short: 'Stam', step: 0.05 },
+  ],
+  HEALER: [
+    { key: 'heal', label: 'Healing Power', short: 'Heal', step: 0.05 },
+    { key: 'sp', label: 'Spell Power', short: 'SP', step: 0.05 },
+    { key: 'int', label: 'Intellect', short: 'Int', step: 0.05 },
+    { key: 'mp5', label: 'Mana / 5s', short: 'MP5', step: 0.05 },
+    { key: 'spirit', label: 'Spirit', short: 'Spirit', step: 0.05 },
+    { key: 'crit', label: 'Crit Rating', short: 'Crit', step: 0.05 },
+    { key: 'haste', label: 'Haste Rating', short: 'Haste', step: 0.05 },
+  ],
+  TANK: [
+    { key: 'stam', label: 'Stamina', short: 'Stam', step: 0.05 },
+    { key: 'defCapSkill', label: 'Def Cap Skill', short: 'Def Cap', step: 5 },
+    { key: 'defPre', label: 'Def (Cap Öncesi)', short: 'Def Pre', step: 0.05 },
+    { key: 'defPost', label: 'Def (Cap Sonrası)', short: 'Def Post', step: 0.05 },
+    { key: 'armor', label: 'Armor', short: 'Armor', step: 0.01 },
+    { key: 'agi', label: 'Agility', short: 'Agi', step: 0.05 },
+    { key: 'str', label: 'Strength', short: 'Str', step: 0.05 },
+    { key: 'hitCapPct', label: 'Hit Cap %', short: 'Hit Cap', step: 0.5, suffix: '%' },
+    { key: 'hitPre', label: 'Hit (Cap Öncesi)', short: 'Hit Pre', step: 0.05 },
+    { key: 'expCapPct', label: 'Exp Cap %', short: 'Exp Cap', step: 0.5, suffix: '%' },
+    { key: 'expPre', label: 'Exp (Cap Öncesi)', short: 'Exp Pre', step: 0.05 },
+    { key: 'blockValue', label: 'Block Value', short: 'Block', step: 0.05 },
+    { key: 'sp', label: 'Spell Power', short: 'SP', step: 0.05 },
+    { key: 'int', label: 'Intellect', short: 'Int', step: 0.05 },
+  ],
+}
+
+export function RaidReadinessView({
+  focusPlayerSlug,
+  onClearFocusPlayer,
+}: {
+  focusPlayerSlug?: string | null
+  onClearFocusPlayer?: () => void
+}) {
+  const toast = useToast()
+  const [data, setData] = useState<ReadinessApiPayload | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [scanningAll, setScanningAll] = useState(false)
+  const [scanningOneUser, setScanningOneUser] = useState<string | null>(null)
+
+  const [subTab, setSubTab] = useState<SubTab>('report')
+  const [showQuickExplainer, setShowQuickExplainer] = useState(false)
+
+  // Report Filters
+  const [search, setSearch] = useState('')
+  const [roleFilter, setRoleFilter] = useState<'ALL' | ReadinessRoleGroup>('ALL')
+  const [statusFilter, setStatusFilter] = useState<'ALL' | ReadinessStatus>('ALL')
+  const [classFilter, setClassFilter] = useState<'ALL' | WowClass>('ALL')
+  const [onlyIssues, setOnlyIssues] = useState(false)
+  const [sortBy, setSortBy] = useState<SortKey>('ep_desc')
+
+  // Detail Modal
+  const [selectedUsername, setSelectedUsername] = useState<string | null>(null)
+  const [previewSpec, setPreviewSpec] = useState<string | null>(null)
+
+  // Officer Matrix Editor Draft
+  const [matrixTab, setMatrixTab] = useState<MatrixRoleTab>('PHYSICAL_DPS')
+  const [draftConfig, setDraftConfig] = useState<ReadinessConfig | null>(null)
+  const [changeNote, setChangeNote] = useState('')
+  const [savingConfig, setSavingConfig] = useState(false)
+  const [resettingConfig, setResettingConfig] = useState(false)
+
+  const loadReadiness = useCallback(async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      const res = await fetch('/api/raid-readiness', {
+        credentials: 'same-origin',
+        headers: authHeaders(),
+        cache: 'no-store',
+      })
+      const json = (await res.json()) as ReadinessApiPayload
+      if (!res.ok || !json.ok) {
+        setError(json.error || 'Raid hazırlık verisi yüklenemedi.')
+        setData(null)
+      } else {
+        setData(json)
+        setDraftConfig(structuredClone(json.config))
+      }
+    } catch {
+      setError('Sunucu bağlantısı kurulamadı.')
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    void loadReadiness()
+  }, [loadReadiness])
+
+  // Open detail modal automatically if navigated from Raid Signup tooltip
+  useEffect(() => {
+    if (!focusPlayerSlug || !data?.rows?.length) return
+    const clean = focusPlayerSlug.trim().toLowerCase()
+    const match = data.rows.find(
+      (r) => r.slug.toLowerCase() === clean || r.username.toLowerCase() === clean,
+    )
+    if (match) {
+      setSubTab('report')
+      setSelectedUsername(match.username)
+      setPreviewSpec(null)
+      onClearFocusPlayer?.()
+    }
+  }, [focusPlayerSlug, data?.rows, onClearFocusPlayer])
+
+  const hasUnsavedChanges = useMemo(() => {
+    if (!data?.config || !draftConfig) return false
+    return (
+      JSON.stringify(data.config.weights) !== JSON.stringify(draftConfig.weights) ||
+      JSON.stringify(data.config.rules) !== JSON.stringify(draftConfig.rules)
+    )
+  }, [data?.config, draftConfig])
+
+  const handleScanAll = async () => {
+    setScanningAll(true)
+    try {
+      const res = await fetch('/api/raid-readiness', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', ...authHeaders() },
+        body: JSON.stringify({ action: 'scan_all' }),
+      })
+      const json = (await res.json()) as {
+        ok?: boolean
+        error?: string
+        foundCount?: number
+        scannedCount?: number
+        failedCount?: number
+        rows?: EvaluatedReadinessRow[]
+        summary?: ReadinessApiPayload['summary']
+        lastFullScanAt?: string
+        lastFullScanBy?: string
+      }
+      if (!res.ok || !json.ok) {
+        toast({ variant: 'error', title: 'Tarama hatası', description: json.error || 'Armory taraması başarısız.' })
+        return
+      }
+      setData((prev) =>
+        prev
+          ? {
+              ...prev,
+              rows: json.rows || prev.rows,
+              summary: json.summary || prev.summary,
+              lastFullScanAt: json.lastFullScanAt || prev.lastFullScanAt,
+              lastFullScanBy: json.lastFullScanBy || prev.lastFullScanBy,
+            }
+          : prev,
+      )
+      toast({
+        variant: 'success',
+        title: 'Armory taraması tamamlandı',
+        description: `${json.foundCount ?? 0} / ${json.scannedCount ?? 0} karakter başarıyla güncellendi${
+          json.failedCount ? ` (${json.failedCount} erişilemedi)` : ''
+        }.`,
+      })
+    } catch {
+      toast({ variant: 'error', title: 'Bağlantı hatası', description: 'Armory taraması tamamlanamadı.' })
+    } finally {
+      setScanningAll(false)
+    }
+  }
+
+  const handleScanOne = async (username: string) => {
+    setScanningOneUser(username)
+    try {
+      const res = await fetch('/api/raid-readiness', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', ...authHeaders() },
+        body: JSON.stringify({ action: 'scan_one', username }),
+      })
+      const json = (await res.json()) as {
+        ok?: boolean
+        found?: boolean
+        error?: string
+        message?: string
+        rows?: EvaluatedReadinessRow[]
+        summary?: ReadinessApiPayload['summary']
+      }
+      if (!res.ok || !json.ok) {
+        toast({ variant: 'error', title: 'Güncellenemedi', description: json.error || 'Karakter taranamadı.' })
+        return
+      }
+      setData((prev) =>
+        prev
+          ? {
+              ...prev,
+              rows: json.rows || prev.rows,
+              summary: json.summary || prev.summary,
+            }
+          : prev,
+      )
+      toast({
+        variant: json.found ? 'success' : 'error',
+        title: json.found ? 'Oyuncu güncellendi' : 'Armory yanıt vermedi',
+        description: json.message || '',
+      })
+    } catch {
+      toast({ variant: 'error', title: 'Bağlantı hatası', description: 'Karakter taranamadı.' })
+    } finally {
+      setScanningOneUser(null)
+    }
+  }
+
+  const handleSaveConfig = async () => {
+    if (!draftConfig) return
+    setSavingConfig(true)
+    try {
+      const res = await fetch('/api/raid-readiness', {
+        method: 'PUT',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', ...authHeaders() },
+        body: JSON.stringify({
+          weights: draftConfig.weights,
+          rules: draftConfig.rules,
+          note: changeNote.trim() || undefined,
+        }),
+      })
+      const json = (await res.json()) as {
+        ok?: boolean
+        error?: string
+        config?: ReadinessConfig
+        rows?: EvaluatedReadinessRow[]
+        summary?: ReadinessApiPayload['summary']
+      }
+      if (!res.ok || !json.ok || !json.config) {
+        toast({ variant: 'error', title: 'Kaydedilemedi', description: json.error || 'Matris kaydedilemedi.' })
+        return
+      }
+      setData((prev) =>
+        prev
+          ? {
+              ...prev,
+              config: json.config!,
+              rows: json.rows || prev.rows,
+              summary: json.summary || prev.summary,
+            }
+          : prev,
+      )
+      setDraftConfig(structuredClone(json.config))
+      setChangeNote('')
+      toast({
+        variant: 'success',
+        title: 'Matris kaydedildi',
+        description: 'Tüm guild oyuncuları yeni katsayı ve kurallarla anında yeniden hesaplandı.',
+      })
+    } catch {
+      toast({ variant: 'error', title: 'Bağlantı hatası', description: 'Matris kaydedilemedi.' })
+    } finally {
+      setSavingConfig(false)
+    }
+  }
+
+  const handleResetConfig = async () => {
+    if (!window.confirm('Tüm stat katsayıları ve raid kuralları WoW: Forever varsayılanlarına sıfırlansın mı?')) {
+      return
+    }
+    setResettingConfig(true)
+    try {
+      const res = await fetch('/api/raid-readiness', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', ...authHeaders() },
+        body: JSON.stringify({ action: 'reset_config' }),
+      })
+      const json = (await res.json()) as {
+        ok?: boolean
+        error?: string
+        config?: ReadinessConfig
+        rows?: EvaluatedReadinessRow[]
+        summary?: ReadinessApiPayload['summary']
+      }
+      if (!res.ok || !json.ok || !json.config) {
+        toast({ variant: 'error', title: 'Sıfırlanamadı', description: json.error || 'İşlem başarısız.' })
+        return
+      }
+      setData((prev) =>
+        prev
+          ? {
+              ...prev,
+              config: json.config!,
+              rows: json.rows || prev.rows,
+              summary: json.summary || prev.summary,
+            }
+          : prev,
+      )
+      setDraftConfig(structuredClone(json.config))
+      toast({
+        variant: 'success',
+        title: 'Varsayılanlara dönüldü',
+        description: 'Tüm guild yeniden puanlandı.',
+      })
+    } catch {
+      toast({ variant: 'error', title: 'Hata', description: 'Varsayılanlara dönülemedi.' })
+    } finally {
+      setResettingConfig(false)
+    }
+  }
+
+  const updateWeightField = (specKey: string, field: WeightColDef['key'], rawVal: string) => {
+    const num = Number(rawVal)
+    setDraftConfig((prev) => {
+      if (!prev || !prev.weights[specKey]) return prev
+      return {
+        ...prev,
+        weights: {
+          ...prev.weights,
+          [specKey]: {
+            ...prev.weights[specKey],
+            [field]: Number.isFinite(num) ? Math.max(0, num) : 0,
+          },
+        },
+      }
+    })
+  }
+
+  const toggleRequiredEnchant = (slot: EnchantableSlotKey) => {
+    setDraftConfig((prev) => {
+      if (!prev) return prev
+      const set = new Set(prev.rules.requiredEnchantSlots)
+      if (set.has(slot)) set.delete(slot)
+      else set.add(slot)
+      return {
+        ...prev,
+        rules: {
+          ...prev.rules,
+          requiredEnchantSlots: ENCHANTABLE_SLOTS.map((s) => s.key).filter((k) => set.has(k)),
+        },
+      }
+    })
+  }
+
+  const filteredRows = useMemo(() => {
+    if (!data?.rows) return []
+    const q = search.trim().toLowerCase()
+    const list = data.rows.filter((r) => {
+      if (roleFilter !== 'ALL' && r.roleGroup !== roleFilter) return false
+      if (statusFilter !== 'ALL' && r.status !== statusFilter) return false
+      if (classFilter !== 'ALL' && r.wowClass !== classFilter) return false
+      if (onlyIssues && (r.status === 'READY' || r.status === 'UNSCANNED')) return false
+      if (q) {
+        const hay = `${r.characterName} ${r.username} ${r.wowClass} ${r.spec} ${r.offSpec || ''}`.toLowerCase()
+        if (!hay.includes(q)) return false
+      }
+      return true
+    })
+
+    const sorted = [...list]
+    sorted.sort((a, b) => {
+      if (sortBy === 'ep_desc') return b.epScore - a.epScore
+      if (sortBy === 'ep_asc') {
+        if (a.status === 'UNSCANNED' && b.status !== 'UNSCANNED') return 1
+        if (b.status === 'UNSCANNED' && a.status !== 'UNSCANNED') return -1
+        return a.epScore - b.epScore
+      }
+      if (sortBy === 'status_worst') {
+        const diff = STATUS_META[a.status].rank - STATUS_META[b.status].rank
+        return diff !== 0 ? diff : a.epScore - b.epScore
+      }
+      if (sortBy === 'enchants_desc') {
+        return b.enchants.missingCount - a.enchants.missingCount || b.epScore - a.epScore
+      }
+      return a.characterName.localeCompare(b.characterName, 'tr')
+    })
+    return sorted
+  }, [data?.rows, search, roleFilter, statusFilter, classFilter, onlyIssues, sortBy])
+
+  const selectedRow = useMemo(() => {
+    if (!selectedUsername || !data?.rows) return null
+    return data.rows.find((r) => r.username.toLowerCase() === selectedUsername.toLowerCase()) || null
+  }, [selectedUsername, data?.rows])
+
+  // Allow live spec simulation inside the player detail modal using the already-loaded gear slots!
+  const displayedDetailRow = useMemo(() => {
+    if (!selectedRow || !data?.config) return null
+    if (!previewSpec || previewSpec === selectedRow.spec) return selectedRow
+    const gearMap: Record<string, NonNullable<EvaluatedReadinessRow['slots'][number]['item']>> = {}
+    for (const s of selectedRow.slots) {
+      if (s.item) gearMap[s.slot] = s.item
+    }
+    return evaluateCharacterReadiness({
+      username: selectedRow.username,
+      characterName: selectedRow.characterName,
+      slug: selectedRow.slug,
+      armoryUrl: selectedRow.armoryUrl,
+      wowClass: selectedRow.wowClass,
+      spec: previewSpec,
+      offSpec: selectedRow.offSpec,
+      level: selectedRow.level,
+      snapshot: selectedRow.status === 'UNSCANNED'
+        ? null
+        : {
+            slug: selectedRow.slug,
+            characterName: selectedRow.characterName,
+            wowClass: selectedRow.wowClass,
+            level: selectedRow.level,
+            avatarUrl: selectedRow.avatarUrl,
+            armoryUrl: selectedRow.armoryUrl,
+            armoryActiveSpec: selectedRow.armoryActiveSpec,
+            armoryOffSpec: selectedRow.offSpec,
+            armoryLastUpdated: selectedRow.armoryLastUpdated,
+            scannedAt: selectedRow.scannedAt || new Date().toISOString(),
+            found: true,
+            inTurxGuild: true,
+            gear: gearMap,
+            activeSetBonuses: [],
+            statSummary: selectedRow.statSummary || {
+              health: null, mana: null, strength: null, agility: null, intellect: null,
+              stamina: null, spirit: null, attackPower: null, spellPower: null, armor: null,
+              critPercent: null, critRating: null, hastePercent: null, hasteRating: null,
+              dodgePercent: null, parryPercent: null, blockPercent: null, manaRegen: null,
+            },
+          },
+      config: data.config,
+    })
+  }, [selectedRow, previewSpec, data?.config])
+
+  const matrixSpecsForRole = useMemo(() => {
+    if (!draftConfig || matrixTab === 'RULES') return []
+    return Object.values(draftConfig.weights)
+      .filter((w) => w.roleGroup === matrixTab)
+      .sort((a, b) => a.wowClass.localeCompare(b.wowClass) || a.spec.localeCompare(b.spec))
+  }, [draftConfig, matrixTab])
+
+  if (loading) {
+    return (
+      <div className="space-y-4">
+        <SectionHeader
+          eyebrow="WoW: Forever · Armory Analitik"
+          title="Raid Hazırlık & Stat Puanı"
+          description="Guild üyelerinin ekipman, stat puanı (EP), cap ve enchant durumu yükleniyor..."
+        />
+        <Panel className="flex items-center justify-center gap-3 p-12 text-sm text-muted-foreground">
+          <RefreshCw className="size-4 animate-spin text-neon" />
+          <span>Hazırlık raporu yükleniyor...</span>
+        </Panel>
+      </div>
+    )
+  }
+
+  if (error || !data) {
+    return (
+      <div className="space-y-4">
+        <SectionHeader
+          eyebrow="WoW: Forever · Armory Analitik"
+          title="Raid Hazırlık & Stat Puanı"
+        />
+        <Panel className="border-rose-500/40 bg-rose-500/10 p-6 text-center">
+          <p className="text-sm font-semibold text-rose-300">{error || 'Veri yüklenemedi.'}</p>
+          <GhostButton onClick={() => void loadReadiness()} className="mt-4">
+            <RefreshCw className="size-3.5" /> Tekrar Dene
+          </GhostButton>
+        </Panel>
+      </div>
+    )
+  }
+
+  const { summary, isOfficer, config } = data
+
+  return (
+    <div className="space-y-6">
+      {/* Header + Officer Scan Trigger */}
+      <SectionHeader
+        eyebrow="WoW: Forever · Armory Stat & Ekipman Analizi"
+        title="Raid Hazırlık Raporu"
+        description="Tüm guild kadrosunun gerçek WoW: Forever Armory ekipmanları üzerinden hesaplanan Stat Puanı (EP), Hit/Expertise/Defense cap durumu ve eksik enchant takibi."
+        action={
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded-lg border border-border/70 bg-[#071422] px-3 py-1.5 text-[11px] text-muted-foreground">
+              Son Tarama:{' '}
+              <strong className="text-foreground">{formatRelativeTime(data.lastFullScanAt)}</strong>
+              {data.lastFullScanBy ? ` (${data.lastFullScanBy})` : ''}
+            </span>
+            {isOfficer && (
+              <GoldButton
+                onClick={() => void handleScanAll()}
+                disabled={scanningAll}
+                className="text-xs"
+              >
+                <RefreshCw className={cn('size-3.5', scanningAll && 'animate-spin')} />
+                {scanningAll ? 'Armory Taranıyor...' : "Armory'den Güncelle"}
+              </GoldButton>
+            )}
+          </div>
+        }
+      />
+
+      {/* Top KPI Summary Strip */}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <Panel className="p-4">
+          <p className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+            Kadro & Tarama
+          </p>
+          <p className="mt-1 font-display text-2xl font-bold text-foreground">
+            {summary.scannedCount}{' '}
+            <span className="text-sm font-normal text-muted-foreground">/ {summary.totalMembers}</span>
+          </p>
+          <p className="mt-1 text-[11px] text-cyan-300/90">
+            Level 60: <strong>{summary.lv60Count}</strong> · Taranmayan: {summary.unscannedCount}
+          </p>
+        </Panel>
+
+        <Panel className="border-emerald-500/30 bg-emerald-500/[0.04] p-4">
+          <p className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-emerald-300 uppercase">
+            <span className="size-2 rounded-full bg-emerald-400" /> Raid Hazır
+          </p>
+          <p className="mt-1 font-display text-2xl font-bold text-emerald-300">{summary.readyCount}</p>
+          <p className="mt-1 text-[11px] text-muted-foreground">Cap, EP ve zorunlu enchant tamam</p>
+        </Panel>
+
+        <Panel className="border-amber-500/30 bg-amber-500/[0.04] p-4">
+          <p className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-amber-300 uppercase">
+            <span className="size-2 rounded-full bg-amber-400" /> Eksik Var
+          </p>
+          <p className="mt-1 font-display text-2xl font-bold text-amber-300">{summary.warningCount}</p>
+          <p className="mt-1 text-[11px] text-muted-foreground">Küçük cap veya 1–2 enchant eksiği</p>
+        </Panel>
+
+        <Panel className="border-rose-500/30 bg-rose-500/[0.04] p-4">
+          <p className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-rose-300 uppercase">
+            <span className="size-2 rounded-full bg-rose-500" /> Hazır Değil
+          </p>
+          <p className="mt-1 font-display text-2xl font-bold text-rose-300">{summary.notReadyCount}</p>
+          <p className="mt-1 text-[11px] text-muted-foreground">Eşik altı EP, Lv &lt;60 veya kritik eksik</p>
+        </Panel>
+
+        <Panel className="p-4">
+          <p className="text-[11px] font-semibold tracking-wider text-gold uppercase">Rol Ort. EP</p>
+          <div className="mt-1.5 grid grid-cols-2 gap-x-2 gap-y-1 text-[11px]">
+            <span className="text-muted-foreground">
+              Fiz. DPS: <strong className="text-amber-300">{summary.avgEpByRole.PHYSICAL_DPS}</strong>
+            </span>
+            <span className="text-muted-foreground">
+              Caster: <strong className="text-purple-300">{summary.avgEpByRole.CASTER_DPS}</strong>
+            </span>
+            <span className="text-muted-foreground">
+              Healer: <strong className="text-emerald-300">{summary.avgEpByRole.HEALER}</strong>
+            </span>
+            <span className="text-muted-foreground">
+              Tank: <strong className="text-sky-300">{summary.avgEpByRole.TANK}</strong>
+            </span>
+          </div>
+        </Panel>
+      </div>
+
+      {/* Main Sub-Navigation Tabs */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setSubTab('report')}
+            className={cn(
+              'inline-flex cursor-pointer items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-semibold transition',
+              subTab === 'report'
+                ? 'border-neon/60 bg-neon/15 text-foreground shadow-[0_0_14px_rgba(0,242,254,0.16)]'
+                : 'border-border/70 bg-[#071422] text-muted-foreground hover:text-foreground',
+            )}
+          >
+            <Activity className="size-3.5 text-neon" />
+            Oyuncu Detay Raporu ({summary.totalMembers})
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSubTab('matrix')}
+            className={cn(
+              'inline-flex cursor-pointer items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-semibold transition',
+              subTab === 'matrix'
+                ? 'border-gold/60 bg-gold/15 text-gold shadow-[0_0_14px_rgba(212,175,55,0.16)]'
+                : 'border-border/70 bg-[#071422] text-muted-foreground hover:text-foreground',
+            )}
+          >
+            <SlidersHorizontal className="size-3.5 text-gold" />
+            Katsayı & Kural Matrisi
+            <Badge
+              className={cn(
+                'ml-1 text-[10px]',
+                isOfficer
+                  ? 'border-gold/45 bg-gold/15 text-gold'
+                  : 'border-slate-500/40 bg-slate-600/20 text-slate-300',
+              )}
+            >
+              {isOfficer ? 'Officer Düzenler' : 'Salt-Okunur'}
+            </Badge>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSubTab('guide')}
+            className={cn(
+              'inline-flex cursor-pointer items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-semibold transition',
+              subTab === 'guide'
+                ? 'border-cyan-400/60 bg-cyan-500/15 text-cyan-200'
+                : 'border-border/70 bg-[#071422] text-muted-foreground hover:text-foreground',
+            )}
+          >
+            <BookOpen className="size-3.5 text-cyan-300" />
+            Sistem Nasıl Çalışır?
+          </button>
+        </div>
+
+        {hasUnsavedChanges && isOfficer && (
+          <Badge className="border-amber-400/60 bg-amber-500/20 text-amber-200 animate-pulse">
+            Matriste kaydedilmemiş değişiklik var
+          </Badge>
+        )}
+      </div>
+
+      {/* =================================================================== */}
+      {/* TAB 1: OYUNCU DETAY RAPORU                                          */}
+      {/* =================================================================== */}
+      {subTab === 'report' && (
+        <div className="space-y-4">
+          {/* Compact Collapsible System Explainer */}
+          <Panel className="border-cyan-500/25 bg-cyan-500/[0.04] px-4 py-3">
+            <button
+              type="button"
+              onClick={() => setShowQuickExplainer((v) => !v)}
+              className="flex w-full cursor-pointer items-center justify-between gap-2 text-left"
+            >
+              <span className="flex items-center gap-2 text-xs font-semibold text-cyan-200">
+                <HelpCircle className="size-4 shrink-0 text-cyan-300" />
+                Bu tablo nasıl puanlanıyor? (EP, Cap/Overcap ve Enchant kuralları)
+              </span>
+              {showQuickExplainer ? (
+                <ChevronUp className="size-4 text-cyan-300" />
+              ) : (
+                <ChevronDown className="size-4 text-cyan-300" />
+              )}
+            </button>
+            {showQuickExplainer && (
+              <div className="mt-3 grid gap-3 border-t border-cyan-500/20 pt-3 text-xs leading-relaxed text-muted-foreground md:grid-cols-3">
+                <div>
+                  <p className="font-semibold text-foreground">1. Gerçek Armory Ekipmanı</p>
+                  <p className="mt-1">
+                    Tüm eşyalar, kalıcı enchant&apos;lar ve aktif set bonusları <strong>WoW: Forever (EU)</strong>{' '}
+                    Armory&apos;den çekilir. Değişiklikler karakter oyundan <em>logout</em> olduktan sonra yansır.
+                  </p>
+                </div>
+                <div>
+                  <p className="font-semibold text-foreground">2. Spec Bazlı EP & Overcap Koruması</p>
+                  <p className="mt-1">
+                    Her stat, <em>Katsayı Matrisi</em>&apos;ndeki spec ağırlığıyla çarpılır. Hit/Expertise cap&apos;ini
+                    aşan fazlalıklar <strong>Cap Sonrası (düşük)</strong> katsayıyla hesaplanır ve{' '}
+                    <span className="text-amber-300">Overcap</span> olarak işaretlenir.
+                  </p>
+                </div>
+                <div>
+                  <p className="font-semibold text-foreground">3. Şeffaf Officer Standartları</p>
+                  <p className="mt-1">
+                    Zorunlu enchant slotları ({config.rules.requiredEnchantSlots.length} slot), rol bazlı min. EP
+                    eşikleri ve tüm katsayılar <strong>Katsayı Matrisi</strong> sekmesinde şeffafça görünür ve
+                    Officer&apos;lar tarafından canlı düzenlenebilir.
+                  </p>
+                </div>
+              </div>
+            )}
+          </Panel>
+
+          {/* Empty Scan Prompt */}
+          {summary.scannedCount === 0 && (
+            <Panel className="border-gold/40 bg-gold/[0.06] p-6 text-center">
+              <Sparkles className="mx-auto size-7 text-gold" />
+              <h3 className="mt-2 font-display text-base font-bold text-foreground">
+                Henüz Armory Ekipman Taraması Yapılmadı
+              </h3>
+              <p className="mx-auto mt-1 max-w-xl text-xs text-muted-foreground">
+                {isOfficer
+                  ? 'Yukarıdaki "Armory\'den Güncelle" butonuna basarak tüm TURX kadrosunun ekipman, EP puanı, cap ve enchant verilerini tek tıkla çekebilirsin.'
+                  : 'GM veya Görevliler ilk Armory taramasını çalıştırdığında tüm guildin ekipman ve EP puanları burada görünecektir.'}
+              </p>
+              {isOfficer && (
+                <GoldButton onClick={() => void handleScanAll()} disabled={scanningAll} className="mt-4">
+                  <RefreshCw className={cn('size-3.5', scanningAll && 'animate-spin')} />
+                  {scanningAll ? 'Armory Taranıyor...' : 'İlk Armory Taramasını Başlat'}
+                </GoldButton>
+              )}
+            </Panel>
+          )}
+
+          {/* Filter & Search Bar */}
+          <Panel className="p-4">
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+              <div className="relative flex-1">
+                <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                <input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Oyuncu, karakter adı, sınıf veya spec ara..."
+                  className={cn(inputClass, 'pl-9 text-xs')}
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  value={classFilter}
+                  onChange={(e) => setClassFilter(e.target.value as 'ALL' | WowClass)}
+                  className={cn(inputClass, 'w-auto py-1.5 text-xs')}
+                >
+                  <option value="ALL">Tüm Sınıflar</option>
+                  {(Object.keys(CLASS_COLORS) as WowClass[]).map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value as SortKey)}
+                  className={cn(inputClass, 'w-auto py-1.5 text-xs')}
+                >
+                  <option value="ep_desc">Sırala: EP (Yüksek → Düşük)</option>
+                  <option value="ep_asc">Sırala: EP (Düşük → Yüksek)</option>
+                  <option value="status_worst">Sırala: Önce Hazır Olmayanlar</option>
+                  <option value="enchants_desc">Sırala: En Çok Enchant Eksiği</option>
+                  <option value="name_asc">Sırala: İsim (A → Z)</option>
+                </select>
+
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border/70 bg-[#071422] px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground">
+                  <input
+                    type="checkbox"
+                    checked={onlyIssues}
+                    onChange={(e) => setOnlyIssues(e.target.checked)}
+                    className="accent-amber-400"
+                  />
+                  Sadece Eksikleri Olanlar
+                </label>
+              </div>
+            </div>
+
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border/50 pt-3">
+              {/* Role Filter Pills */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="mr-1 inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+                  <Filter className="size-3" /> Rol:
+                </span>
+                {(['ALL', 'TANK', 'HEALER', 'PHYSICAL_DPS', 'CASTER_DPS'] as const).map((rg) => (
+                  <button
+                    key={rg}
+                    type="button"
+                    onClick={() => setRoleFilter(rg)}
+                    className={cn(
+                      'cursor-pointer rounded-md border px-2.5 py-1 text-[11px] font-semibold transition',
+                      roleFilter === rg
+                        ? 'border-neon/60 bg-neon/15 text-foreground'
+                        : 'border-border/60 bg-[#071422] text-muted-foreground hover:text-foreground',
+                    )}
+                  >
+                    {rg === 'ALL' ? 'Tümü' : ROLE_GROUP_LABELS[rg]}
+                  </button>
+                ))}
+              </div>
+
+              {/* Status Filter Pills */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(['ALL', 'READY', 'WARNING', 'NOT_READY', 'UNSCANNED'] as const).map((st) => (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() => setStatusFilter(st)}
+                    className={cn(
+                      'cursor-pointer rounded-md border px-2.5 py-1 text-[11px] font-semibold transition',
+                      statusFilter === st
+                        ? 'border-gold/60 bg-gold/15 text-gold'
+                        : 'border-border/60 bg-[#071422] text-muted-foreground hover:text-foreground',
+                    )}
+                  >
+                    {st === 'ALL' ? 'Tüm Durumlar' : STATUS_META[st].label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </Panel>
+
+          {/* Main Guild Readiness Table */}
+          <Panel className="overflow-hidden p-0">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[980px] border-collapse text-left text-xs">
+                <thead>
+                  <tr className="border-b border-border/70 bg-[#06101d] text-[10px] font-bold tracking-wider text-muted-foreground uppercase">
+                    <th className="px-4 py-3">Oyuncu & Spec</th>
+                    <th className="px-3 py-3">Ekipman</th>
+                    <th className="px-3 py-3">Stat Puanı (EP)</th>
+                    <th className="px-3 py-3">Hit Durumu</th>
+                    <th className="px-3 py-3">Exp / Def</th>
+                    <th className="px-3 py-3">Eksik Enchant</th>
+                    <th className="px-3 py-3">Eksik & Fazla Özeti</th>
+                    <th className="px-3 py-3 text-right">Durum</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border/40">
+                  {filteredRows.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className="px-4 py-10 text-center text-muted-foreground">
+                        Filtre kriterlerine uyan oyuncu bulunamadı.
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredRows.map((row) => {
+                      const RoleIc = ROLE_ICON[row.roleGroup]
+                      const stMeta = STATUS_META[row.status]
+                      const progressPct = Math.min(100, row.epPercentOfTarget)
+                      return (
+                        <tr
+                          key={row.username}
+                          onClick={() => {
+                            setSelectedUsername(row.username)
+                            setPreviewSpec(null)
+                          }}
+                          className="group cursor-pointer bg-[#091626]/60 transition hover:bg-[#0e2238]"
+                        >
+                          {/* Player & Spec */}
+                          <td className="px-4 py-3">
+                            <div className="flex items-center gap-2.5">
+                              <div className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border/70 bg-[#071422]">
+                                {row.avatarUrl ? (
+                                  <img
+                                    src={row.avatarUrl}
+                                    alt={row.characterName}
+                                    className="size-full object-cover"
+                                    referrerPolicy="no-referrer"
+                                  />
+                                ) : (
+                                  <RoleIc className="size-4 text-muted-foreground" />
+                                )}
+                              </div>
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1.5">
+                                  <span
+                                    className="truncate font-bold"
+                                    style={{ color: CLASS_COLORS[row.wowClass] }}
+                                  >
+                                    {row.characterName}
+                                  </span>
+                                  {row.level !== null && (
+                                    <span
+                                      className={cn(
+                                        'rounded px-1 py-0.5 text-[10px] font-semibold',
+                                        row.level < config.rules.minLevel
+                                          ? 'bg-rose-500/20 text-rose-300'
+                                          : 'bg-white/5 text-muted-foreground',
+                                      )}
+                                    >
+                                      Lv{row.level}
+                                    </span>
+                                  )}
+                                  {row.specMismatch && (
+                                    <span
+                                      title={`Armory son çıkış spec: ${row.armoryActiveSpec} (Kayıtlı spec: ${row.spec})`}
+                                      className="inline-flex items-center text-amber-400"
+                                    >
+                                      <AlertTriangle className="size-3.5" />
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
+                                  <span>
+                                    {row.spec} {row.wowClass}
+                                  </span>
+                                  {row.offSpec && (
+                                    <span className="text-[10px] text-muted-foreground/70">
+                                      · OS: {row.offSpec}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                          </td>
+
+                          {/* Gear Quality & Avg Req Lv / iLvl */}
+                          <td className="px-3 py-3">
+                            {row.status === 'UNSCANNED' ? (
+                              <span className="text-muted-foreground/50">—</span>
+                            ) : (
+                              <div className="space-y-1">
+                                <div className="flex items-center gap-1 text-[10px] font-bold">
+                                  {row.qualityCounts.legendary > 0 && (
+                                    <span className="rounded px-1.5 py-0.5 text-[#ff8000] bg-[#ff8000]/15">
+                                      {row.qualityCounts.legendary}L
+                                    </span>
+                                  )}
+                                  <span className="rounded bg-purple-500/15 px-1.5 py-0.5 text-purple-300">
+                                    {row.qualityCounts.epic}E
+                                  </span>
+                                  <span className="rounded bg-sky-500/15 px-1.5 py-0.5 text-sky-300">
+                                    {row.qualityCounts.rare}R
+                                  </span>
+                                  {(row.qualityCounts.uncommon > 0 || row.qualityCounts.common > 0) && (
+                                    <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-emerald-300">
+                                      {row.qualityCounts.uncommon + row.qualityCounts.common}G
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="text-[10px] text-muted-foreground">
+                                  {row.avgItemLevel
+                                    ? `Ort. iLvl: ${row.avgItemLevel}`
+                                    : row.avgReqLevel
+                                      ? `Ort. Req Lv: ${row.avgReqLevel}`
+                                      : 'Kalite özeti'}
+                                </p>
+                              </div>
+                            )}
+                          </td>
+
+                          {/* EP Score */}
+                          <td className="px-3 py-3">
+                            {row.status === 'UNSCANNED' ? (
+                              <span className="text-muted-foreground/50">—</span>
+                            ) : (
+                              <div className="w-28 space-y-1">
+                                <div className="flex items-baseline justify-between gap-1">
+                                  <span className="font-mono text-sm font-bold text-gold tabular-nums">
+                                    {row.epScore.toLocaleString('tr-TR')}
+                                  </span>
+                                  <span className="text-[10px] text-muted-foreground">
+                                    /{row.epReadyTarget}
+                                  </span>
+                                </div>
+                                <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                                  <div
+                                    className={cn(
+                                      'h-full rounded-full transition-all',
+                                      row.epScore >= row.epReadyTarget
+                                        ? 'bg-emerald-400'
+                                        : row.epScore >= row.epWarnTarget
+                                          ? 'bg-amber-400'
+                                          : 'bg-rose-500',
+                                    )}
+                                    style={{ width: `${progressPct}%` }}
+                                  />
+                                </div>
+                              </div>
+                            )}
+                          </td>
+
+                          {/* Hit Status */}
+                          <td className="px-3 py-3 font-mono text-[11px] tabular-nums">
+                            {row.status === 'UNSCANNED' || row.hit.status === 'na' ? (
+                              <span className="text-muted-foreground/50">—</span>
+                            ) : (
+                              <div>
+                                <span className={cn('font-bold', capToneClass(row.hit.status))}>
+                                  %{row.hit.percent.toFixed(1)}
+                                </span>
+                                <span className="text-muted-foreground"> / %{row.hit.capPercent}</span>
+                                {row.hit.status === 'missing' && (
+                                  <p className="text-[10px] text-rose-300">
+                                    -%{Math.abs(row.hit.diffPercent).toFixed(1)} eksik
+                                  </p>
+                                )}
+                                {row.hit.status === 'overcap' && (
+                                  <p className="text-[10px] text-amber-300">
+                                    +%{row.hit.diffPercent.toFixed(1)} fazla
+                                  </p>
+                                )}
+                              </div>
+                            )}
+                          </td>
+
+                          {/* Expertise / Defense */}
+                          <td className="px-3 py-3 font-mono text-[11px] tabular-nums">
+                            {row.status === 'UNSCANNED' ? (
+                              <span className="text-muted-foreground/50">—</span>
+                            ) : (
+                              <div className="space-y-0.5">
+                                {row.expertise.status !== 'na' && (
+                                  <div>
+                                    <span className={cn('font-bold', capToneClass(row.expertise.status))}>
+                                      Exp %{row.expertise.percent.toFixed(1)}
+                                    </span>
+                                    <span className="text-[10px] text-muted-foreground">
+                                      /{row.expertise.capPercent}%
+                                    </span>
+                                  </div>
+                                )}
+                                {row.defense.status !== 'na' && (
+                                  <div>
+                                    <span className={cn('font-bold', capToneClass(row.defense.status))}>
+                                      Def +{row.defense.bonusSkill}
+                                    </span>
+                                    <span className="text-[10px] text-muted-foreground">
+                                      /{row.defense.capSkill}
+                                    </span>
+                                  </div>
+                                )}
+                                {row.expertise.status === 'na' && row.defense.status === 'na' && (
+                                  <span className="text-muted-foreground/50">—</span>
+                                )}
+                              </div>
+                            )}
+                          </td>
+
+                          {/* Missing Enchants */}
+                          <td className="px-3 py-3">
+                            {row.status === 'UNSCANNED' ? (
+                              <span className="text-muted-foreground/50">—</span>
+                            ) : row.enchants.missingCount === 0 ? (
+                              <span className="inline-flex items-center gap-1 font-semibold text-emerald-300">
+                                <CheckCircle2 className="size-3.5" /> Tam ({row.enchants.presentCount})
+                              </span>
+                            ) : (
+                              <div>
+                                <span
+                                  className={cn(
+                                    'font-bold',
+                                    row.enchants.missingCount > config.rules.maxMissingEnchantsForWarn
+                                      ? 'text-rose-300'
+                                      : 'text-amber-300',
+                                  )}
+                                >
+                                  {row.enchants.missingCount} Eksik
+                                </span>
+                                <p className="max-w-[160px] truncate text-[10px] text-muted-foreground">
+                                  {row.enchants.missingSlots.map((m) => m.label).join(', ')}
+                                </p>
+                              </div>
+                            )}
+                          </td>
+
+                          {/* Missing / Overcap Tags */}
+                          <td className="px-3 py-3">
+                            {row.status === 'UNSCANNED' ? (
+                              <span className="text-[11px] text-muted-foreground/60">Tarama bekleniyor</span>
+                            ) : row.flags.length === 0 ? (
+                              <Badge className="border-emerald-500/35 bg-emerald-500/10 text-emerald-300">
+                                Eksik Yok
+                              </Badge>
+                            ) : (
+                              <div className="flex max-w-[230px] flex-wrap gap-1">
+                                {row.flags.slice(0, 3).map((fl) => (
+                                  <Badge key={`${fl.code}-${fl.label}`} className={cn('text-[10px]', flagBadgeClass(fl.severity))}>
+                                    {fl.label}
+                                  </Badge>
+                                ))}
+                                {row.flags.length > 3 && (
+                                  <Badge className="border-border bg-white/5 text-[10px] text-muted-foreground">
+                                    +{row.flags.length - 3}
+                                  </Badge>
+                                )}
+                              </div>
+                            )}
+                          </td>
+
+                          {/* Status */}
+                          <td className="px-3 py-3 text-right">
+                            <span
+                              className={cn(
+                                'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold',
+                                stMeta.badge,
+                              )}
+                            >
+                              <span className={cn('size-2 rounded-full', stMeta.dot)} />
+                              {stMeta.label}
+                            </span>
+                          </td>
+                        </tr>
+                      )
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </Panel>
+        </div>
+      )}
+
+      {/* =================================================================== */}
+      {/* TAB 2: OFFICER KATSAYI & KURAL MATRİSİ                              */}
+      {/* =================================================================== */}
+      {subTab === 'matrix' && draftConfig && (
+        <div className="space-y-4">
+          {/* Permission Banner + Save Bar */}
+          <Panel
+            className={cn(
+              'flex flex-col gap-3 p-4 md:flex-row md:items-center md:justify-between',
+              isOfficer
+                ? 'border-gold/40 bg-gold/[0.06]'
+                : 'border-border/70 bg-[#071422]',
+            )}
+          >
+            <div className="flex items-start gap-2.5">
+              {isOfficer ? (
+                <Wrench className="mt-0.5 size-4 shrink-0 text-gold" />
+              ) : (
+                <Lock className="mt-0.5 size-4 shrink-0 text-cyan-300" />
+              )}
+              <div>
+                <p className="text-xs font-bold text-foreground">
+                  {isOfficer
+                    ? 'Officer Katsayı & Kural Matrisi (Canlı Düzenleme Açık)'
+                    : 'Şeffaf Katsayı & Kural Matrisi (Salt-Okunur)'}
+                </p>
+                <p className="mt-0.5 text-[11px] text-muted-foreground">
+                  {isOfficer
+                    ? 'Herhangi bir hücreyi veya kuralı değiştirip kaydettiğinde tüm guildin EP puanları ve 🟢/🟡/🔴 durumları Armory tekrar taranmadan anında güncellenir.'
+                    : 'Tüm guild üyelerinin EP puanları aşağıdaki açık katsayı ve kurallara göre adil şekilde hesaplanır. Değişiklik yetkisi GM ve Görevlilerdedir.'}
+                </p>
+              </div>
+            </div>
+
+            {isOfficer && (
+              <div className="flex flex-wrap items-center gap-2">
+                <GhostButton
+                  onClick={() => void handleResetConfig()}
+                  disabled={resettingConfig || savingConfig}
+                  className="text-xs"
+                >
+                  <RotateCcw className="size-3.5" />
+                  Varsayılanlara Dön
+                </GhostButton>
+                {hasUnsavedChanges && (
+                  <GhostButton
+                    onClick={() => setDraftConfig(structuredClone(data.config))}
+                    disabled={savingConfig}
+                    className="text-xs"
+                  >
+                    Geri Al
+                  </GhostButton>
+                )}
+                <GoldButton
+                  onClick={() => void handleSaveConfig()}
+                  disabled={!hasUnsavedChanges || savingConfig}
+                  className="text-xs"
+                >
+                  <Save className="size-3.5" />
+                  {savingConfig ? 'Kaydediliyor...' : 'Kaydet & Yeniden Hesapla'}
+                </GoldButton>
+              </div>
+            )}
+          </Panel>
+
+          {/* Optional Audit Note Input when Officer has edits */}
+          {isOfficer && hasUnsavedChanges && (
+            <Panel className="border-amber-500/40 bg-amber-500/[0.06] p-3">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <span className="shrink-0 text-xs font-semibold text-amber-200">Değişiklik Notu:</span>
+                <input
+                  value={changeNote}
+                  onChange={(e) => setChangeNote(e.target.value)}
+                  placeholder="Örn: Phase 1 için Fury Hit Post-Cap ve zorunlu bileklik enchant güncellendi"
+                  className={cn(inputClass, 'py-1.5 text-xs')}
+                  maxLength={180}
+                />
+              </div>
+            </Panel>
+          )}
+
+          {/* Matrix Sub-Tabs (4 Roles + Rules) */}
+          <div className="flex flex-wrap gap-1.5">
+            {(
+              [
+                ['PHYSICAL_DPS', 'Fiziksel DPS (11)'],
+                ['CASTER_DPS', 'Caster DPS (9)'],
+                ['HEALER', 'Healer (5)'],
+                ['TANK', 'Tank (3)'],
+                ['RULES', 'Genel Raid Kuralları & Eşikler'],
+              ] as const
+            ).map(([tabKey, label]) => (
+              <button
+                key={tabKey}
+                type="button"
+                onClick={() => setMatrixTab(tabKey)}
+                className={cn(
+                  'cursor-pointer rounded-lg border px-3 py-1.5 text-xs font-semibold transition',
+                  matrixTab === tabKey
+                    ? 'border-gold/60 bg-gold/15 text-gold'
+                    : 'border-border/70 bg-[#071422] text-muted-foreground hover:text-foreground',
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {/* Role Weight Table */}
+          {matrixTab !== 'RULES' ? (
+            <Panel className="overflow-hidden p-0">
+              <div className="border-b border-border/60 bg-[#06101d] px-4 py-2.5 text-[11px] text-muted-foreground">
+                <strong className="text-foreground">{ROLE_GROUP_LABELS[matrixTab]}</strong> ·{' '}
+                {matrixTab === 'PHYSICAL_DPS' && 'Baz Ölçek: 1 Attack Power (AP) = 1.00 · Rating katsayıları 1 rating puanı başınadır.'}
+                {matrixTab === 'CASTER_DPS' && 'Baz Ölçek: 1 Spell Power (SP) = 1.00 · Okul bazlı hasar (Fire/Frost/Shadow) otomatik SP sayılır.'}
+                {matrixTab === 'HEALER' && 'Baz Ölçek: 1 Healing Power = 1.00 · MP5 ve Spirit değerleri uzun raid savaşlarına göre dengelenmiştir.'}
+                {matrixTab === 'TANK' && 'Baz Ölçek: 1 Stamina = 1.00 · Hayatta kalma (Def/Armor) ve Threat (Hit/Exp/SP) dengesi.'}
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[860px] border-collapse text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-border/70 bg-[#071422] text-[10px] font-bold tracking-wider text-muted-foreground uppercase">
+                      <th className="sticky left-0 z-10 bg-[#071422] px-3 py-2.5">Sınıf & Spec</th>
+                      {MATRIX_COLS_BY_ROLE[matrixTab].map((col) => (
+                        <th key={col.key} className="px-2 py-2.5 text-center" title={col.label}>
+                          {col.short}
+                        </th>
+                      ))}
+                      <th className="px-3 py-2.5">Not</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border/40">
+                    {matrixSpecsForRole.map((specRow) => (
+                      <tr key={specRow.key} className="bg-[#091626]/60 hover:bg-[#0d1f35]">
+                        <td className="sticky left-0 z-10 bg-[#091626] px-3 py-2 font-semibold whitespace-nowrap">
+                          <span style={{ color: CLASS_COLORS[specRow.wowClass] }}>{specRow.wowClass}</span>{' '}
+                          <span className="text-foreground">{specRow.spec}</span>
+                        </td>
+                        {MATRIX_COLS_BY_ROLE[matrixTab].map((col) => {
+                          const val = specRow[col.key]
+                          return (
+                            <td key={col.key} className="px-1.5 py-1.5 text-center">
+                              {isOfficer ? (
+                                <input
+                                  type="number"
+                                  step={col.step ?? 0.05}
+                                  min={0}
+                                  value={val}
+                                  onChange={(e) => updateWeightField(specRow.key, col.key, e.target.value)}
+                                  className="w-16 rounded border border-border/70 bg-[#050d18] px-1.5 py-1 text-center font-mono text-[11px] text-foreground focus:border-gold focus:outline-none"
+                                />
+                              ) : (
+                                <span
+                                  className={cn(
+                                    'font-mono text-[11px] tabular-nums',
+                                    val > 0 ? 'text-foreground' : 'text-muted-foreground/40',
+                                  )}
+                                >
+                                  {val}
+                                  {col.suffix || ''}
+                                </span>
+                              )}
+                            </td>
+                          )
+                        })}
+                        <td className="max-w-[220px] px-3 py-2 text-[11px] text-muted-foreground">
+                          {specRow.note}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Panel>
+          ) : (
+            /* General Raid Rules & Thresholds */
+            <div className="grid gap-4 lg:grid-cols-2">
+              {/* Role EP Thresholds */}
+              <Panel className="space-y-4 p-5">
+                <PanelTitle>Rol Bazlı EP Eşikleri (🟢 Hazır / 🟡 Eksik Var)</PanelTitle>
+                <p className="text-xs text-muted-foreground">
+                  Her rolün EP ölçeği farklı olduğu için (ör. Fiziksel DPS 1 AP=1, Caster 1 SP=1), minimum EP
+                  eşikleri rol bazlı belirlenir.
+                </p>
+                <div className="space-y-3">
+                  {(['PHYSICAL_DPS', 'CASTER_DPS', 'HEALER', 'TANK'] as ReadinessRoleGroup[]).map((rg) => {
+                    const th = draftConfig.rules.roleThresholds[rg]
+                    return (
+                      <div
+                        key={rg}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/60 bg-[#071422] p-3"
+                      >
+                        <span className="text-xs font-bold text-foreground">{ROLE_GROUP_LABELS[rg]}</span>
+                        <div className="flex items-center gap-3">
+                          <label className="flex items-center gap-1.5 text-[11px] text-emerald-300">
+                            <span>🟢 Hazır ≥</span>
+                            <input
+                              type="number"
+                              disabled={!isOfficer}
+                              value={th.readyMinEp}
+                              onChange={(e) => {
+                                const v = Number(e.target.value) || 0
+                                setDraftConfig((prev) =>
+                                  prev
+                                    ? {
+                                        ...prev,
+                                        rules: {
+                                          ...prev.rules,
+                                          roleThresholds: {
+                                            ...prev.rules.roleThresholds,
+                                            [rg]: { ...prev.rules.roleThresholds[rg], readyMinEp: v },
+                                          },
+                                        },
+                                      }
+                                    : prev,
+                                )
+                              }}
+                              className="w-20 rounded border border-emerald-500/40 bg-[#050d18] px-2 py-1 text-center font-mono text-xs text-foreground disabled:opacity-70"
+                            />
+                          </label>
+                          <label className="flex items-center gap-1.5 text-[11px] text-amber-300">
+                            <span>🟡 Uyarı ≥</span>
+                            <input
+                              type="number"
+                              disabled={!isOfficer}
+                              value={th.warnMinEp}
+                              onChange={(e) => {
+                                const v = Number(e.target.value) || 0
+                                setDraftConfig((prev) =>
+                                  prev
+                                    ? {
+                                        ...prev,
+                                        rules: {
+                                          ...prev.rules,
+                                          roleThresholds: {
+                                            ...prev.rules.roleThresholds,
+                                            [rg]: { ...prev.rules.roleThresholds[rg], warnMinEp: v },
+                                          },
+                                        },
+                                      }
+                                    : prev,
+                                )
+                              }}
+                              className="w-20 rounded border border-amber-500/40 bg-[#050d18] px-2 py-1 text-center font-mono text-xs text-foreground disabled:opacity-70"
+                            />
+                          </label>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              </Panel>
+
+              {/* Mandatory Enchants & Cap Tolerances */}
+              <Panel className="space-y-4 p-5">
+                <PanelTitle>Zorunlu Enchant Slotları & Cap Toleransları</PanelTitle>
+
+                <div>
+                  <p className="mb-2 text-xs font-semibold text-foreground">
+                    Zorunlu Kalıcı Enchant Slotları
+                  </p>
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                    {ENCHANTABLE_SLOTS.map((slot) => {
+                      const checked = draftConfig.rules.requiredEnchantSlots.includes(slot.key)
+                      return (
+                        <label
+                          key={slot.key}
+                          className={cn(
+                            'flex items-center gap-2 rounded-lg border px-2.5 py-2 text-xs transition',
+                            isOfficer ? 'cursor-pointer' : 'cursor-default',
+                            checked
+                              ? 'border-gold/50 bg-gold/10 text-foreground'
+                              : 'border-border/60 bg-[#071422] text-muted-foreground',
+                          )}
+                        >
+                          <input
+                            type="checkbox"
+                            disabled={!isOfficer}
+                            checked={checked}
+                            onChange={() => toggleRequiredEnchant(slot.key)}
+                            className="accent-gold"
+                          />
+                          <span className="truncate">{slot.label}</span>
+                        </label>
+                      )
+                    })}
+                  </div>
+                </div>
+
+                <div className="grid gap-3 border-t border-border/50 pt-3 sm:grid-cols-2">
+                  <label className="space-y-1 text-xs">
+                    <span className="text-muted-foreground">Minimum Karakter Seviyesi</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={60}
+                      disabled={!isOfficer}
+                      value={draftConfig.rules.minLevel}
+                      onChange={(e) =>
+                        setDraftConfig((p) =>
+                          p ? { ...p, rules: { ...p.rules, minLevel: Number(e.target.value) || 60 } } : p,
+                        )
+                      }
+                      className={cn(inputClass, 'py-1.5 font-mono text-xs')}
+                    />
+                  </label>
+
+                  <label className="space-y-1 text-xs">
+                    <span className="text-muted-foreground">Overcap Uyarı Fazlası (+%)</span>
+                    <input
+                      type="number"
+                      step={0.5}
+                      min={0.5}
+                      max={10}
+                      disabled={!isOfficer}
+                      value={draftConfig.rules.overcapWarnTolerancePct}
+                      onChange={(e) =>
+                        setDraftConfig((p) =>
+                          p
+                            ? {
+                                ...p,
+                                rules: {
+                                  ...p.rules,
+                                  overcapWarnTolerancePct: Number(e.target.value) || 1.5,
+                                },
+                              }
+                            : p,
+                        )
+                      }
+                      className={cn(inputClass, 'py-1.5 font-mono text-xs')}
+                    />
+                  </label>
+
+                  <label className="space-y-1 text-xs">
+                    <span className="text-muted-foreground">🟢 Hazır için Maks. Eksik Enchant</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={10}
+                      disabled={!isOfficer}
+                      value={draftConfig.rules.maxMissingEnchantsForReady}
+                      onChange={(e) =>
+                        setDraftConfig((p) =>
+                          p
+                            ? {
+                                ...p,
+                                rules: {
+                                  ...p.rules,
+                                  maxMissingEnchantsForReady: Number(e.target.value) || 0,
+                                },
+                              }
+                            : p,
+                        )
+                      }
+                      className={cn(inputClass, 'py-1.5 font-mono text-xs')}
+                    />
+                  </label>
+
+                  <label className="space-y-1 text-xs">
+                    <span className="text-muted-foreground">🟡 Uyarı için Maks. Eksik Enchant</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={10}
+                      disabled={!isOfficer}
+                      value={draftConfig.rules.maxMissingEnchantsForWarn}
+                      onChange={(e) =>
+                        setDraftConfig((p) =>
+                          p
+                            ? {
+                                ...p,
+                                rules: {
+                                  ...p.rules,
+                                  maxMissingEnchantsForWarn: Number(e.target.value) || 2,
+                                },
+                              }
+                            : p,
+                        )
+                      }
+                      className={cn(inputClass, 'py-1.5 font-mono text-xs')}
+                    />
+                  </label>
+
+                  <label className="space-y-1 text-xs">
+                    <span className="text-muted-foreground">Hit Eksik Toleransı (%)</span>
+                    <input
+                      type="number"
+                      step={0.5}
+                      min={0}
+                      max={10}
+                      disabled={!isOfficer}
+                      value={draftConfig.rules.hitMissingTolerancePct}
+                      onChange={(e) =>
+                        setDraftConfig((p) =>
+                          p
+                            ? {
+                                ...p,
+                                rules: {
+                                  ...p.rules,
+                                  hitMissingTolerancePct: Number(e.target.value) || 0,
+                                },
+                              }
+                            : p,
+                        )
+                      }
+                      className={cn(inputClass, 'py-1.5 font-mono text-xs')}
+                    />
+                  </label>
+
+                  <label className="space-y-1 text-xs">
+                    <span className="text-muted-foreground">Expertise Eksik Toleransı (%)</span>
+                    <input
+                      type="number"
+                      step={0.5}
+                      min={0}
+                      max={10}
+                      disabled={!isOfficer}
+                      value={draftConfig.rules.expMissingTolerancePct}
+                      onChange={(e) =>
+                        setDraftConfig((p) =>
+                          p
+                            ? {
+                                ...p,
+                                rules: {
+                                  ...p.rules,
+                                  expMissingTolerancePct: Number(e.target.value) || 0,
+                                },
+                              }
+                            : p,
+                        )
+                      }
+                      className={cn(inputClass, 'py-1.5 font-mono text-xs')}
+                    />
+                  </label>
+                </div>
+
+                <label className="flex items-center gap-2 pt-1 text-xs text-muted-foreground">
+                  <input
+                    type="checkbox"
+                    disabled={!isOfficer}
+                    checked={draftConfig.rules.warnOnUncommonSlots}
+                    onChange={(e) =>
+                      setDraftConfig((p) =>
+                        p ? { ...p, rules: { ...p.rules, warnOnUncommonSlots: e.target.checked } } : p,
+                      )
+                    }
+                    className="accent-gold"
+                  />
+                  <span>Yeşil / Düşük kalite eşyalar için uyarı etiketi göster</span>
+                </label>
+              </Panel>
+            </div>
+          )}
+
+          {/* Audit Log */}
+          <Panel className="p-4">
+            <div className="mb-2 flex items-center gap-2 text-xs font-bold text-foreground">
+              <History className="size-3.5 text-gold" />
+              Matris Değişiklik Kaydı (Audit Log)
+            </div>
+            {config.auditLog.length === 0 ? (
+              <p className="text-xs text-muted-foreground">
+                Henüz manuel değişiklik yapılmadı — WoW: Forever varsayılan katsayıları aktif.
+              </p>
+            ) : (
+              <div className="space-y-1.5">
+                {config.auditLog.slice(0, 8).map((entry, i) => (
+                  <div
+                    key={`${entry.at}-${i}`}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border/50 bg-[#071422] px-3 py-1.5 text-[11px]"
+                  >
+                    <span>
+                      <strong className="text-gold">{entry.by}</strong>: {entry.summary}
+                    </span>
+                    <span className="font-mono text-[10px] text-muted-foreground">
+                      {formatTrTimestamp(entry.at)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Panel>
+        </div>
+      )}
+
+      {/* =================================================================== */}
+      {/* TAB 3: SİSTEM NASIL ÇALIŞIR?                                        */}
+      {/* =================================================================== */}
+      {subTab === 'guide' && (
+        <div className="grid gap-4 md:grid-cols-2">
+          <Panel className="space-y-2.5 p-5">
+            <div className="flex items-center gap-2 text-sm font-bold text-neon">
+              <Info className="size-4" /> 1. Veri Kaynağı & Güncelleme
+            </div>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Sistem, tüm TURX üyelerinin kayıtlı Main karakterlerini resmi{' '}
+              <strong>WoW: Forever (EU) Armory</strong> üzerinden tarar. Ekipman slotları, eşya statları,
+              kalıcı enchant&apos;lar, aktif set bonusları ve aktif talent ağacı otomatik okunur.
+            </p>
+            <ul className="list-disc space-y-1 pl-4 text-xs text-muted-foreground">
+              <li>
+                Oyun içinde değiştirdiğin eşyalar veya yeni bastığın enchant&apos;lar, karakterinle{' '}
+                <strong>logout (çıkış)</strong> yaptıktan sonra Armory&apos;ye yansır.
+              </li>
+              <li>
+                <strong>Raid Kayıt (İmza)</strong> sayfasındaki EP rozetleri her açılışta Armory&apos;ye
+                istek atmaz; önbellekteki son taramayı milisaniyeler içinde gösterir.
+              </li>
+              <li>
+                Geçici silah yağları/zehirleri/Shaman imbue&apos;ları (<em>Flametongue, Windfury, Poison</em>)
+                kalıcı enchant sayılmaz.
+              </li>
+            </ul>
+          </Panel>
+
+          <Panel className="space-y-2.5 p-5">
+            <div className="flex items-center gap-2 text-sm font-bold text-gold">
+              <Sparkles className="size-4" /> 2. Stat Puanı (EP) & Overcap Koruması
+            </div>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Her eşyanın üzerindeki statlar, <strong>Katsayı Matrisi</strong>&apos;ndeki spec ağırlıklarıyla
+              çarpılıp toplanır. Sadece yüksek seviyeli ama yanlış statlı eşya giymek EP puanını şişirmez.
+            </p>
+            <div className="rounded-lg border border-border/60 bg-[#071422] p-3 font-mono text-[11px] text-cyan-200">
+              <p>Level 60 WoW: Forever Rating Dönüşümleri:</p>
+              <p className="mt-1 text-muted-foreground">
+                • Hit Rating: <strong>{FOREVER_RATING_CONVERSIONS.hitRatingPerPercent} Rating = %1</strong>
+                <br />• Crit Rating: <strong>{FOREVER_RATING_CONVERSIONS.critRatingPerPercent} Rating = %1</strong>
+                <br />• Haste Rating: <strong>{FOREVER_RATING_CONVERSIONS.hasteRatingPerPercent} Rating = %1</strong>
+                <br />• Expertise Rating:{' '}
+                <strong>{FOREVER_RATING_CONVERSIONS.expertiseRatingPerPercent} Rating = %1</strong>
+              </p>
+            </div>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              <strong>Cap Koruması:</strong> Hit ve Expertise puanları hedef cap&apos;e kadar yüksek{' '}
+              <em>Pre-Cap</em> katsayısıyla, cap&apos;i aşan kısmı ise düşük <em>Post-Cap</em> katsayısıyla
+              hesaplanır ve tabloda <span className="text-amber-300">Overcap</span> olarak görünür.
+            </p>
+          </Panel>
+
+          <Panel className="space-y-2.5 p-5">
+            <div className="flex items-center gap-2 text-sm font-bold text-emerald-300">
+              <CheckCircle2 className="size-4" /> 3. Canlı Hazırlık Etiketleri (🟢 / 🟡 / 🔴)
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Aşağıdaki eşikler şu an aktif olan Officer kural matrisinden canlı okunmaktadır:
+            </p>
+            <div className="space-y-2 text-xs">
+              <div className="rounded-lg border border-emerald-500/35 bg-emerald-500/10 p-2.5">
+                <strong className="text-emerald-300">🟢 Hazır:</strong> Lv{config.rules.minLevel}, rol EP
+                hedefinin üstünde, ana cap&apos;ler tolerans içinde, zorunlu enchant eksiği ≤{' '}
+                {config.rules.maxMissingEnchantsForReady}, boş slot yok.
+              </div>
+              <div className="rounded-lg border border-amber-500/35 bg-amber-500/10 p-2.5">
+                <strong className="text-amber-300">🟡 Eksik Var:</strong> Eşiklere yakın ancak{' '}
+                {config.rules.maxMissingEnchantsForReady + 1}–{config.rules.maxMissingEnchantsForWarn} zorunlu
+                enchant eksiği, ufak Hit/Exp eksiği veya tek boş/düşük kalite slot bulunuyor.
+              </div>
+              <div className="rounded-lg border border-rose-500/35 bg-rose-500/10 p-2.5">
+                <strong className="text-rose-300">🔴 Hazır Değil:</strong> Seviye &lt;{config.rules.minLevel},
+                EP uyarı eşiğinin altında, {config.rules.maxMissingEnchantsForWarn + 1}+ eksik enchant veya
+                kritik cap/slot eksiği mevcut.
+              </div>
+            </div>
+          </Panel>
+
+          <Panel className="space-y-2.5 p-5">
+            <div className="flex items-center gap-2 text-sm font-bold text-purple-300">
+              <SlidersHorizontal className="size-4" /> 4. Raid İmza Entegrasyonu & Off-Spec Uyarısı
+            </div>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              <strong>Raid Kayıt</strong> sayfasındaki her oyuncu kutusunda aktif spec&apos;in hemen yanında
+              oyuncunun <strong>EP puanı</strong> ve <strong>🟢 / 🟡 / 🔴</strong> hazırlık rozeti görünür.
+            </p>
+            <ul className="list-disc space-y-1 pl-4 text-xs text-muted-foreground">
+              <li>
+                EP rozetinin üzerine geldiğinde Hit/Exp, eksik enchant listesi ve kalite özeti açılır; tek
+                tıkla oyuncunun bu sayfadaki slot detayına atlayabilirsin.
+              </li>
+              <li>
+                Oyuncu Armory&apos;de farklı bir spec ekipmanıyla logout olmuşsa kutuda{' '}
+                <strong className="text-amber-300">⚠️</strong> uyarısı çıkar (ör. Armory: Fury, Raid İmza:
+                Protection).
+              </li>
+              <li>
+                Oyuncunun detay penceresinde <em>&quot;Spec Önizleme&quot;</em> menüsünden aynı ekipmanın
+                Off-Spec&apos;te kaç EP ettiğini de anında görebilirsin.
+              </li>
+            </ul>
+          </Panel>
+        </div>
+      )}
+
+      {/* =================================================================== */}
+      {/* PLAYER DETAIL MODAL (17-Slot Gear, Stats, Caps, Spec Simulator)     */}
+      {/* =================================================================== */}
+      <Modal
+        open={Boolean(displayedDetailRow)}
+        onClose={() => {
+          setSelectedUsername(null)
+          setPreviewSpec(null)
+        }}
+        title={
+          displayedDetailRow
+            ? `${displayedDetailRow.characterName} — Raid Hazırlık Detayı`
+            : 'Detay'
+        }
+        className="max-w-4xl"
+      >
+        {displayedDetailRow && (
+          <div className="space-y-4 text-xs">
+            {/* Top Player Banner */}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/70 bg-[#071422] p-3.5">
+              <div className="flex items-center gap-3">
+                {displayedDetailRow.avatarUrl && (
+                  <img
+                    src={displayedDetailRow.avatarUrl}
+                    alt={displayedDetailRow.characterName}
+                    className="size-12 rounded-xl border border-border object-cover"
+                    referrerPolicy="no-referrer"
+                  />
+                )}
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className="font-display text-base font-bold"
+                      style={{ color: CLASS_COLORS[displayedDetailRow.wowClass] }}
+                    >
+                      {displayedDetailRow.characterName}
+                    </span>
+                    <span
+                      className={cn(
+                        'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold',
+                        STATUS_META[displayedDetailRow.status].badge,
+                      )}
+                    >
+                      <span className={cn('size-1.5 rounded-full', STATUS_META[displayedDetailRow.status].dot)} />
+                      {STATUS_META[displayedDetailRow.status].label}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-muted-foreground">
+                    Lv{displayedDetailRow.level ?? '?'} {displayedDetailRow.wowClass} · Hesaplanan Spec:{' '}
+                    <strong className="text-foreground">{displayedDetailRow.spec}</strong>
+                    {displayedDetailRow.armoryActiveSpec && (
+                      <span>
+                        {' '}
+                        · Armory Aktif: <strong className="text-cyan-300">{displayedDetailRow.armoryActiveSpec}</strong>
+                      </span>
+                    )}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {/* Spec Simulator Selector */}
+                <select
+                  value={previewSpec || displayedDetailRow.spec}
+                  onChange={(e) => setPreviewSpec(e.target.value)}
+                  title="Mevcut ekipmanı farklı bir spec katsayısıyla önizle"
+                  className={cn(inputClass, 'w-auto py-1 text-[11px]')}
+                >
+                  {CLASS_SPECS[displayedDetailRow.wowClass].map((sp) => (
+                    <option key={sp.label} value={sp.label}>
+                      Önizle: {sp.label}
+                    </option>
+                  ))}
+                </select>
+
+                <a
+                  href={displayedDetailRow.armoryUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 rounded-lg border border-border/70 bg-[#0a1a2c] px-2.5 py-1.5 text-[11px] font-semibold text-cyan-300 transition hover:border-cyan-400/50"
+                >
+                  Armory <ExternalLink className="size-3" />
+                </a>
+
+                {isOfficer && (
+                  <GoldButton
+                    onClick={() => void handleScanOne(displayedDetailRow.username)}
+                    disabled={scanningOneUser === displayedDetailRow.username}
+                    className="px-2.5 py-1.5 text-[11px]"
+                  >
+                    <RefreshCw
+                      className={cn('size-3', scanningOneUser === displayedDetailRow.username && 'animate-spin')}
+                    />
+                    Şimdi Tara
+                  </GoldButton>
+                )}
+              </div>
+            </div>
+
+            {/* Actionable Quick Tip */}
+            {displayedDetailRow.quickTip && (
+              <div className="flex items-start gap-2 rounded-lg border border-gold/35 bg-gold/10 px-3 py-2 text-xs text-gold">
+                <Sparkles className="mt-0.5 size-3.5 shrink-0" />
+                <span>
+                  <strong>Öneri:</strong> {displayedDetailRow.quickTip}
+                </span>
+              </div>
+            )}
+
+            {/* Key Metrics Grid */}
+            <div className="grid gap-2.5 sm:grid-cols-4">
+              <div className="rounded-lg border border-border/60 bg-[#071422] p-3">
+                <p className="text-[10px] text-muted-foreground uppercase">Stat Puanı (EP)</p>
+                <p className="mt-0.5 font-mono text-xl font-bold text-gold">
+                  {displayedDetailRow.epScore.toLocaleString('tr-TR')}
+                </p>
+                <p className="text-[10px] text-muted-foreground">
+                  Hedef: {displayedDetailRow.epReadyTarget} ({displayedDetailRow.epPercentOfTarget}%)
+                </p>
+              </div>
+
+              <div className="rounded-lg border border-border/60 bg-[#071422] p-3">
+                <p className="text-[10px] text-muted-foreground uppercase">Hit Cap</p>
+                <p className={cn('mt-0.5 font-mono text-lg font-bold', capToneClass(displayedDetailRow.hit.status))}>
+                  {displayedDetailRow.hit.status === 'na'
+                    ? '—'
+                    : `%${displayedDetailRow.hit.percent.toFixed(1)} / %${displayedDetailRow.hit.capPercent}`}
+                </p>
+                <p className="text-[10px] text-muted-foreground">
+                  Rating: {displayedDetailRow.hit.rating}
+                </p>
+              </div>
+
+              <div className="rounded-lg border border-border/60 bg-[#071422] p-3">
+                <p className="text-[10px] text-muted-foreground uppercase">Expertise / Def</p>
+                <p className="mt-0.5 font-mono text-sm font-bold text-foreground">
+                  {displayedDetailRow.expertise.status !== 'na'
+                    ? `Exp %${displayedDetailRow.expertise.percent.toFixed(1)} / %${displayedDetailRow.expertise.capPercent}`
+                    : displayedDetailRow.defense.status !== 'na'
+                      ? `Def +${displayedDetailRow.defense.bonusSkill} / ${displayedDetailRow.defense.capSkill}`
+                      : '—'}
+                </p>
+                <p className="text-[10px] text-muted-foreground">
+                  Crit Rating: {displayedDetailRow.totals.critRating} · Haste: {displayedDetailRow.totals.hasteRating}
+                </p>
+              </div>
+
+              <div className="rounded-lg border border-border/60 bg-[#071422] p-3">
+                <p className="text-[10px] text-muted-foreground uppercase">Zorunlu Enchant</p>
+                <p
+                  className={cn(
+                    'mt-0.5 font-mono text-lg font-bold',
+                    displayedDetailRow.enchants.missingCount === 0 ? 'text-emerald-300' : 'text-amber-300',
+                  )}
+                >
+                  {displayedDetailRow.enchants.presentCount} / {displayedDetailRow.enchants.requiredCount}
+                </p>
+                <p className="text-[10px] text-muted-foreground">
+                  {displayedDetailRow.enchants.missingCount === 0
+                    ? 'Tümü tamam'
+                    : `${displayedDetailRow.enchants.missingCount} slot eksik`}
+                </p>
+              </div>
+            </div>
+
+            {/* Gear Stat Totals Pill Strip */}
+            <div className="flex flex-wrap gap-1.5 rounded-lg border border-border/50 bg-[#06101d] p-2.5 text-[11px]">
+              {[
+                ['Str', displayedDetailRow.totals.str],
+                ['Agi', displayedDetailRow.totals.agi],
+                ['Int', displayedDetailRow.totals.int],
+                ['Stam', displayedDetailRow.totals.stam],
+                ['Spirit', displayedDetailRow.totals.spirit],
+                ['AP', displayedDetailRow.totals.ap],
+                ['SP', displayedDetailRow.totals.sp],
+                ['Heal', displayedDetailRow.totals.heal],
+                ['MP5', displayedDetailRow.totals.mp5],
+                ['Hit', displayedDetailRow.totals.hitRating],
+                ['Crit', displayedDetailRow.totals.critRating],
+                ['Haste', displayedDetailRow.totals.hasteRating],
+                ['Exp', displayedDetailRow.totals.expRating],
+                ['Def', displayedDetailRow.totals.defRating],
+                ['Armor', displayedDetailRow.totals.armor],
+              ]
+                .filter(([, val]) => Number(val) > 0)
+                .map(([label, val]) => (
+                  <span
+                    key={String(label)}
+                    className="rounded border border-border/60 bg-[#0a1a2c] px-2 py-0.5 font-mono text-[10px]"
+                  >
+                    <span className="text-muted-foreground">{label}:</span>{' '}
+                    <strong className="text-foreground">{val}</strong>
+                  </span>
+                ))}
+            </div>
+
+            {/* 17-Slot Equipment List */}
+            {displayedDetailRow.slots.length > 0 && (
+              <div className="grid gap-2 sm:grid-cols-2">
+                {displayedDetailRow.slots.map((slot) => {
+                  const q = slot.item ? QUALITY_STYLES[slot.item.quality] : null
+                  return (
+                    <div
+                      key={slot.slot}
+                      className={cn(
+                        'flex items-center justify-between gap-2.5 rounded-lg border p-2.5',
+                        slot.isEmptyViolation
+                          ? 'border-rose-500/45 bg-rose-500/10'
+                          : slot.enchantRequired && !slot.hasPermanentEnchant
+                            ? 'border-amber-500/40 bg-amber-500/[0.06]'
+                            : 'border-border/60 bg-[#071422]',
+                      )}
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        {slot.item?.iconUrl ? (
+                          <img
+                            src={slot.item.iconUrl}
+                            alt={slot.item.name}
+                            style={{ borderColor: q?.border }}
+                            className="size-9 shrink-0 rounded-md border-2 object-cover"
+                            referrerPolicy="no-referrer"
+                          />
+                        ) : (
+                          <div className="flex size-9 shrink-0 items-center justify-center rounded-md border border-dashed border-border/60 bg-black/30 text-[10px] text-muted-foreground">
+                            Boş
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-[10px] font-semibold text-muted-foreground uppercase">
+                              {slot.slotLabel}
+                            </span>
+                            {slot.item?.reqLevel && (
+                              <span className="text-[10px] text-muted-foreground/70">
+                                Req {slot.item.reqLevel}
+                              </span>
+                            )}
+                          </div>
+                          {slot.item ? (
+                            <p
+                              className="truncate text-xs font-bold"
+                              style={{ color: q?.text || '#fff' }}
+                              title={slot.item.name}
+                            >
+                              {slot.item.name}
+                            </p>
+                          ) : (
+                            <p className="text-xs font-semibold text-rose-300">Boş Slot!</p>
+                          )}
+
+                          {slot.item && (
+                            <div className="mt-0.5 text-[10px]">
+                              {slot.hasPermanentEnchant ? (
+                                <span className="text-emerald-300">✓ {slot.enchantText}</span>
+                              ) : slot.enchantRequired ? (
+                                <span className="inline-flex items-center gap-1 font-semibold text-amber-300">
+                                  <XCircle className="size-3" /> Zorunlu Enchant Eksik
+                                </span>
+                              ) : (
+                                <span className="text-muted-foreground/50">Enchant opsiyonel</span>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="shrink-0 text-right">
+                        <span className="font-mono text-xs font-bold text-gold">
+                          +{slot.epContribution}
+                        </span>
+                        <p className="text-[9px] text-muted-foreground">EP</p>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+
+            <p className="text-right text-[10px] text-muted-foreground">
+              Son Tarama: {formatTrTimestamp(displayedDetailRow.scannedAt)}
+            </p>
+          </div>
+        )}
+      </Modal>
+    </div>
+  )
+}

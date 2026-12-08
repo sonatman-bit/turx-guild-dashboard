@@ -1,4 +1,15 @@
 import { CLASS_COLORS, type AllianceRace, type WowClass } from '@/lib/guild-data'
+import {
+  COMBAT_SLOT_LABELS,
+  FOREVER_RATING_CONVERSIONS,
+  type CombatSlotKey,
+  type GearItemStats,
+  type GearQualityType,
+  type ParsedArmoryGearItem,
+  type ParsedCharacterStatSummary,
+  type SpellSchoolKey,
+  type StoredReadinessSnapshot,
+} from '@/lib/raid-readiness'
 import { CLASS_SPECS } from '@/lib/wow-specs'
 
 export const FOREVER_ARMORY_ORIGIN = 'https://worldofwarcraft.blizzard.com'
@@ -701,5 +712,554 @@ export async function loadArmorySnapshots(
   }
 
   await Promise.all(Array.from({ length: Math.min(FETCH_CONCURRENCY, entries.length) }, () => worker()))
+  return results
+}
+
+// =============================================================================
+// WoW: Forever Armory — Gear, Enchant & Stat Readiness Parser
+// =============================================================================
+
+type RawArmoryStatEntry = {
+  type?: { type?: string; name?: string }
+  value?: number
+  display?: { display_string?: string }
+}
+
+type RawArmoryEnchantment = {
+  display_string?: string
+  source_item?: { name?: string }
+  enchantment_slot?: { id?: number; type?: string }
+}
+
+type RawArmoryGearItem = {
+  id?: number
+  name?: string
+  quality?: { type?: string; name?: string }
+  level?: { value?: number } | number
+  requirements?: { level?: { value?: number } }
+  inventory_type?: { type?: string; name?: string }
+  armor?: { value?: number }
+  weapon?: { dps?: { value?: number } }
+  media?: { content?: { assets?: Array<{ key?: string; value?: string }> } }
+  stats?: RawArmoryStatEntry[]
+  enchantments?: RawArmoryEnchantment[]
+  spells?: Array<{ description?: string }>
+  set?: {
+    item_set?: { id?: number; name?: string }
+    effects?: Array<{ is_active?: boolean; display_string?: string }>
+  }
+}
+
+type RawCharacterStatItem = {
+  enum?: string
+  value?: { value?: number }
+  details?: { effective?: { value?: number }; rating?: { value?: number } }
+}
+
+type FullCharacterState = CharacterState & {
+  character?: CharacterState['character'] & {
+    lastUpdatedTimestamp?: number
+    gear?: Record<string, RawArmoryGearItem | undefined>
+    stats?: {
+      groups?: Array<{ name?: string; stats?: RawCharacterStatItem[] }>
+      overview?: RawCharacterStatItem[]
+    }
+  }
+}
+
+const VALID_COMBAT_SLOTS = new Set<string>(Object.keys(COMBAT_SLOT_LABELS))
+
+const TEMP_ENCHANT_PATTERNS = [
+  /flametongue/i,
+  /windfury/i,
+  /rockbiter/i,
+  /frostbrand/i,
+  /earthliving/i,
+  /deadly poison/i,
+  /instant poison/i,
+  /wound poison/i,
+  /crippling poison/i,
+  /mind-numbing poison/i,
+  /sharpening stone/i,
+  /weightstone/i,
+  /wizard oil/i,
+  /mana oil/i,
+]
+
+function isTemporaryEnchant(enc: RawArmoryEnchantment): boolean {
+  const slotType = (enc.enchantment_slot?.type || '').toUpperCase()
+  if (slotType === 'TEMPORARY') return true
+  if (slotType === 'PERMANENT') return false
+  const text = `${enc.display_string || ''} ${enc.source_item?.name || ''}`
+  return TEMP_ENCHANT_PATTERNS.some((re) => re.test(text))
+}
+
+function normalizeGearQuality(raw?: string | null): GearQualityType {
+  const up = (raw || '').toUpperCase()
+  if (up === 'LEGENDARY') return 'LEGENDARY'
+  if (up === 'EPIC') return 'EPIC'
+  if (up === 'RARE') return 'RARE'
+  if (up === 'UNCOMMON') return 'UNCOMMON'
+  if (up === 'POOR') return 'POOR'
+  return 'COMMON'
+}
+
+function addStat(target: GearItemStats, key: keyof Omit<GearItemStats, 'schoolSp'>, delta: number) {
+  if (!Number.isFinite(delta) || delta === 0) return
+  target[key] = (target[key] || 0) + delta
+}
+
+function addSchoolSp(target: GearItemStats, school: SpellSchoolKey, delta: number) {
+  if (!Number.isFinite(delta) || delta === 0) return
+  if (!target.schoolSp) target.schoolSp = {}
+  target.schoolSp[school] = (target.schoolSp[school] || 0) + delta
+}
+
+/** Parses static stat text from permanent enchants, active set bonuses, or Equip: lines */
+function parseStaticBonusTextIntoStats(text: string, target: GearItemStats, isEquipLine = false) {
+  const clean = text.trim()
+  if (!clean) return
+  if (isEquipLine) {
+    // Only parse static Equip: bonuses; never parse Use: or Chance on hit: procs
+    if (!/^equip:/i.test(clean)) return
+  }
+
+  // Handle "+X All Stats" / "All Stats +X"
+  const allStatsMatch =
+    clean.match(/\+(\d+)\s+all\s+stats/i) || clean.match(/all\s+stats\s*\+(\d+)/i)
+  if (allStatsMatch) {
+    const v = Number(allStatsMatch[1])
+    addStat(target, 'str', v)
+    addStat(target, 'agi', v)
+    addStat(target, 'int', v)
+    addStat(target, 'stam', v)
+    addStat(target, 'spirit', v)
+  }
+
+  // Primary stats (supports both "+15 Agility" and "Agility +15")
+  const primaryPatterns: Array<[keyof Omit<GearItemStats, 'schoolSp'>, RegExp, RegExp]> = [
+    ['str', /\+(\d+)\s+strength\b/i, /\bstrength\s*\+(\d+)/i],
+    ['agi', /\+(\d+)\s+agility\b/i, /\bagility\s*\+(\d+)/i],
+    ['int', /\+(\d+)\s+intellect\b/i, /\bintellect\s*\+(\d+)/i],
+    ['stam', /\+(\d+)\s+stamina\b/i, /\bstamina\s*\+(\d+)/i],
+    ['spirit', /\+(\d+)\s+spirit\b/i, /\bspirit\s*\+(\d+)/i],
+    ['ap', /\+(\d+)\s+attack\s+power\b/i, /\battack\s+power\s*\+(\d+)/i],
+    ['rangedAp', /\+(\d+)\s+ranged\s+attack\s+power\b/i, /\branged\s+attack\s+power\s*\+(\d+)/i],
+    ['sp', /\+(\d+)\s+spell\s+(?:power|damage)\b/i, /\bspell\s+(?:power|damage)\s*\+(\d+)/i],
+    ['heal', /\+(\d+)\s+(?:spell\s+)?healing\b/i, /\b(?:spell\s+)?healing\s*\+(\d+)/i],
+    ['armor', /\+(\d+)\s+armor\b/i, /\barmor\s*\+(\d+)/i],
+    ['defRating', /\+(\d+)\s+defense\s+rating\b/i, /\bdefense\s+rating\s*\+(\d+)/i],
+    ['hitRating', /\+(\d+)\s+hit\s+rating\b/i, /\bhit\s+rating\s*\+(\d+)/i],
+    ['critRating', /\+(\d+)\s+critical\s+strike\s+rating\b/i, /\bcritical\s+strike\s+rating\s*\+(\d+)/i],
+    ['hasteRating', /\+(\d+)\s+haste\s+rating\b/i, /\bhaste\s+rating\s*\+(\d+)/i],
+    ['expRating', /\+(\d+)\s+expertise\s+rating\b/i, /\bexpertise\s+rating\s*\+(\d+)/i],
+    ['blockValue', /\+(\d+)\s+(?:shield\s+)?block\s+value\b/i, /\bblock\s+value\s*\+(\d+)/i],
+  ]
+
+  for (const [key, r1, r2] of primaryPatterns) {
+    const m = clean.match(r1) || clean.match(r2)
+    if (m) addStat(target, key, Number(m[1]))
+  }
+
+  // Classic/Forever prose Equip/Set lines:
+  // "Increases damage and healing done by magical spells and effects by up to 18."
+  const spProse = clean.match(
+    /increases\s+damage\s+and\s+healing\s+done\s+by\s+magical\s+spells\s+and\s+effects\s+by\s+up\s+to\s+(\d+)/i,
+  )
+  if (spProse) addStat(target, 'sp', Number(spProse[1]))
+
+  // "Increases healing done by spells and effects by up to 24."
+  const healProse = clean.match(/increases\s+healing\s+done\s+by\s+(?:magical\s+)?spells\s+and\s+effects\s+by\s+up\s+to\s+(\d+)/i)
+  if (healProse) addStat(target, 'heal', Number(healProse[1]))
+
+  // "Restores 8 mana per 5 sec." or "+4 Mana per 5 sec"
+  const mp5Match =
+    clean.match(/restores\s+(\d+)\s+mana\s+per\s+5\s*sec/i) ||
+    clean.match(/\+(\d+)\s+mana\s+(?:regeneration\s+)?per\s+5/i) ||
+    clean.match(/(\d+)\s+mp5/i)
+  if (mp5Match) addStat(target, 'mp5', Number(mp5Match[1]))
+
+  // "Improves your chance to get a Critical Strike ... by 1.0%."
+  const critPctMatch = clean.match(/critical\s+strike.*?by\s+(\d+(?:\.\d+)?)%/i)
+  if (critPctMatch) {
+    addStat(
+      target,
+      'critRating',
+      Math.round(Number(critPctMatch[1]) * FOREVER_RATING_CONVERSIONS.critRatingPerPercent),
+    )
+  }
+
+  // "Improves your chance to hit ... by 1%."
+  const hitPctMatch = clean.match(/chance\s+to\s+hit.*?by\s+(\d+(?:\.\d+)?)%/i)
+  if (hitPctMatch) {
+    addStat(
+      target,
+      'hitRating',
+      Math.round(Number(hitPctMatch[1]) * FOREVER_RATING_CONVERSIONS.hitRatingPerPercent),
+    )
+  }
+
+  // "Increases your haste by 1%."
+  const hastePctMatch = clean.match(/haste.*?by\s+(\d+(?:\.\d+)?)%/i)
+  if (hastePctMatch) {
+    addStat(
+      target,
+      'hasteRating',
+      Math.round(Number(hastePctMatch[1]) * FOREVER_RATING_CONVERSIONS.hasteRatingPerPercent),
+    )
+  }
+
+  // "Increases defense +5" / "+3 Defense" (skill points -> rating equivalent)
+  const defSkillMatch = clean.match(/(?:increased\s+)?defense\s*\+(\d+)/i)
+  if (defSkillMatch && !/rating/i.test(clean)) {
+    addStat(
+      target,
+      'defRating',
+      Math.round(Number(defSkillMatch[1]) * FOREVER_RATING_CONVERSIONS.defenseRatingPerSkill),
+    )
+  }
+}
+
+function parseRawItemStats(raw: RawArmoryGearItem): GearItemStats {
+  const stats: GearItemStats = {}
+
+  for (const st of raw.stats || []) {
+    const val = typeof st?.value === 'number' ? st.value : 0
+    if (!val) continue
+    const code = (st?.type?.type || '').toUpperCase().replace(/,+$/, '')
+    switch (code) {
+      case 'STRENGTH':
+        addStat(stats, 'str', val)
+        break
+      case 'AGILITY':
+        addStat(stats, 'agi', val)
+        break
+      case 'INTELLECT':
+        addStat(stats, 'int', val)
+        break
+      case 'STAMINA':
+        addStat(stats, 'stam', val)
+        break
+      case 'SPIRIT':
+        addStat(stats, 'spirit', val)
+        break
+      case 'ATTACK_POWER':
+      case 'FERAL_ATTACK_POWER':
+        addStat(stats, 'ap', val)
+        break
+      case 'RANGED_ATTACK_POWER':
+        addStat(stats, 'rangedAp', val)
+        break
+      case 'SPELL_POWER':
+      case 'SPELL_DAMAGE_DONE':
+        addStat(stats, 'sp', val)
+        break
+      case 'SPELL_HEALING_DONE':
+        addStat(stats, 'heal', val)
+        break
+      case 'MANA_REGENERATION':
+        addStat(stats, 'mp5', val)
+        break
+      case 'HIT_RATING':
+      case 'HIT_MELEE_RATING':
+      case 'HIT_RANGED_RATING':
+      case 'HIT_SPELL_RATING':
+        addStat(stats, 'hitRating', val)
+        break
+      case 'CRIT_RATING':
+      case 'CRIT_MELEE_RATING':
+      case 'CRIT_RANGED_RATING':
+      case 'CRIT_SPELL_RATING':
+        addStat(stats, 'critRating', val)
+        break
+      case 'HASTE_RATING':
+      case 'HASTE_MELEE_RATING':
+      case 'HASTE_RANGED_RATING':
+      case 'HASTE_SPELL_RATING':
+        addStat(stats, 'hasteRating', val)
+        break
+      case 'EXPERTISE_RATING':
+        addStat(stats, 'expRating', val)
+        break
+      case 'DEFENSE_SKILL_RATING':
+        addStat(stats, 'defRating', val)
+        break
+      case 'BLOCK_VALUE':
+        addStat(stats, 'blockValue', val)
+        break
+      case 'BONUS_STAT_FIRE_DAMAGE_DONE':
+        addSchoolSp(stats, 'fire', val)
+        break
+      case 'BONUS_STAT_FROST_DAMAGE_DONE':
+        addSchoolSp(stats, 'frost', val)
+        break
+      case 'BONUS_STAT_SHADOW_DAMAGE_DONE':
+        addSchoolSp(stats, 'shadow', val)
+        break
+      case 'BONUS_STAT_ARCANE_DAMAGE_DONE':
+        addSchoolSp(stats, 'arcane', val)
+        break
+      case 'BONUS_STAT_NATURE_DAMAGE_DONE':
+        addSchoolSp(stats, 'nature', val)
+        break
+      case 'BONUS_STAT_HOLY_DAMAGE_DONE':
+        addSchoolSp(stats, 'holy', val)
+        break
+      default:
+        break
+    }
+  }
+
+  // Parse static Equip: spell lines (e.g. Trinket +1% Crit, +14 AP, +8 SP)
+  for (const sp of raw.spells || []) {
+    if (typeof sp?.description === 'string') {
+      parseStaticBonusTextIntoStats(sp.description, stats, true)
+    }
+  }
+
+  // Parse permanent enchant bonuses (e.g. "Enchanted: Stamina +5 and Armor +40")
+  for (const enc of raw.enchantments || []) {
+    if (isTemporaryEnchant(enc)) continue
+    if (typeof enc?.display_string === 'string') {
+      parseStaticBonusTextIntoStats(enc.display_string, stats, false)
+    }
+  }
+
+  return stats
+}
+
+function extractStatSummary(
+  stats?: FullCharacterState['character'] extends infer C
+    ? C extends { stats?: infer S }
+      ? S
+      : never
+    : never,
+): ParsedCharacterStatSummary {
+  const byEnum = new Map<string, RawCharacterStatItem>()
+  for (const g of stats?.groups || []) {
+    for (const s of g.stats || []) {
+      if (s?.enum) byEnum.set(s.enum.toUpperCase(), s)
+    }
+  }
+  for (const s of stats?.overview || []) {
+    if (s?.enum && !byEnum.has(s.enum.toUpperCase())) byEnum.set(s.enum.toUpperCase(), s)
+  }
+
+  const valOf = (key: string): number | null => {
+    const v = byEnum.get(key)?.value?.value
+    return typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 100) / 100 : null
+  }
+  const ratingOf = (key: string): number | null => {
+    const v = byEnum.get(key)?.details?.rating?.value
+    return typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 100) / 100 : null
+  }
+
+  return {
+    health: valOf('HEALTH'),
+    mana: valOf('MANA'),
+    strength: valOf('STRENGTH'),
+    agility: valOf('AGILITY'),
+    intellect: valOf('INTELLECT'),
+    stamina: valOf('STAMINA'),
+    spirit: valOf('SPIRIT'),
+    attackPower: valOf('ATTACKPOWER'),
+    spellPower: valOf('SPELLPOWER'),
+    armor: valOf('ARMOR'),
+    critPercent: valOf('CRITICALSTRIKE'),
+    critRating: ratingOf('CRITICALSTRIKE'),
+    hastePercent: valOf('HASTE'),
+    hasteRating: ratingOf('HASTE'),
+    dodgePercent: valOf('DODGE'),
+    parryPercent: valOf('PARRY'),
+    blockPercent: valOf('BLOCK'),
+    manaRegen: valOf('MANAREGEN'),
+  }
+}
+
+export function parseForeverCharacterReadiness(
+  html: string,
+  fallback: { firstName: string; lastName: string; wowClass: WowClass },
+): StoredReadinessSnapshot | null {
+  const marker = 'var characterProfileInitialState = '
+  const markerAt = html.indexOf(marker)
+  const jsonStart = markerAt >= 0 ? html.indexOf('{', markerAt) : html.indexOf('{"character":')
+  if (jsonStart < 0) return null
+  const raw = extractJsonObject(html, jsonStart)
+  if (!raw) return null
+
+  try {
+    const data = JSON.parse(raw) as FullCharacterState
+    const character = data.character
+    if (!character) return null
+
+    const slug = foreverArmorySlug(fallback.firstName, fallback.lastName)
+    const armoryUrl = foreverArmoryUrl(fallback.firstName, fallback.lastName)
+    const media = character.media || {}
+    const guildName = typeof character.guild?.name === 'string' ? character.guild.name.trim() : null
+    const guildSlug = typeof character.guild?.slug === 'string' ? character.guild.slug.trim().toLowerCase() : null
+    const normalizedClass = normalizeArmoryWowClass(character.class?.name) || fallback.wowClass
+    const specInfo = resolveArmorySpecs(normalizedClass, character.specs)
+
+    const gear: Partial<Record<CombatSlotKey, ParsedArmoryGearItem>> = {}
+    const seenSetEffects = new Set<string>()
+    const activeSetBonuses: StoredReadinessSnapshot['activeSetBonuses'] = []
+
+    for (const [slotKey, rawItem] of Object.entries(character.gear || {})) {
+      if (!rawItem || !VALID_COMBAT_SLOTS.has(slotKey)) continue
+      const slot = slotKey as CombatSlotKey
+
+      const permanentEnchants: string[] = []
+      const temporaryEnchants: string[] = []
+      for (const enc of rawItem.enchantments || []) {
+        const label = (enc.display_string || enc.source_item?.name || '').trim()
+        if (!label) continue
+        if (isTemporaryEnchant(enc)) temporaryEnchants.push(label)
+        else permanentEnchants.push(label)
+      }
+
+      const iconUrl =
+        rawItem.media?.content?.assets?.find((a) => a.key === 'icon')?.value || null
+      const itemLevel =
+        typeof rawItem.level === 'number'
+          ? rawItem.level
+          : typeof rawItem.level?.value === 'number'
+            ? rawItem.level.value
+            : null
+      const reqLevel =
+        typeof rawItem.requirements?.level?.value === 'number' ? rawItem.requirements.level.value : null
+
+      gear[slot] = {
+        slot,
+        id: typeof rawItem.id === 'number' ? rawItem.id : 0,
+        name: typeof rawItem.name === 'string' ? rawItem.name : 'Bilinmeyen Eşya',
+        quality: normalizeGearQuality(rawItem.quality?.type),
+        iconUrl,
+        reqLevel,
+        itemLevel,
+        inventoryType: rawItem.inventory_type?.type || null,
+        armor: typeof rawItem.armor?.value === 'number' ? rawItem.armor.value : 0,
+        weaponDps: typeof rawItem.weapon?.dps?.value === 'number' ? Math.round(rawItem.weapon.dps.value * 10) / 10 : null,
+        permanentEnchants,
+        temporaryEnchants,
+        stats: parseRawItemStats(rawItem),
+      }
+
+      // Active set bonuses (deduplicated per set + text)
+      if (rawItem.set?.effects && Array.isArray(rawItem.set.effects)) {
+        const setName = rawItem.set.item_set?.name || 'Set'
+        const setId = rawItem.set.item_set?.id || setName
+        for (const eff of rawItem.set.effects) {
+          if (!eff?.is_active || !eff.display_string) continue
+          const dedupeKey = `${setId}:${eff.display_string}`
+          if (seenSetEffects.has(dedupeKey)) continue
+          seenSetEffects.add(dedupeKey)
+          const bonusStats: GearItemStats = {}
+          parseStaticBonusTextIntoStats(eff.display_string, bonusStats, false)
+          activeSetBonuses.push({ setName, text: eff.display_string, stats: bonusStats })
+        }
+      }
+    }
+
+    const displayName =
+      character.name && character.surname
+        ? `${character.name.trim()} ${character.surname.trim()}`
+        : `${fallback.firstName.trim()} ${fallback.lastName.trim()}`
+
+    return {
+      slug,
+      characterName: displayName,
+      wowClass: normalizedClass,
+      level: typeof character.level === 'number' ? character.level : null,
+      avatarUrl: media.avatar?.url || character.avatar?.url || media['avatar-sd']?.url || null,
+      armoryUrl,
+      armoryActiveSpec: specInfo.activeSpec,
+      armoryOffSpec: specInfo.offSpec,
+      armoryLastUpdated: typeof character.lastUpdatedTimestamp === 'number' ? character.lastUpdatedTimestamp : null,
+      scannedAt: new Date().toISOString(),
+      found: true,
+      inTurxGuild: isTurxGuildMatch(guildName, guildSlug),
+      gear,
+      activeSetBonuses,
+      statSummary: extractStatSummary(character.stats),
+    }
+  } catch {
+    return null
+  }
+}
+
+export async function loadArmoryReadinessProfile(
+  firstName: string,
+  lastName: string,
+  wowClass: WowClass,
+): Promise<StoredReadinessSnapshot> {
+  const slug = foreverArmorySlug(firstName, lastName)
+  const armoryUrl = foreverArmoryUrl(firstName, lastName)
+  const empty: StoredReadinessSnapshot = {
+    slug,
+    characterName: `${firstName.trim()} ${lastName.trim()}`.trim(),
+    wowClass,
+    level: null,
+    avatarUrl: null,
+    armoryUrl,
+    armoryActiveSpec: null,
+    armoryOffSpec: null,
+    armoryLastUpdated: null,
+    scannedAt: new Date().toISOString(),
+    found: false,
+    inTurxGuild: false,
+    gear: {},
+    activeSetBonuses: [],
+    statSummary: {
+      health: null,
+      mana: null,
+      strength: null,
+      agility: null,
+      intellect: null,
+      stamina: null,
+      spirit: null,
+      attackPower: null,
+      spellPower: null,
+      armor: null,
+      critPercent: null,
+      critRating: null,
+      hastePercent: null,
+      hasteRating: null,
+      dodgePercent: null,
+      parryPercent: null,
+      blockPercent: null,
+      manaRegen: null,
+    },
+  }
+
+  if (!firstName.trim() || !lastName.trim()) return empty
+  try {
+    const { html } = await fetchArmoryPage(armoryUrl, true)
+    if (!html) return empty
+    const parsed = parseForeverCharacterReadiness(html, { firstName, lastName, wowClass })
+    return parsed || empty
+  } catch {
+    return empty
+  }
+}
+
+export async function loadArmoryReadinessProfilesBatch(
+  targets: Array<{ username: string; firstName: string; lastName: string; wowClass: WowClass }>,
+  concurrency = 5,
+): Promise<Map<string, StoredReadinessSnapshot>> {
+  const results = new Map<string, StoredReadinessSnapshot>()
+  let cursor = 0
+
+  async function worker() {
+    while (cursor < targets.length) {
+      const idx = cursor
+      cursor += 1
+      const t = targets[idx]
+      const snap = await loadArmoryReadinessProfile(t.firstName, t.lastName, t.wowClass)
+      results.set(t.username.toLowerCase(), snap)
+    }
+  }
+
+  const workers = Math.min(concurrency, Math.max(1, targets.length))
+  await Promise.all(Array.from({ length: workers }, () => worker()))
   return results
 }

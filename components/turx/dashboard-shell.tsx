@@ -18,6 +18,7 @@ import { FeedbackView } from './views/feedback'
 import { LootDistributionView } from './views/loot-distribution'
 import { OverviewView } from './views/overview'
 import { ProfileView } from './views/profile'
+import { RaidReadinessView } from './views/raid-readiness'
 import { RaidSignupView } from './views/raid-signup'
 import { RecruitView } from './views/recruit'
 import { RoadmapView } from './views/roadmap'
@@ -32,6 +33,7 @@ const TAB_IDS: TabId[] = [
   'strategy',
   'anonymous',
   'raid-signup',
+  'raid-readiness',
   'loot',
   'attendance',
   'bank',
@@ -41,6 +43,7 @@ const TAB_IDS: TabId[] = [
 
 const MODULE_TAB_MAP: Partial<Record<TabId, keyof PublicModuleFlags>> = {
   'raid-signup': 'raidSignup',
+  'raid-readiness': 'raidReadiness',
   loot: 'loot',
   attendance: 'attendance',
   bank: 'bank',
@@ -53,10 +56,12 @@ function DashboardShellInner() {
   const navigationLocked = mounted && Boolean(user && !profileComplete)
   const canOpenAdmin = canAccessAdminPanel(user?.role)
   const [tab, setTab] = useState<TabId>('overview')
+  const [focusReadinessSlug, setFocusReadinessSlug] = useState<string | null>(null)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [unreadAnonymousCount, setUnreadAnonymousCount] = useState(0)
   const [publicModules, setPublicModules] = useState<PublicModuleFlags>({
     raidSignup: false,
+    raidReadiness: false,
     loot: false,
     attendance: false,
     roadmap: false,
@@ -84,6 +89,7 @@ function DashboardShellInner() {
         const next = json.publicModules
         setPublicModules((prev) =>
           prev.raidSignup === next.raidSignup &&
+          prev.raidReadiness === next.raidReadiness &&
           prev.loot === next.loot &&
           prev.attendance === next.attendance &&
           prev.roadmap === next.roadmap &&
@@ -131,13 +137,19 @@ function DashboardShellInner() {
     if (!mounted) return
     if (user) hadUserRef.current = true
     if (!initialTabAppliedRef.current) {
-      const requested = new URLSearchParams(window.location.search).get('tab') as TabId | null
+      const params = new URLSearchParams(window.location.search)
+      const requested = params.get('tab') as TabId | null
+      const requestedPlayer = params.get('player')
       if (requested && TAB_IDS.includes(requested)) {
         if (canAccessTab(requested)) {
           initialTabAppliedRef.current = true
           setTab(requested)
+          if (requested === 'raid-readiness' && requestedPlayer) {
+            setFocusReadinessSlug(requestedPlayer)
+          }
           const url = new URL(window.location.href)
           url.searchParams.delete('tab')
+          url.searchParams.delete('player')
           window.history.replaceState({}, '', url.pathname + url.search)
           return
         }
@@ -219,7 +231,21 @@ function DashboardShellInner() {
             {tab === 'overview' && (
               <OverviewView onNavigate={select} canOpenRaidSignup={canAccessTab('raid-signup')} />
             )}
-            {tab === 'raid-signup' && canAccessTab('raid-signup') && <RaidSignupView />}
+            {tab === 'raid-signup' && canAccessTab('raid-signup') && (
+              <RaidSignupView
+                onOpenReadinessPlayer={(slug) => {
+                  if (!canAccessTab('raid-readiness')) return
+                  setFocusReadinessSlug(slug)
+                  select('raid-readiness')
+                }}
+              />
+            )}
+            {tab === 'raid-readiness' && canAccessTab('raid-readiness') && (
+              <RaidReadinessView
+                focusPlayerSlug={focusReadinessSlug}
+                onClearFocusPlayer={() => setFocusReadinessSlug(null)}
+              />
+            )}
             {tab === 'loot' && canAccessTab('loot') && <LootDistributionView />}
             {tab === 'attendance' && canAccessTab('attendance') && <AttendanceTrackerView />}
             {tab === 'roadmap' && canAccessTab('roadmap') && <RoadmapView />}

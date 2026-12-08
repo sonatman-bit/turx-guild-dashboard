@@ -1,0 +1,1681 @@
+import type { WowClass } from '@/lib/guild-data'
+import { CLASS_SPECS } from '@/lib/wow-specs'
+
+export type ReadinessRoleGroup = 'PHYSICAL_DPS' | 'CASTER_DPS' | 'HEALER' | 'TANK'
+export type ReadinessStatus = 'READY' | 'WARNING' | 'NOT_READY' | 'UNSCANNED'
+export type CapStatus = 'ok' | 'missing' | 'overcap' | 'na'
+export type GearQualityType = 'POOR' | 'COMMON' | 'UNCOMMON' | 'RARE' | 'EPIC' | 'LEGENDARY'
+
+export type CombatSlotKey =
+  | 'head'
+  | 'neck'
+  | 'shoulder'
+  | 'back'
+  | 'chest'
+  | 'wrist'
+  | 'hand'
+  | 'waist'
+  | 'leg'
+  | 'foot'
+  | 'leftFinger'
+  | 'rightFinger'
+  | 'leftTrinket'
+  | 'rightTrinket'
+  | 'weapon'
+  | 'offhand'
+  | 'ranged'
+
+export type EnchantableSlotKey =
+  | 'head'
+  | 'shoulder'
+  | 'back'
+  | 'chest'
+  | 'wrist'
+  | 'hand'
+  | 'leg'
+  | 'foot'
+  | 'weapon'
+  | 'offhand'
+
+export const COMBAT_SLOT_LABELS: Record<CombatSlotKey, string> = {
+  head: 'Kafa',
+  neck: 'Boyun',
+  shoulder: 'Omuz',
+  back: 'Pelerin',
+  chest: 'Göğüs',
+  wrist: 'Bileklik',
+  hand: 'Eldiven',
+  waist: 'Kemer',
+  leg: 'Pantolon',
+  foot: 'Bot',
+  leftFinger: 'Yüzük 1',
+  rightFinger: 'Yüzük 2',
+  leftTrinket: 'Trinket 1',
+  rightTrinket: 'Trinket 2',
+  weapon: 'Ana Silah',
+  offhand: 'İkincil El',
+  ranged: 'Menzilli / Relic',
+}
+
+export const ENCHANTABLE_SLOTS: Array<{ key: EnchantableSlotKey; label: string }> = [
+  { key: 'weapon', label: 'Ana Silah' },
+  { key: 'chest', label: 'Göğüs' },
+  { key: 'hand', label: 'Eldiven' },
+  { key: 'back', label: 'Pelerin' },
+  { key: 'wrist', label: 'Bileklik' },
+  { key: 'foot', label: 'Bot' },
+  { key: 'shoulder', label: 'Omuz' },
+  { key: 'head', label: 'Kafa' },
+  { key: 'leg', label: 'Pantolon' },
+  { key: 'offhand', label: 'İkincil El (Silah/Kalkan)' },
+]
+
+export const ROLE_GROUP_LABELS: Record<ReadinessRoleGroup, string> = {
+  PHYSICAL_DPS: 'Fiziksel DPS',
+  CASTER_DPS: 'Caster DPS',
+  HEALER: 'Healer',
+  TANK: 'Tank',
+}
+
+/** WoW: Forever Level 60 combat rating conversions */
+export const FOREVER_RATING_CONVERSIONS = {
+  hitRatingPerPercent: 10,
+  critRatingPerPercent: 14,
+  hasteRatingPerPercent: 10,
+  expertiseRatingPerPercent: 10,
+  defenseRatingPerSkill: 2.4,
+} as const
+
+export type SpellSchoolKey = 'fire' | 'frost' | 'shadow' | 'arcane' | 'nature' | 'holy'
+
+export type SpecStatWeights = {
+  key: string // e.g. "Warrior:Fury"
+  wowClass: WowClass
+  spec: string
+  roleGroup: ReadinessRoleGroup
+  schools?: SpellSchoolKey[]
+  note: string
+  // Primary attributes
+  str: number
+  agi: number
+  int: number
+  stam: number
+  spirit: number
+  // Power & Regen
+  ap: number
+  sp: number
+  heal: number
+  mp5: number
+  // Secondary ratings (per 1 rating point)
+  hitPre: number
+  hitPost: number
+  crit: number
+  haste: number
+  expPre: number
+  expPost: number
+  // Tank / Mitigation
+  defPre: number
+  defPost: number
+  armor: number
+  blockValue: number
+  // Target caps for this spec (percentage for Hit/Exp, bonus defense skill for Tank)
+  hitCapPct: number
+  expCapPct: number
+  defCapSkill: number
+}
+
+export type RoleEpThresholds = {
+  readyMinEp: number
+  warnMinEp: number
+}
+
+export type ReadinessAuditEntry = {
+  at: string
+  by: string
+  summary: string
+}
+
+export type ReadinessRules = {
+  minLevel: number
+  requiredEnchantSlots: EnchantableSlotKey[]
+  maxMissingEnchantsForReady: number
+  maxMissingEnchantsForWarn: number
+  hitMissingTolerancePct: number
+  expMissingTolerancePct: number
+  overcapWarnTolerancePct: number
+  warnOnUncommonSlots: boolean
+  roleThresholds: Record<ReadinessRoleGroup, RoleEpThresholds>
+}
+
+export type ReadinessConfig = {
+  version: number
+  weights: Record<string, SpecStatWeights>
+  rules: ReadinessRules
+  updatedAt?: string
+  updatedBy?: string
+  auditLog: ReadinessAuditEntry[]
+}
+
+export type GearItemStats = {
+  str?: number
+  agi?: number
+  int?: number
+  stam?: number
+  spirit?: number
+  ap?: number
+  rangedAp?: number
+  sp?: number
+  heal?: number
+  mp5?: number
+  hitRating?: number
+  critRating?: number
+  hasteRating?: number
+  expRating?: number
+  defRating?: number
+  blockValue?: number
+  armor?: number
+  schoolSp?: Partial<Record<SpellSchoolKey, number>>
+}
+
+export type ParsedArmoryGearItem = {
+  slot: CombatSlotKey
+  id: number
+  name: string
+  quality: GearQualityType
+  iconUrl: string | null
+  reqLevel: number | null
+  itemLevel: number | null
+  inventoryType: string | null // e.g. TWOHWEAPON, SHIELD, HOLDABLE, RANGED, WAND, RELIC
+  armor: number
+  weaponDps: number | null
+  permanentEnchants: string[]
+  temporaryEnchants: string[]
+  stats: GearItemStats
+}
+
+export type ParsedCharacterStatSummary = {
+  health: number | null
+  mana: number | null
+  strength: number | null
+  agility: number | null
+  intellect: number | null
+  stamina: number | null
+  spirit: number | null
+  attackPower: number | null
+  spellPower: number | null
+  armor: number | null
+  critPercent: number | null
+  critRating: number | null
+  hastePercent: number | null
+  hasteRating: number | null
+  dodgePercent: number | null
+  parryPercent: number | null
+  blockPercent: number | null
+  manaRegen: number | null
+}
+
+export type StoredReadinessSnapshot = {
+  slug: string
+  characterName: string
+  wowClass: WowClass
+  level: number | null
+  avatarUrl: string | null
+  armoryUrl: string
+  armoryActiveSpec: string | null
+  armoryOffSpec: string | null
+  armoryLastUpdated: number | null
+  scannedAt: string
+  found: boolean
+  inTurxGuild: boolean
+  gear: Partial<Record<CombatSlotKey, ParsedArmoryGearItem>>
+  activeSetBonuses: Array<{ setName: string; text: string; stats: GearItemStats }>
+  statSummary: ParsedCharacterStatSummary
+}
+
+export type StoredRaidReadinessState = {
+  config: ReadinessConfig
+  snapshots: Record<string, StoredReadinessSnapshot> // username.toLowerCase() -> snapshot
+  lastFullScanAt: string | null
+  lastFullScanBy: string | null
+  lastFullScanSource: 'manual' | 'cron' | null
+}
+
+export type ReadinessFlagCode =
+  | 'HIT_MISSING'
+  | 'HIT_OVERCAP'
+  | 'EXP_MISSING'
+  | 'EXP_OVERCAP'
+  | 'DEF_MISSING'
+  | 'ENCHANT_MISSING'
+  | 'EMPTY_SLOT'
+  | 'LOW_QUALITY'
+  | 'LOW_LEVEL'
+  | 'LOW_EP'
+  | 'SPEC_MISMATCH'
+
+export type ReadinessFlag = {
+  code: ReadinessFlagCode
+  label: string
+  severity: 'error' | 'warn' | 'info'
+}
+
+export type EvaluatedSlotDetail = {
+  slot: CombatSlotKey
+  slotLabel: string
+  item: ParsedArmoryGearItem | null
+  epContribution: number
+  enchantRequired: boolean
+  hasPermanentEnchant: boolean
+  enchantText: string | null
+  isEmptyViolation: boolean
+  isLowQuality: boolean
+}
+
+export type EvaluatedReadinessRow = {
+  username: string
+  characterName: string
+  slug: string
+  armoryUrl: string
+  avatarUrl: string | null
+  wowClass: WowClass
+  spec: string
+  offSpec: string | null
+  roleGroup: ReadinessRoleGroup
+  level: number | null
+  armoryActiveSpec: string | null
+  specMismatch: boolean
+  scannedAt: string | null
+  armoryLastUpdated: number | null
+  status: ReadinessStatus
+  epScore: number
+  epReadyTarget: number
+  epWarnTarget: number
+  epPercentOfTarget: number
+  avgItemLevel: number | null
+  avgReqLevel: number | null
+  qualityCounts: {
+    legendary: number
+    epic: number
+    rare: number
+    uncommon: number
+    common: number
+  }
+  emptySlotCount: number
+  totals: {
+    str: number
+    agi: number
+    int: number
+    stam: number
+    spirit: number
+    ap: number
+    sp: number
+    heal: number
+    mp5: number
+    hitRating: number
+    critRating: number
+    hasteRating: number
+    expRating: number
+    defRating: number
+    armor: number
+    blockValue: number
+  }
+  hit: {
+    rating: number
+    percent: number
+    capPercent: number
+    diffPercent: number
+    status: CapStatus
+  }
+  expertise: {
+    rating: number
+    percent: number
+    capPercent: number
+    diffPercent: number
+    status: CapStatus
+  }
+  defense: {
+    rating: number
+    bonusSkill: number
+    capSkill: number
+    status: CapStatus
+  }
+  enchants: {
+    requiredCount: number
+    presentCount: number
+    missingCount: number
+    missingSlots: Array<{ slot: EnchantableSlotKey; label: string; itemName: string }>
+  }
+  flags: ReadinessFlag[]
+  quickTip: string | null
+  slots: EvaluatedSlotDetail[]
+  statSummary: ParsedCharacterStatSummary | null
+}
+
+export type CompactReadinessBadgeData = {
+  username: string
+  slug: string
+  spec: string
+  roleGroup: ReadinessRoleGroup
+  epScore: number
+  epReadyTarget: number
+  status: ReadinessStatus
+  level: number | null
+  armoryActiveSpec: string | null
+  avgItemLevel: number | null
+  avgReqLevel: number | null
+  epicCount: number
+  rareCount: number
+  uncommonCount: number
+  hitPercent: number
+  hitCapPercent: number
+  hitStatus: CapStatus
+  expPercent: number
+  expCapPercent: number
+  expStatus: CapStatus
+  missingEnchantCount: number
+  missingEnchantLabels: string[]
+  flags: ReadinessFlag[]
+  quickTip: string | null
+  scannedAt: string | null
+}
+
+export function specWeightKey(wowClass: WowClass, spec: string): string {
+  return `${wowClass}:${spec.trim()}`
+}
+
+function makeWeight(
+  partial: Partial<SpecStatWeights> & Pick<SpecStatWeights, 'wowClass' | 'spec' | 'roleGroup' | 'note'>,
+): SpecStatWeights {
+  return {
+    key: specWeightKey(partial.wowClass, partial.spec),
+    wowClass: partial.wowClass,
+    spec: partial.spec,
+    roleGroup: partial.roleGroup,
+    schools: partial.schools,
+    note: partial.note,
+    str: partial.str ?? 0,
+    agi: partial.agi ?? 0,
+    int: partial.int ?? 0,
+    stam: partial.stam ?? 0,
+    spirit: partial.spirit ?? 0,
+    ap: partial.ap ?? 0,
+    sp: partial.sp ?? 0,
+    heal: partial.heal ?? 0,
+    mp5: partial.mp5 ?? 0,
+    hitPre: partial.hitPre ?? 0,
+    hitPost: partial.hitPost ?? 0,
+    crit: partial.crit ?? 0,
+    haste: partial.haste ?? 0,
+    expPre: partial.expPre ?? 0,
+    expPost: partial.expPost ?? 0,
+    defPre: partial.defPre ?? 0,
+    defPost: partial.defPost ?? 0,
+    armor: partial.armor ?? 0,
+    blockValue: partial.blockValue ?? 0,
+    hitCapPct: partial.hitCapPct ?? 0,
+    expCapPct: partial.expCapPct ?? 0,
+    defCapSkill: partial.defCapSkill ?? 0,
+  }
+}
+
+export function createDefaultSpecWeights(): Record<string, SpecStatWeights> {
+  const list: SpecStatWeights[] = [
+    // === 1. FİZİKSEL DPS (11 Spec) — Baz: 1 AP = 1.00 ===
+    makeWeight({
+      wowClass: 'Warrior',
+      spec: 'Arms',
+      roleGroup: 'PHYSICAL_DPS',
+      str: 2.15,
+      agi: 1.4,
+      ap: 1.0,
+      hitPre: 2.5,
+      hitPost: 0.2,
+      crit: 1.85,
+      expPre: 2.1,
+      expPost: 0.15,
+      haste: 1.15,
+      hitCapPct: 8,
+      expCapPct: 6.5,
+      note: 'Silah hasarı + %8 Hit & %6.5 Exp sonrası Str/Crit',
+    }),
+    makeWeight({
+      wowClass: 'Warrior',
+      spec: 'Fury',
+      roleGroup: 'PHYSICAL_DPS',
+      str: 2.2,
+      agi: 1.55,
+      ap: 1.0,
+      hitPre: 2.8,
+      hitPost: 1.15,
+      crit: 1.95,
+      expPre: 2.45,
+      expPost: 0.15,
+      haste: 1.55,
+      hitCapPct: 8,
+      expCapPct: 6.5,
+      note: '%8 sonrası Hit beyaz vuruşlarda değerini korur (~1.15)',
+    }),
+    makeWeight({
+      wowClass: 'Paladin',
+      spec: 'Retribution',
+      roleGroup: 'PHYSICAL_DPS',
+      schools: ['holy'],
+      str: 2.25,
+      agi: 1.2,
+      int: 0.45,
+      ap: 1.0,
+      sp: 0.65,
+      hitPre: 2.5,
+      hitPost: 0.2,
+      crit: 1.75,
+      expPre: 2.15,
+      expPost: 0.15,
+      haste: 1.25,
+      hitCapPct: 8,
+      expCapPct: 6.5,
+      note: 'Holy Strike & Seal sinerjisi (Str + SP)',
+    }),
+    makeWeight({
+      wowClass: 'Hunter',
+      spec: 'Beast Mastery',
+      roleGroup: 'PHYSICAL_DPS',
+      str: 0.05,
+      agi: 2.45,
+      int: 0.9,
+      ap: 1.0,
+      hitPre: 2.5,
+      hitPost: 0.0,
+      crit: 1.7,
+      expPre: 0.0,
+      expPost: 0.0,
+      haste: 1.6,
+      hitCapPct: 8,
+      expCapPct: 0,
+      note: 'Ranged saldırılarda Exp gerekmez; Agi/AP pet ölçekler',
+    }),
+    makeWeight({
+      wowClass: 'Hunter',
+      spec: 'Marksmanship',
+      roleGroup: 'PHYSICAL_DPS',
+      str: 0.05,
+      agi: 2.55,
+      int: 1.05,
+      ap: 1.0,
+      hitPre: 2.55,
+      hitPost: 0.0,
+      crit: 1.9,
+      expPre: 0.0,
+      expPost: 0.0,
+      haste: 1.4,
+      hitCapPct: 8,
+      expCapPct: 0,
+      note: 'Careful Aim ile Int → AP kazanımı',
+    }),
+    makeWeight({
+      wowClass: 'Hunter',
+      spec: 'Survival',
+      roleGroup: 'PHYSICAL_DPS',
+      str: 0.75,
+      agi: 2.7,
+      int: 0.85,
+      ap: 1.0,
+      hitPre: 2.5,
+      hitPost: 0.1,
+      crit: 1.95,
+      expPre: 1.6,
+      expPost: 0.0,
+      haste: 1.3,
+      hitCapPct: 8,
+      expCapPct: 6.5,
+      note: 'Melee/hibrit rotasyonda Agi ve Exp öne çıkar',
+    }),
+    makeWeight({
+      wowClass: 'Rogue',
+      spec: 'Assassination',
+      roleGroup: 'PHYSICAL_DPS',
+      str: 1.05,
+      agi: 2.05,
+      ap: 1.0,
+      hitPre: 2.75,
+      hitPost: 0.95,
+      crit: 1.8,
+      expPre: 2.4,
+      expPost: 0.15,
+      haste: 1.65,
+      hitCapPct: 8,
+      expCapPct: 6.5,
+      note: 'Poison + Seal Fate → Hit, Crit ve Haste',
+    }),
+    makeWeight({
+      wowClass: 'Rogue',
+      spec: 'Combat',
+      roleGroup: 'PHYSICAL_DPS',
+      str: 1.1,
+      agi: 2.0,
+      ap: 1.0,
+      hitPre: 2.8,
+      hitPost: 1.1,
+      crit: 1.55,
+      expPre: 2.5,
+      expPost: 0.15,
+      haste: 1.7,
+      hitCapPct: 8,
+      expCapPct: 6.5,
+      note: 'Sürekli beyaz vuruş → Hit, Exp ve Haste',
+    }),
+    makeWeight({
+      wowClass: 'Rogue',
+      spec: 'Subtlety',
+      roleGroup: 'PHYSICAL_DPS',
+      str: 1.05,
+      agi: 2.25,
+      ap: 1.0,
+      hitPre: 2.6,
+      hitPost: 0.8,
+      crit: 1.7,
+      expPre: 2.35,
+      expPost: 0.15,
+      haste: 1.45,
+      hitCapPct: 8,
+      expCapPct: 6.5,
+      note: 'Yüksek %Agi çarpanı ile Agi zirvede',
+    }),
+    makeWeight({
+      wowClass: 'Shaman',
+      spec: 'Enhancement',
+      roleGroup: 'PHYSICAL_DPS',
+      schools: ['nature', 'fire', 'frost'],
+      str: 2.05,
+      agi: 1.75,
+      int: 1.15,
+      ap: 1.0,
+      sp: 0.75,
+      hitPre: 2.65,
+      hitPost: 0.9,
+      crit: 1.75,
+      expPre: 2.35,
+      expPost: 0.15,
+      haste: 1.6,
+      hitCapPct: 8,
+      expCapPct: 6.5,
+      note: 'Mental Dexterity (Int) + Maelstrom sinerjisi',
+    }),
+    makeWeight({
+      wowClass: 'Druid',
+      spec: 'Feral DPS',
+      roleGroup: 'PHYSICAL_DPS',
+      str: 2.35,
+      agi: 2.25,
+      ap: 1.0,
+      hitPre: 2.45,
+      hitPost: 0.1,
+      crit: 1.8,
+      expPre: 2.3,
+      expPost: 0.1,
+      haste: 1.25,
+      hitCapPct: 8,
+      expCapPct: 6.5,
+      note: 'Heart of the Wild Str ve Agi değerini büyütür',
+    }),
+
+    // === 2. CASTER DPS (9 Spec) — Baz: 1 SP = 1.00 ===
+    makeWeight({
+      wowClass: 'Mage',
+      spec: 'Arcane',
+      roleGroup: 'CASTER_DPS',
+      schools: ['arcane'],
+      sp: 1.0,
+      hitPre: 1.35,
+      hitPost: 0.0,
+      crit: 0.7,
+      haste: 1.05,
+      int: 0.5,
+      spirit: 0.25,
+      hitCapPct: 14,
+      note: 'Mana havuzu (Int) ve Haste kritik',
+    }),
+    makeWeight({
+      wowClass: 'Mage',
+      spec: 'Fire',
+      roleGroup: 'CASTER_DPS',
+      schools: ['fire'],
+      sp: 1.0,
+      hitPre: 1.35,
+      hitPost: 0.0,
+      crit: 0.9,
+      haste: 0.85,
+      int: 0.35,
+      spirit: 0.15,
+      hitCapPct: 14,
+      note: 'Ignite nedeniyle Crit en yüksek ikincil stat',
+    }),
+    makeWeight({
+      wowClass: 'Mage',
+      spec: 'Frost',
+      roleGroup: 'CASTER_DPS',
+      schools: ['frost'],
+      sp: 1.0,
+      hitPre: 1.3,
+      hitPost: 0.0,
+      crit: 0.75,
+      haste: 0.9,
+      int: 0.35,
+      spirit: 0.15,
+      hitCapPct: 14,
+      note: 'Elemental Precision sonrası dengeli SP → Hit → Haste',
+    }),
+    makeWeight({
+      wowClass: 'Warlock',
+      spec: 'Affliction',
+      roleGroup: 'CASTER_DPS',
+      schools: ['shadow'],
+      sp: 1.0,
+      hitPre: 1.35,
+      hitPost: 0.0,
+      crit: 0.55,
+      haste: 0.95,
+      int: 0.25,
+      spirit: 0.05,
+      stam: 0.2,
+      hitCapPct: 11,
+      note: 'Suppression talentı ile Hit ihtiyacı düşer; DoT/Haste odaklı',
+    }),
+    makeWeight({
+      wowClass: 'Warlock',
+      spec: 'Demonology',
+      roleGroup: 'CASTER_DPS',
+      schools: ['shadow', 'fire'],
+      sp: 1.0,
+      hitPre: 1.3,
+      hitPost: 0.0,
+      crit: 0.65,
+      haste: 0.85,
+      int: 0.3,
+      spirit: 0.05,
+      stam: 0.35,
+      hitCapPct: 14,
+      note: 'Pet ölçeklemesi için Stam/Int katkısı yüksek',
+    }),
+    makeWeight({
+      wowClass: 'Warlock',
+      spec: 'Destruction',
+      roleGroup: 'CASTER_DPS',
+      schools: ['fire', 'shadow'],
+      sp: 1.0,
+      hitPre: 1.4,
+      hitPost: 0.0,
+      crit: 0.88,
+      haste: 0.95,
+      int: 0.3,
+      spirit: 0.05,
+      stam: 0.15,
+      hitCapPct: 17,
+      note: 'Ruin ile Crit ve Haste çok güçlü',
+    }),
+    makeWeight({
+      wowClass: 'Priest',
+      spec: 'Shadow',
+      roleGroup: 'CASTER_DPS',
+      schools: ['shadow'],
+      sp: 1.0,
+      hitPre: 1.35,
+      hitPost: 0.0,
+      crit: 0.58,
+      haste: 0.9,
+      int: 0.3,
+      spirit: 0.25,
+      hitCapPct: 11,
+      note: 'Shadow Focus sonrası kalan Hit + SP/Haste',
+    }),
+    makeWeight({
+      wowClass: 'Shaman',
+      spec: 'Elemental',
+      roleGroup: 'CASTER_DPS',
+      schools: ['nature', 'fire'],
+      sp: 1.0,
+      hitPre: 1.4,
+      hitPost: 0.0,
+      crit: 0.88,
+      haste: 0.95,
+      int: 0.35,
+      spirit: 0.1,
+      hitCapPct: 14,
+      note: 'Elemental Fury + Clearcasting → Crit & Haste',
+    }),
+    makeWeight({
+      wowClass: 'Druid',
+      spec: 'Balance',
+      roleGroup: 'CASTER_DPS',
+      schools: ['arcane', 'nature'],
+      sp: 1.0,
+      hitPre: 1.35,
+      hitPost: 0.0,
+      crit: 0.85,
+      haste: 0.9,
+      int: 0.38,
+      spirit: 0.2,
+      hitCapPct: 13,
+      note: 'Balance of Power sonrası Hit + Dreamstate Int verimi',
+    }),
+
+    // === 3. HEALER (5 Spec) — Baz: 1 Heal/SP = 1.00 ===
+    makeWeight({
+      wowClass: 'Paladin',
+      spec: 'Holy',
+      roleGroup: 'HEALER',
+      heal: 1.0,
+      sp: 0.95,
+      int: 0.85,
+      mp5: 1.6,
+      spirit: 0.2,
+      crit: 0.85,
+      haste: 0.7,
+      note: 'Illumination ile Crit = mana geri dönüşü',
+    }),
+    makeWeight({
+      wowClass: 'Priest',
+      spec: 'Holy',
+      roleGroup: 'HEALER',
+      heal: 1.0,
+      sp: 0.95,
+      int: 0.65,
+      mp5: 1.5,
+      spirit: 0.75,
+      crit: 0.45,
+      haste: 0.7,
+      note: 'Spiritual Guidance + Meditation → Spirit çok değerli',
+    }),
+    makeWeight({
+      wowClass: 'Priest',
+      spec: 'Discipline',
+      roleGroup: 'HEALER',
+      heal: 1.0,
+      sp: 0.95,
+      int: 0.8,
+      mp5: 1.45,
+      spirit: 0.55,
+      crit: 0.55,
+      haste: 0.75,
+      note: 'Kalkan/utility ve cast akıcılığı (Int + Haste)',
+    }),
+    makeWeight({
+      wowClass: 'Shaman',
+      spec: 'Restoration',
+      roleGroup: 'HEALER',
+      heal: 1.0,
+      sp: 0.95,
+      int: 0.7,
+      mp5: 1.85,
+      spirit: 0.2,
+      crit: 0.5,
+      haste: 0.85,
+      note: 'Chain Heal için MP5 ve Haste öne çıkar',
+    }),
+    makeWeight({
+      wowClass: 'Druid',
+      spec: 'Restoration',
+      roleGroup: 'HEALER',
+      heal: 1.0,
+      sp: 0.95,
+      int: 0.65,
+      mp5: 1.55,
+      spirit: 0.75,
+      crit: 0.4,
+      haste: 0.75,
+      note: 'HoT odaklı; Spirit & MP5 dengesi',
+    }),
+
+    // === 4. TANK (3 Spec) — Baz: 1 Stamina = 1.00 ===
+    makeWeight({
+      wowClass: 'Warrior',
+      spec: 'Protection',
+      roleGroup: 'TANK',
+      stam: 1.0,
+      defPre: 1.35,
+      defPost: 0.45,
+      armor: 0.12,
+      agi: 0.8,
+      str: 0.65,
+      ap: 0.3,
+      hitPre: 1.1,
+      hitPost: 0.1,
+      expPre: 1.2,
+      expPost: 0.25,
+      blockValue: 0.55,
+      hitCapPct: 8,
+      expCapPct: 6.5,
+      defCapSkill: 140,
+      note: 'Uncrittable Def cap sonrası Stam / Armor / Threat',
+    }),
+    makeWeight({
+      wowClass: 'Paladin',
+      spec: 'Protection',
+      roleGroup: 'TANK',
+      schools: ['holy'],
+      stam: 1.0,
+      defPre: 1.35,
+      defPost: 0.45,
+      armor: 0.12,
+      agi: 0.5,
+      str: 0.4,
+      sp: 0.95,
+      int: 0.55,
+      hitPre: 0.9,
+      hitPost: 0.1,
+      expPre: 0.95,
+      expPost: 0.2,
+      blockValue: 0.6,
+      hitCapPct: 8,
+      expCapPct: 6.5,
+      defCapSkill: 140,
+      note: 'Consecration/Seal threat için SP + Def/Stam kritik',
+    }),
+    makeWeight({
+      wowClass: 'Druid',
+      spec: 'Feral Tank',
+      roleGroup: 'TANK',
+      stam: 1.0,
+      defPre: 0.95,
+      defPost: 0.25,
+      armor: 0.18,
+      agi: 1.25,
+      str: 0.7,
+      ap: 0.35,
+      hitPre: 1.1,
+      hitPost: 0.1,
+      expPre: 1.25,
+      expPost: 0.25,
+      hitCapPct: 8,
+      expCapPct: 6.5,
+      defCapSkill: 0,
+      note: 'Bonus Armor & Agi (Dodge+Armor+Crit) zirvede',
+    }),
+  ]
+
+  const record: Record<string, SpecStatWeights> = {}
+  for (const w of list) {
+    record[w.key] = w
+  }
+  return record
+}
+
+export function createDefaultReadinessRules(): ReadinessRules {
+  return {
+    minLevel: 60,
+    requiredEnchantSlots: ['weapon', 'chest', 'hand', 'back', 'wrist', 'foot'],
+    maxMissingEnchantsForReady: 0,
+    maxMissingEnchantsForWarn: 2,
+    hitMissingTolerancePct: 1.0,
+    expMissingTolerancePct: 1.5,
+    overcapWarnTolerancePct: 1.5,
+    warnOnUncommonSlots: true,
+    roleThresholds: {
+      PHYSICAL_DPS: { readyMinEp: 950, warnMinEp: 650 },
+      CASTER_DPS: { readyMinEp: 420, warnMinEp: 280 },
+      HEALER: { readyMinEp: 520, warnMinEp: 340 },
+      TANK: { readyMinEp: 700, warnMinEp: 480 },
+    },
+  }
+}
+
+export function createDefaultReadinessConfig(): ReadinessConfig {
+  return {
+    version: 1,
+    weights: createDefaultSpecWeights(),
+    rules: createDefaultReadinessRules(),
+    auditLog: [],
+  }
+}
+
+export function createDefaultRaidReadinessState(): StoredRaidReadinessState {
+  return {
+    config: createDefaultReadinessConfig(),
+    snapshots: {},
+    lastFullScanAt: null,
+    lastFullScanBy: null,
+    lastFullScanSource: null,
+  }
+}
+
+function clampNum(val: unknown, fallback: number, min = 0, max = 5000): number {
+  const n = typeof val === 'number' ? val : Number(val)
+  if (!Number.isFinite(n)) return fallback
+  return Math.max(min, Math.min(max, Math.round(n * 1000) / 1000))
+}
+
+export function normalizeReadinessConfig(raw?: Partial<ReadinessConfig> | null): ReadinessConfig {
+  const defaults = createDefaultReadinessConfig()
+  if (!raw || typeof raw !== 'object') return defaults
+
+  const weights: Record<string, SpecStatWeights> = {}
+  const incomingWeights = raw.weights && typeof raw.weights === 'object' ? raw.weights : {}
+  for (const [key, def] of Object.entries(defaults.weights)) {
+    const inc = incomingWeights[key]
+    if (!inc || typeof inc !== 'object') {
+      weights[key] = { ...def }
+      continue
+    }
+    weights[key] = {
+      ...def,
+      str: clampNum(inc.str, def.str, 0, 20),
+      agi: clampNum(inc.agi, def.agi, 0, 20),
+      int: clampNum(inc.int, def.int, 0, 20),
+      stam: clampNum(inc.stam, def.stam, 0, 20),
+      spirit: clampNum(inc.spirit, def.spirit, 0, 20),
+      ap: clampNum(inc.ap, def.ap, 0, 20),
+      sp: clampNum(inc.sp, def.sp, 0, 20),
+      heal: clampNum(inc.heal, def.heal, 0, 20),
+      mp5: clampNum(inc.mp5, def.mp5, 0, 20),
+      hitPre: clampNum(inc.hitPre, def.hitPre, 0, 20),
+      hitPost: clampNum(inc.hitPost, def.hitPost, 0, 20),
+      crit: clampNum(inc.crit, def.crit, 0, 20),
+      haste: clampNum(inc.haste, def.haste, 0, 20),
+      expPre: clampNum(inc.expPre, def.expPre, 0, 20),
+      expPost: clampNum(inc.expPost, def.expPost, 0, 20),
+      defPre: clampNum(inc.defPre, def.defPre, 0, 20),
+      defPost: clampNum(inc.defPost, def.defPost, 0, 20),
+      armor: clampNum(inc.armor, def.armor, 0, 10),
+      blockValue: clampNum(inc.blockValue, def.blockValue, 0, 20),
+      hitCapPct: clampNum(inc.hitCapPct, def.hitCapPct, 0, 25),
+      expCapPct: clampNum(inc.expCapPct, def.expCapPct, 0, 20),
+      defCapSkill: clampNum(inc.defCapSkill, def.defCapSkill, 0, 200),
+      note: typeof inc.note === 'string' && inc.note.trim() ? inc.note.trim().slice(0, 160) : def.note,
+    }
+  }
+
+  const validSlotSet = new Set<string>(ENCHANTABLE_SLOTS.map((s) => s.key))
+  const incRules = raw.rules && typeof raw.rules === 'object' ? raw.rules : ({} as Partial<ReadinessRules>)
+  const requiredEnchantSlots = Array.isArray(incRules.requiredEnchantSlots)
+    ? (incRules.requiredEnchantSlots.filter((s) => validSlotSet.has(String(s))) as EnchantableSlotKey[])
+    : defaults.rules.requiredEnchantSlots
+
+  const roleThresholds = { ...defaults.rules.roleThresholds }
+  if (incRules.roleThresholds && typeof incRules.roleThresholds === 'object') {
+    for (const rg of ['PHYSICAL_DPS', 'CASTER_DPS', 'HEALER', 'TANK'] as ReadinessRoleGroup[]) {
+      const incT = incRules.roleThresholds[rg]
+      if (incT && typeof incT === 'object') {
+        const readyMinEp = Math.round(clampNum(incT.readyMinEp, roleThresholds[rg].readyMinEp, 50, 10000))
+        const warnMinEp = Math.round(
+          clampNum(incT.warnMinEp, roleThresholds[rg].warnMinEp, 0, Math.max(0, readyMinEp)),
+        )
+        roleThresholds[rg] = { readyMinEp, warnMinEp }
+      }
+    }
+  }
+
+  const rules: ReadinessRules = {
+    minLevel: Math.round(clampNum(incRules.minLevel, defaults.rules.minLevel, 1, 60)),
+    requiredEnchantSlots,
+    maxMissingEnchantsForReady: Math.round(
+      clampNum(incRules.maxMissingEnchantsForReady, defaults.rules.maxMissingEnchantsForReady, 0, 10),
+    ),
+    maxMissingEnchantsForWarn: Math.round(
+      clampNum(incRules.maxMissingEnchantsForWarn, defaults.rules.maxMissingEnchantsForWarn, 0, 10),
+    ),
+    hitMissingTolerancePct: clampNum(incRules.hitMissingTolerancePct, defaults.rules.hitMissingTolerancePct, 0, 10),
+    expMissingTolerancePct: clampNum(incRules.expMissingTolerancePct, defaults.rules.expMissingTolerancePct, 0, 10),
+    overcapWarnTolerancePct: clampNum(
+      incRules.overcapWarnTolerancePct,
+      defaults.rules.overcapWarnTolerancePct,
+      0.5,
+      10,
+    ),
+    warnOnUncommonSlots:
+      typeof incRules.warnOnUncommonSlots === 'boolean'
+        ? incRules.warnOnUncommonSlots
+        : defaults.rules.warnOnUncommonSlots,
+    roleThresholds,
+  }
+
+  const auditLog: ReadinessAuditEntry[] = Array.isArray(raw.auditLog)
+    ? raw.auditLog
+        .filter((e) => e && typeof e === 'object' && typeof e.by === 'string' && typeof e.at === 'string')
+        .slice(0, 30)
+        .map((e) => ({
+          at: e.at,
+          by: e.by,
+          summary: typeof e.summary === 'string' ? e.summary.slice(0, 200) : 'Matris güncellendi',
+        }))
+    : []
+
+  return {
+    version: 1,
+    weights,
+    rules,
+    updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : undefined,
+    updatedBy: typeof raw.updatedBy === 'string' ? raw.updatedBy : undefined,
+    auditLog,
+  }
+}
+
+export function normalizeRaidReadinessState(
+  raw?: Partial<StoredRaidReadinessState> | null,
+): StoredRaidReadinessState {
+  if (!raw || typeof raw !== 'object') return createDefaultRaidReadinessState()
+  return {
+    config: normalizeReadinessConfig(raw.config),
+    snapshots: raw.snapshots && typeof raw.snapshots === 'object' ? { ...raw.snapshots } : {},
+    lastFullScanAt: typeof raw.lastFullScanAt === 'string' ? raw.lastFullScanAt : null,
+    lastFullScanBy: typeof raw.lastFullScanBy === 'string' ? raw.lastFullScanBy : null,
+    lastFullScanSource:
+      raw.lastFullScanSource === 'cron' || raw.lastFullScanSource === 'manual'
+        ? raw.lastFullScanSource
+        : null,
+  }
+}
+
+export function resolveSpecWeights(
+  config: ReadinessConfig,
+  wowClass: WowClass,
+  spec: string,
+): SpecStatWeights {
+  const exactKey = specWeightKey(wowClass, spec)
+  if (config.weights[exactKey]) return config.weights[exactKey]
+
+  const clean = spec.trim().toLowerCase()
+  const classEntries = Object.values(config.weights).filter((w) => w.wowClass === wowClass)
+  const fuzzy = classEntries.find(
+    (w) => w.spec.toLowerCase() === clean || w.spec.toLowerCase().includes(clean) || clean.includes(w.spec.toLowerCase()),
+  )
+  if (fuzzy) return fuzzy
+
+  // Map Feral aliases
+  if (wowClass === 'Druid' && clean.includes('feral')) {
+    const target = clean.includes('tank') || clean.includes('bear') ? 'Feral Tank' : 'Feral DPS'
+    if (config.weights[specWeightKey('Druid', target)]) {
+      return config.weights[specWeightKey('Druid', target)]
+    }
+  }
+
+  const firstSpec = CLASS_SPECS[wowClass]?.[0]?.label
+  if (firstSpec && config.weights[specWeightKey(wowClass, firstSpec)]) {
+    return config.weights[specWeightKey(wowClass, firstSpec)]
+  }
+  return classEntries[0] || Object.values(config.weights)[0]
+}
+
+function isTwoHandWeapon(item?: ParsedArmoryGearItem | null): boolean {
+  if (!item?.inventoryType) return false
+  const t = item.inventoryType.toUpperCase()
+  return t === 'TWOHWEAPON' || t === 'TWO_HAND' || t === '2HWEAPON'
+}
+
+function isEnchantableOffhand(item?: ParsedArmoryGearItem | null): boolean {
+  if (!item) return false
+  const t = (item.inventoryType || '').toUpperCase()
+  // Shields and Offhand Weapons can be enchanted; caster "Held in Off-hand" (HOLDABLE) cannot be enchanted in Classic/Forever
+  return t === 'SHIELD' || t === 'WEAPON' || t === 'WEAPONOFFHAND' || t === 'ONEHAND'
+}
+
+function hasRangedSlotExpected(wowClass: WowClass): boolean {
+  // All classes in Classic/Forever have a ranged/wand/relic slot (Hunter bow, War/Rog bow/thrown, Caster wand, Pal/Sha/Druid relic)
+  return Boolean(wowClass)
+}
+
+function effectiveSpellPowerForSpec(stats: GearItemStats, weights: SpecStatWeights): number {
+  let sp = stats.sp || 0
+  if (stats.schoolSp && weights.schools && weights.schools.length > 0) {
+    let bestSchool = 0
+    for (const sc of weights.schools) {
+      const val = stats.schoolSp[sc] || 0
+      if (val > bestSchool) bestSchool = val
+    }
+    sp += bestSchool
+  }
+  return sp
+}
+
+function effectiveApForSpec(stats: GearItemStats, weights: SpecStatWeights): number {
+  const baseAp = stats.ap || 0
+  const rangedAp = stats.rangedAp || 0
+  if (weights.wowClass === 'Hunter') {
+    return baseAp + rangedAp
+  }
+  return baseAp
+}
+
+function calculateItemBaseEp(
+  stats: GearItemStats,
+  weights: SpecStatWeights,
+): number {
+  const sp = effectiveSpellPowerForSpec(stats, weights)
+  const ap = effectiveApForSpec(stats, weights)
+  const heal = stats.heal || 0
+
+  // Avoid double counting generic SP + Heal on healers if both are present separately:
+  // In Forever, pure Spell Power items have `sp`, pure Healing items have `heal`.
+  const ep =
+    (stats.str || 0) * weights.str +
+    (stats.agi || 0) * weights.agi +
+    (stats.int || 0) * weights.int +
+    (stats.stam || 0) * weights.stam +
+    (stats.spirit || 0) * weights.spirit +
+    ap * weights.ap +
+    sp * weights.sp +
+    heal * weights.heal +
+    (stats.mp5 || 0) * weights.mp5 +
+    (stats.critRating || 0) * weights.crit +
+    (stats.hasteRating || 0) * weights.haste +
+    (stats.armor || 0) * weights.armor +
+    (stats.blockValue || 0) * weights.blockValue
+
+  return ep
+}
+
+export function evaluateCharacterReadiness(input: {
+  username: string
+  characterName: string
+  slug: string
+  armoryUrl: string
+  wowClass: WowClass
+  spec: string
+  offSpec?: string | null
+  level?: number | null
+  snapshot: StoredReadinessSnapshot | null
+  config: ReadinessConfig
+}): EvaluatedReadinessRow {
+  const { username, characterName, slug, armoryUrl, wowClass, spec, offSpec, snapshot, config } = input
+  const weights = resolveSpecWeights(config, wowClass, spec)
+  const rules = config.rules
+  const thresholds = rules.roleThresholds[weights.roleGroup]
+
+  if (!snapshot || !snapshot.found) {
+    return {
+      username,
+      characterName,
+      slug,
+      armoryUrl,
+      avatarUrl: snapshot?.avatarUrl || null,
+      wowClass,
+      spec,
+      offSpec: offSpec || null,
+      roleGroup: weights.roleGroup,
+      level: input.level ?? snapshot?.level ?? null,
+      armoryActiveSpec: snapshot?.armoryActiveSpec || null,
+      specMismatch: false,
+      scannedAt: snapshot?.scannedAt || null,
+      armoryLastUpdated: snapshot?.armoryLastUpdated || null,
+      status: 'UNSCANNED',
+      epScore: 0,
+      epReadyTarget: thresholds.readyMinEp,
+      epWarnTarget: thresholds.warnMinEp,
+      epPercentOfTarget: 0,
+      avgItemLevel: null,
+      avgReqLevel: null,
+      qualityCounts: { legendary: 0, epic: 0, rare: 0, uncommon: 0, common: 0 },
+      emptySlotCount: 0,
+      totals: {
+        str: 0, agi: 0, int: 0, stam: 0, spirit: 0,
+        ap: 0, sp: 0, heal: 0, mp5: 0,
+        hitRating: 0, critRating: 0, hasteRating: 0, expRating: 0, defRating: 0,
+        armor: 0, blockValue: 0,
+      },
+      hit: {
+        rating: 0,
+        percent: 0,
+        capPercent: weights.hitCapPct,
+        diffPercent: -weights.hitCapPct,
+        status: weights.hitCapPct > 0 ? 'missing' : 'na',
+      },
+      expertise: {
+        rating: 0,
+        percent: 0,
+        capPercent: weights.expCapPct,
+        diffPercent: -weights.expCapPct,
+        status: weights.expCapPct > 0 ? 'missing' : 'na',
+      },
+      defense: {
+        rating: 0,
+        bonusSkill: 0,
+        capSkill: weights.defCapSkill,
+        status: weights.defCapSkill > 0 ? 'missing' : 'na',
+      },
+      enchants: { requiredCount: 0, presentCount: 0, missingCount: 0, missingSlots: [] },
+      flags: [],
+      quickTip: 'Henüz Armory ekipman taraması yapılmadı.',
+      slots: [],
+      statSummary: null,
+    }
+  }
+
+  const level = snapshot.level ?? input.level ?? null
+  const mainWeapon = snapshot.gear.weapon || null
+  const usingTwoHand = isTwoHandWeapon(mainWeapon)
+  const reqEnchantSet = new Set<EnchantableSlotKey>(rules.requiredEnchantSlots)
+
+  const totals = {
+    str: 0,
+    agi: 0,
+    int: 0,
+    stam: 0,
+    spirit: 0,
+    ap: 0,
+    sp: 0,
+    heal: 0,
+    mp5: 0,
+    hitRating: 0,
+    critRating: 0,
+    hasteRating: 0,
+    expRating: 0,
+    defRating: 0,
+    armor: 0,
+    blockValue: 0,
+  }
+
+  const qualityCounts = { legendary: 0, epic: 0, rare: 0, uncommon: 0, common: 0 }
+  const itemLevels: number[] = []
+  const reqLevels: number[] = []
+  const missingEnchantSlots: Array<{ slot: EnchantableSlotKey; label: string; itemName: string }> = []
+  let requiredEnchantCount = 0
+  let presentEnchantCount = 0
+  let emptySlotCount = 0
+  let nonCapEp = 0
+
+  const allCombatSlots = Object.keys(COMBAT_SLOT_LABELS) as CombatSlotKey[]
+  const slots: EvaluatedSlotDetail[] = []
+
+  for (const slot of allCombatSlots) {
+    const item = snapshot.gear[slot] || null
+
+    if (slot === 'offhand' && usingTwoHand && !item) {
+      // 2H weapon legitimately occupies offhand — skip as not empty
+      continue
+    }
+
+    if (!item) {
+      if (slot === 'ranged' && !hasRangedSlotExpected(wowClass)) continue
+      emptySlotCount += 1
+      slots.push({
+        slot,
+        slotLabel: COMBAT_SLOT_LABELS[slot],
+        item: null,
+        epContribution: 0,
+        enchantRequired: false,
+        hasPermanentEnchant: false,
+        enchantText: null,
+        isEmptyViolation: true,
+        isLowQuality: false,
+      })
+      continue
+    }
+
+    // Quality counters
+    if (item.quality === 'LEGENDARY') qualityCounts.legendary += 1
+    else if (item.quality === 'EPIC') qualityCounts.epic += 1
+    else if (item.quality === 'RARE') qualityCounts.rare += 1
+    else if (item.quality === 'UNCOMMON') qualityCounts.uncommon += 1
+    else qualityCounts.common += 1
+
+    if (typeof item.itemLevel === 'number' && item.itemLevel > 0) itemLevels.push(item.itemLevel)
+    if (typeof item.reqLevel === 'number' && item.reqLevel > 0) reqLevels.push(item.reqLevel)
+
+    const st = item.stats || {}
+    const sp = effectiveSpellPowerForSpec(st, weights)
+    const ap = effectiveApForSpec(st, weights)
+    const itemArmor = st.armor ?? item.armor ?? 0
+
+    totals.str += st.str || 0
+    totals.agi += st.agi || 0
+    totals.int += st.int || 0
+    totals.stam += st.stam || 0
+    totals.spirit += st.spirit || 0
+    totals.ap += ap
+    totals.sp += sp
+    totals.heal += st.heal || 0
+    totals.mp5 += st.mp5 || 0
+    totals.hitRating += st.hitRating || 0
+    totals.critRating += st.critRating || 0
+    totals.hasteRating += st.hasteRating || 0
+    totals.expRating += st.expRating || 0
+    totals.defRating += st.defRating || 0
+    totals.armor += itemArmor
+    totals.blockValue += st.blockValue || 0
+
+    const itemBaseEp = calculateItemBaseEp({ ...st, armor: itemArmor }, weights)
+    nonCapEp += itemBaseEp
+
+    // Rough per-item display EP (uses pre-cap rating weights for intuitive per-slot inspection)
+    const itemDisplayEp = Math.round(
+      itemBaseEp +
+        (st.hitRating || 0) * weights.hitPre +
+        (st.expRating || 0) * weights.expPre +
+        (st.defRating || 0) * weights.defPre,
+    )
+
+    // Enchant check
+    let enchantRequired = false
+    if (reqEnchantSet.has(slot as EnchantableSlotKey)) {
+      if (slot === 'offhand') {
+        enchantRequired = isEnchantableOffhand(item)
+      } else {
+        enchantRequired = true
+      }
+    }
+    const hasPermanentEnchant = Array.isArray(item.permanentEnchants) && item.permanentEnchants.length > 0
+    if (enchantRequired) {
+      requiredEnchantCount += 1
+      if (hasPermanentEnchant) {
+        presentEnchantCount += 1
+      } else {
+        missingEnchantSlots.push({
+          slot: slot as EnchantableSlotKey,
+          label: COMBAT_SLOT_LABELS[slot],
+          itemName: item.name,
+        })
+      }
+    }
+
+    slots.push({
+      slot,
+      slotLabel: COMBAT_SLOT_LABELS[slot],
+      item,
+      epContribution: itemDisplayEp,
+      enchantRequired,
+      hasPermanentEnchant,
+      enchantText: item.permanentEnchants?.[0] || null,
+      isEmptyViolation: false,
+      isLowQuality: item.quality === 'UNCOMMON' || item.quality === 'COMMON' || item.quality === 'POOR',
+    })
+  }
+
+  // Add active set bonus stats
+  for (const bonus of snapshot.activeSetBonuses || []) {
+    const st = bonus.stats || {}
+    const sp = effectiveSpellPowerForSpec(st, weights)
+    const ap = effectiveApForSpec(st, weights)
+    totals.str += st.str || 0
+    totals.agi += st.agi || 0
+    totals.int += st.int || 0
+    totals.stam += st.stam || 0
+    totals.spirit += st.spirit || 0
+    totals.ap += ap
+    totals.sp += sp
+    totals.heal += st.heal || 0
+    totals.mp5 += st.mp5 || 0
+    totals.hitRating += st.hitRating || 0
+    totals.critRating += st.critRating || 0
+    totals.hasteRating += st.hasteRating || 0
+    totals.expRating += st.expRating || 0
+    totals.defRating += st.defRating || 0
+    totals.armor += st.armor || 0
+    totals.blockValue += st.blockValue || 0
+    nonCapEp += calculateItemBaseEp(st, weights)
+  }
+
+  // Piecewise Pre-Cap + Post-Cap EP calculation (prevents overcap stat inflation!)
+  const hitCapRating = weights.hitCapPct * FOREVER_RATING_CONVERSIONS.hitRatingPerPercent
+  const hitUnder = hitCapRating > 0 ? Math.min(totals.hitRating, hitCapRating) : 0
+  const hitOver = hitCapRating > 0 ? Math.max(0, totals.hitRating - hitCapRating) : totals.hitRating
+  const hitEp = hitUnder * weights.hitPre + hitOver * weights.hitPost
+
+  const expCapRating = weights.expCapPct * FOREVER_RATING_CONVERSIONS.expertiseRatingPerPercent
+  const expUnder = expCapRating > 0 ? Math.min(totals.expRating, expCapRating) : 0
+  const expOver = expCapRating > 0 ? Math.max(0, totals.expRating - expCapRating) : totals.expRating
+  const expEp = expUnder * weights.expPre + expOver * weights.expPost
+
+  const defCapRating = weights.defCapSkill * FOREVER_RATING_CONVERSIONS.defenseRatingPerSkill
+  const defUnder = defCapRating > 0 ? Math.min(totals.defRating, defCapRating) : 0
+  const defOver = defCapRating > 0 ? Math.max(0, totals.defRating - defCapRating) : totals.defRating
+  const defEp = defUnder * weights.defPre + defOver * weights.defPost
+
+  const epScore = Math.max(0, Math.round(nonCapEp + hitEp + expEp + defEp))
+
+  // Cap evaluations
+  const hitPercent = Math.round((totals.hitRating / FOREVER_RATING_CONVERSIONS.hitRatingPerPercent) * 10) / 10
+  const hitDiff = Math.round((hitPercent - weights.hitCapPct) * 10) / 10
+  let hitStatus: CapStatus = 'na'
+  if (weights.hitCapPct > 0) {
+    if (hitPercent < weights.hitCapPct - rules.hitMissingTolerancePct) hitStatus = 'missing'
+    else if (hitPercent > weights.hitCapPct + rules.overcapWarnTolerancePct) hitStatus = 'overcap'
+    else hitStatus = 'ok'
+  }
+
+  const expPercent =
+    Math.round((totals.expRating / FOREVER_RATING_CONVERSIONS.expertiseRatingPerPercent) * 10) / 10
+  const expDiff = Math.round((expPercent - weights.expCapPct) * 10) / 10
+  let expStatus: CapStatus = 'na'
+  if (weights.expCapPct > 0) {
+    if (expPercent < weights.expCapPct - rules.expMissingTolerancePct) expStatus = 'missing'
+    else if (expPercent > weights.expCapPct + rules.overcapWarnTolerancePct) expStatus = 'overcap'
+    else expStatus = 'ok'
+  }
+
+  const defBonusSkill = Math.round(totals.defRating / FOREVER_RATING_CONVERSIONS.defenseRatingPerSkill)
+  let defStatus: CapStatus = 'na'
+  if (weights.defCapSkill > 0) {
+    if (defBonusSkill < weights.defCapSkill - 10) defStatus = 'missing'
+    else if (defBonusSkill > weights.defCapSkill + 25) defStatus = 'overcap'
+    else defStatus = 'ok'
+  }
+
+  // Spec mismatch check against Armory active spec
+  const armorySpecClean = (snapshot.armoryActiveSpec || '').trim().toLowerCase()
+  const targetSpecClean = spec.trim().toLowerCase()
+  const specMismatch = Boolean(
+    armorySpecClean &&
+      targetSpecClean &&
+      armorySpecClean !== targetSpecClean &&
+      !(armorySpecClean.includes('feral') && targetSpecClean.includes('feral')),
+  )
+
+  // Flags & Status classification
+  const flags: ReadinessFlag[] = []
+  let hasRedBlocker = false
+  let hasYellowIssue = false
+
+  if (level !== null && level < rules.minLevel) {
+    flags.push({ code: 'LOW_LEVEL', label: `Lv${level} (<${rules.minLevel})`, severity: 'error' })
+    hasRedBlocker = true
+  }
+
+  if (epScore < thresholds.warnMinEp) {
+    flags.push({ code: 'LOW_EP', label: `Düşük EP (<${thresholds.warnMinEp})`, severity: 'error' })
+    hasRedBlocker = true
+  } else if (epScore < thresholds.readyMinEp) {
+    flags.push({ code: 'LOW_EP', label: `EP Hedef Altı (<${thresholds.readyMinEp})`, severity: 'warn' })
+    hasYellowIssue = true
+  }
+
+  if (emptySlotCount > 0) {
+    flags.push({
+      code: 'EMPTY_SLOT',
+      label: `${emptySlotCount} Boş Slot`,
+      severity: emptySlotCount >= 2 ? 'error' : 'warn',
+    })
+    if (emptySlotCount >= 2) hasRedBlocker = true
+    else hasYellowIssue = true
+  }
+
+  if (hitStatus === 'missing') {
+    const gap = Math.abs(hitDiff)
+    flags.push({
+      code: 'HIT_MISSING',
+      label: `Hit -%${gap.toFixed(1)}`,
+      severity: gap >= 3 ? 'error' : 'warn',
+    })
+    if (gap >= 4 && weights.roleGroup !== 'TANK') hasRedBlocker = true
+    else hasYellowIssue = true
+  } else if (hitStatus === 'overcap') {
+    flags.push({ code: 'HIT_OVERCAP', label: `Hit +%${hitDiff.toFixed(1)} Overcap`, severity: 'info' })
+  }
+
+  if (expStatus === 'missing') {
+    const gap = Math.abs(expDiff)
+    flags.push({
+      code: 'EXP_MISSING',
+      label: `Exp -%${gap.toFixed(1)}`,
+      severity: 'warn',
+    })
+    hasYellowIssue = true
+  } else if (expStatus === 'overcap') {
+    flags.push({ code: 'EXP_OVERCAP', label: `Exp +%${expDiff.toFixed(1)} Overcap`, severity: 'info' })
+  }
+
+  if (defStatus === 'missing') {
+    flags.push({
+      code: 'DEF_MISSING',
+      label: `Def ${defBonusSkill}/${weights.defCapSkill}`,
+      severity: 'warn',
+    })
+    hasYellowIssue = true
+  }
+
+  const missingEnchantCount = missingEnchantSlots.length
+  if (missingEnchantCount > rules.maxMissingEnchantsForWarn) {
+    flags.push({
+      code: 'ENCHANT_MISSING',
+      label: `${missingEnchantCount} Enchant Eksik`,
+      severity: 'error',
+    })
+    hasRedBlocker = true
+  } else if (missingEnchantCount > rules.maxMissingEnchantsForReady) {
+    flags.push({
+      code: 'ENCHANT_MISSING',
+      label: `${missingEnchantCount} Enchant Eksik`,
+      severity: 'warn',
+    })
+    hasYellowIssue = true
+  }
+
+  const lowQCount = qualityCounts.uncommon + qualityCounts.common
+  if (rules.warnOnUncommonSlots && lowQCount > 0) {
+    flags.push({
+      code: 'LOW_QUALITY',
+      label: `${lowQCount} Yeşil/Düşük`,
+      severity: lowQCount >= 4 ? 'warn' : 'info',
+    })
+    if (lowQCount >= 4) hasYellowIssue = true
+  }
+
+  if (specMismatch) {
+    flags.push({
+      code: 'SPEC_MISMATCH',
+      label: `Armory: ${snapshot.armoryActiveSpec}`,
+      severity: 'info',
+    })
+  }
+
+  const status: ReadinessStatus = hasRedBlocker ? 'NOT_READY' : hasYellowIssue ? 'WARNING' : 'READY'
+
+  // Actionable quick tip
+  let quickTip: string | null = null
+  if (level !== null && level < rules.minLevel) {
+    quickTip = `Karakter şu an Lv${level} — Raid öncesi Lv${rules.minLevel} gerekli.`
+  } else if (emptySlotCount > 0) {
+    const emptyNames = slots.filter((s) => s.isEmptyViolation).map((s) => s.slotLabel)
+    quickTip = `Boş slotları doldur: ${emptyNames.join(', ')}.`
+  } else if (missingEnchantCount > 0) {
+    quickTip = `Eksik zorunlu enchant'ları bas: ${missingEnchantSlots
+      .slice(0, 3)
+      .map((e) => e.label)
+      .join(', ')}${missingEnchantCount > 3 ? ` (+${missingEnchantCount - 3})` : ''}.`
+  } else if (hitStatus === 'missing') {
+    quickTip = `Hit cap için +%${Math.abs(hitDiff).toFixed(1)} (${Math.ceil(
+      Math.abs(hitDiff) * FOREVER_RATING_CONVERSIONS.hitRatingPerPercent,
+    )} rating) daha gerekiyor.`
+  } else if (hitStatus === 'overcap') {
+    quickTip = `Hit cap +%${hitDiff.toFixed(1)} aşılmış; fazla Hit yerine Crit/Haste/SP tercih edilebilir.`
+  } else if (expStatus === 'missing') {
+    quickTip = `Expertise cap için +%${Math.abs(expDiff).toFixed(1)} daha gerekiyor.`
+  } else if (lowQCount > 0) {
+    quickTip = `${lowQCount} adet yeşil/düşük kalite eşyayı Pre-Raid Mavi/Epic ile yükselt.`
+  } else {
+    quickTip = 'Raid standartlarını karşılıyor!'
+  }
+
+  const avgItemLevel =
+    itemLevels.length > 0
+      ? Math.round((itemLevels.reduce((a, b) => a + b, 0) / itemLevels.length) * 10) / 10
+      : null
+  const avgReqLevel =
+    reqLevels.length > 0
+      ? Math.round((reqLevels.reduce((a, b) => a + b, 0) / reqLevels.length) * 10) / 10
+      : null
+
+  return {
+    username,
+    characterName,
+    slug,
+    armoryUrl,
+    avatarUrl: snapshot.avatarUrl,
+    wowClass,
+    spec,
+    offSpec: offSpec || snapshot.armoryOffSpec || null,
+    roleGroup: weights.roleGroup,
+    level,
+    armoryActiveSpec: snapshot.armoryActiveSpec,
+    specMismatch,
+    scannedAt: snapshot.scannedAt,
+    armoryLastUpdated: snapshot.armoryLastUpdated,
+    status,
+    epScore,
+    epReadyTarget: thresholds.readyMinEp,
+    epWarnTarget: thresholds.warnMinEp,
+    epPercentOfTarget: thresholds.readyMinEp > 0 ? Math.min(200, Math.round((epScore / thresholds.readyMinEp) * 100)) : 100,
+    avgItemLevel,
+    avgReqLevel,
+    qualityCounts,
+    emptySlotCount,
+    totals,
+    hit: {
+      rating: totals.hitRating,
+      percent: hitPercent,
+      capPercent: weights.hitCapPct,
+      diffPercent: hitDiff,
+      status: hitStatus,
+    },
+    expertise: {
+      rating: totals.expRating,
+      percent: expPercent,
+      capPercent: weights.expCapPct,
+      diffPercent: expDiff,
+      status: expStatus,
+    },
+    defense: {
+      rating: totals.defRating,
+      bonusSkill: defBonusSkill,
+      capSkill: weights.defCapSkill,
+      status: defStatus,
+    },
+    enchants: {
+      requiredCount: requiredEnchantCount,
+      presentCount: presentEnchantCount,
+      missingCount: missingEnchantCount,
+      missingSlots: missingEnchantSlots,
+    },
+    flags,
+    quickTip,
+    slots,
+    statSummary: snapshot.statSummary,
+  }
+}
+
+export function toCompactReadinessBadge(row: EvaluatedReadinessRow): CompactReadinessBadgeData {
+  return {
+    username: row.username,
+    slug: row.slug,
+    spec: row.spec,
+    roleGroup: row.roleGroup,
+    epScore: row.epScore,
+    epReadyTarget: row.epReadyTarget,
+    status: row.status,
+    level: row.level,
+    armoryActiveSpec: row.armoryActiveSpec,
+    avgItemLevel: row.avgItemLevel,
+    avgReqLevel: row.avgReqLevel,
+    epicCount: row.qualityCounts.epic + row.qualityCounts.legendary,
+    rareCount: row.qualityCounts.rare,
+    uncommonCount: row.qualityCounts.uncommon + row.qualityCounts.common,
+    hitPercent: row.hit.percent,
+    hitCapPercent: row.hit.capPercent,
+    hitStatus: row.hit.status,
+    expPercent: row.expertise.percent,
+    expCapPercent: row.expertise.capPercent,
+    expStatus: row.expertise.status,
+    missingEnchantCount: row.enchants.missingCount,
+    missingEnchantLabels: row.enchants.missingSlots.map((m) => m.label),
+    flags: row.flags,
+    quickTip: row.quickTip,
+    scannedAt: row.scannedAt,
+  }
+}

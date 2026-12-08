@@ -428,6 +428,7 @@ export function AdminDashboardView() {
     await updatePublicModules(
       {
         raidSignup: openAll,
+        raidReadiness: openAll,
         loot: openAll,
         attendance: openAll,
         roadmap: openAll,
@@ -1596,10 +1597,11 @@ interface AdminMainChangeRequestDto {
             Kapalı olan üye modülleri sol menüde yalnızca <strong>GM ve Officerlar</strong> tarafından görülür. Açtığınız modüller yalnızca giriş yapmış TURX guild üyelerine görünür (Road Map herkese açıktır).
           </p>
 
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
             {(
               [
                 ['raidSignup', 'Raid Kayıt', 'İmza takvimi, çoklu roster ve konfirmasyon'],
+                ['raidReadiness', 'Raid Hazırlık', 'Armory EP puanı, cap, enchant ve katsayı matrisi'],
                 ['loot', 'Loot Sistemi', 'Şeffaf öncelik sıraları, BoE ve BoP tarifler'],
                 ['attendance', 'Devam Takibi', 'Puan sıralaması ve 1 Ocak 40-Man hedefi'],
                 ['bank', 'Guild Bank', 'Malzeme talebi ve lonca banka defteri'],

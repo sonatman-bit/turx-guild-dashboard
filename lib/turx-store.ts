@@ -14,6 +14,11 @@ import {
   normalizeRaidSystemStore,
   type RaidSystemStore,
 } from '@/lib/raid-loot-system'
+import {
+  createDefaultRaidReadinessState,
+  normalizeRaidReadinessState,
+  type StoredRaidReadinessState,
+} from '@/lib/raid-readiness'
 import { normalizeSiteCopy } from '@/lib/site-copy'
 import { GM_EMAIL, isGuildMasterEmail, isGuildMasterRole, type GuildRank } from '@/lib/turx-identity'
 
@@ -213,6 +218,7 @@ export type GuildStore = {
   anonymousMessages?: StoredAnonymousMessage[]
   deletedAnonymousMessageIds?: Record<string, string>
   raidSystem?: RaidSystemStore
+  raidReadiness?: StoredRaidReadinessState | null
   armoryAudit?: StoredArmoryAuditState | null
   armoryRankMappings?: ArmoryRankMapping[]
   progressTracker?: GuildProgressTrackerState | null
@@ -255,6 +261,7 @@ export function emptyStore(): GuildStore {
     anonymousMessages: [],
     deletedAnonymousMessageIds: {},
     raidSystem: defaultRaidSystemStore(),
+    raidReadiness: createDefaultRaidReadinessState(),
     armoryAudit: null,
     armoryRankMappings: DEFAULT_ARMORY_RANK_MAPPINGS.map((m) => ({ ...m })),
     progressTracker: null,
@@ -318,6 +325,7 @@ function normalizeStore(data: Partial<GuildStore> | null | undefined): GuildStor
         ? { ...data.deletedAnonymousMessageIds }
         : {},
     raidSystem: normalizeRaidSystemStore(data.raidSystem),
+    raidReadiness: normalizeRaidReadinessState(data.raidReadiness),
     armoryAudit,
     armoryRankMappings: normalizeArmoryRankMappings(data.armoryRankMappings),
     progressTracker: data.progressTracker ?? null,

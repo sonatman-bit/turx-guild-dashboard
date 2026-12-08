@@ -161,6 +161,7 @@ export type PointRules = {
 
 export type PublicModuleFlags = {
   raidSignup: boolean
+  raidReadiness: boolean
   loot: boolean
   attendance: boolean
   roadmap: boolean
@@ -1717,6 +1718,7 @@ export function defaultRaidSystemStore(): RaidSystemStore {
     settings: {
       publicModules: {
         raidSignup: false,
+        raidReadiness: false,
         loot: false,
         attendance: false,
         roadmap: false,
@@ -1789,6 +1791,7 @@ export function normalizeRaidSystemStore(raw?: Partial<RaidSystemStore> | null):
   const settings: RaidSystemSettings = {
     publicModules: {
       raidSignup: Boolean(rawSettings.publicModules?.raidSignup),
+      raidReadiness: Boolean(rawSettings.publicModules?.raidReadiness),
       loot: Boolean(rawSettings.publicModules?.loot),
       attendance: Boolean(rawSettings.publicModules?.attendance),
       roadmap: Boolean(rawSettings.publicModules?.roadmap),

@@ -1,6 +1,7 @@
 'use client'
 
 import {
+  Activity,
   Award,
   CalendarCheck,
   ClipboardList,
@@ -34,6 +35,7 @@ export type TabId =
   | 'applications'
   | 'strategy'
   | 'raid-signup'
+  | 'raid-readiness'
   | 'loot'
   | 'attendance'
   | 'roadmap'
@@ -59,6 +61,7 @@ export const NAV_ITEMS: {
   { id: 'strategy', label: 'Strateji Merkezi', short: 'Attunement & WeakAura', icon: ScrollText, section: 'public', moduleFlag: 'strategy' },
   { id: 'anonymous', label: 'Anonim Mesaj Kutusu', short: 'GM & Görevli', icon: MessageSquareLock, section: 'public' },
   { id: 'raid-signup', label: 'Raid Kayıt', short: 'Takvim & 4 Rol Panosu', icon: CalendarCheck, section: 'member', moduleFlag: 'raidSignup' },
+  { id: 'raid-readiness', label: 'Raid Hazırlık', short: 'EP, Cap & Enchant Analizi', icon: Activity, section: 'member', moduleFlag: 'raidReadiness' },
   { id: 'loot', label: 'Loot Sistemi', short: 'Öncelik & BoE/BoP', icon: Award, section: 'member', moduleFlag: 'loot' },
   { id: 'attendance', label: 'Devam Takibi', short: 'Puan & İlk 50 Raider', icon: ClipboardList, section: 'member', moduleFlag: 'attendance' },
   { id: 'bank', label: 'Guild Bank', short: 'Malzeme Talebi', icon: Coins, section: 'member', moduleFlag: 'bank' },
@@ -285,7 +288,7 @@ export function Sidebar({
   mobileOpen,
   onCloseMobile,
   navigationLocked = false,
-  publicModules = { raidSignup: false, loot: false, attendance: false, roadmap: false, bank: false, strategy: false },
+  publicModules = { raidSignup: false, raidReadiness: false, loot: false, attendance: false, roadmap: false, bank: false, strategy: false },
   unreadAnonymousCount = 0,
 }: {
   active: TabId

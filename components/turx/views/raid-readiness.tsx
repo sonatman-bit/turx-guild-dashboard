@@ -726,6 +726,9 @@ export function RaidReadinessView({
       }
 
       if (sortCol === 'ep') {
+        if (a.epPercentOfTarget !== b.epPercentOfTarget) {
+          return (a.epPercentOfTarget - b.epPercentOfTarget) * dir
+        }
         if (a.epScore !== b.epScore) return (a.epScore - b.epScore) * dir
         return a.characterName.localeCompare(b.characterName, 'tr')
       }
@@ -1546,27 +1549,36 @@ export function RaidReadinessView({
                             )}
                           </td>
 
-                          {/* EP Score */}
+                          {/* EP Score (Percentage Normalized in Main Table: >=100% Green, 70-99% Yellow, <70% Red) */}
                           <td className="px-3 py-3">
                             {row.status === 'UNSCANNED' ? (
                               <span className="text-muted-foreground/50">—</span>
                             ) : (
-                              <div className="w-28 space-y-1">
+                              <div
+                                className="w-24 space-y-1"
+                                title={`Ham EP: ${row.epScore.toLocaleString('tr-TR')} / ${row.epReadyTarget} Hedef`}
+                              >
                                 <div className="flex items-baseline justify-between gap-1">
-                                  <span className="font-mono text-sm font-bold text-gold tabular-nums">
-                                    {row.epScore.toLocaleString('tr-TR')}
-                                  </span>
-                                  <span className="text-[10px] text-muted-foreground">
-                                    /{row.epReadyTarget}
+                                  <span
+                                    className={cn(
+                                      'font-mono text-sm font-bold tabular-nums',
+                                      row.epPercentOfTarget >= 100
+                                        ? 'text-emerald-300'
+                                        : row.epPercentOfTarget >= 70
+                                          ? 'text-amber-300'
+                                          : 'text-rose-400',
+                                    )}
+                                  >
+                                    %{row.epPercentOfTarget}
                                   </span>
                                 </div>
                                 <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
                                   <div
                                     className={cn(
                                       'h-full rounded-full transition-all',
-                                      row.epScore >= row.epReadyTarget
+                                      row.epPercentOfTarget >= 100
                                         ? 'bg-emerald-400'
-                                        : row.epScore >= row.epWarnTarget
+                                        : row.epPercentOfTarget >= 70
                                           ? 'bg-amber-400'
                                           : 'bg-rose-500',
                                     )}

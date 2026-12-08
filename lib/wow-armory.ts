@@ -1,4 +1,5 @@
-import type { WowClass } from '@/lib/guild-data'
+import { CLASS_COLORS, type AllianceRace, type WowClass } from '@/lib/guild-data'
+import { CLASS_SPECS } from '@/lib/wow-specs'
 
 export const FOREVER_ARMORY_ORIGIN = 'https://worldofwarcraft.blizzard.com'
 export const FOREVER_ARMORY_REGION = 'eu'
@@ -18,6 +19,14 @@ export type ArmorySnapshot = {
   inTurxGuild: boolean
   characterClass: string | null
   characterRace: string | null
+  normalizedClass?: WowClass | null
+  normalizedRace?: AllianceRace | null
+  characterName?: string | null
+  characterSurname?: string | null
+  activeSpec?: string | null
+  offSpec?: string | null
+  isFeralAmbiguous?: boolean
+  professions?: string[]
   hasDrakefireAmulet?: boolean
 }
 
@@ -38,8 +47,109 @@ export type ArmoryVerificationResult = {
   guildSlug: string | null
   characterClass: string | null
   characterRace: string | null
+  normalizedClass?: WowClass | null
+  normalizedRace?: AllianceRace | null
+  characterName?: string | null
+  characterSurname?: string | null
+  activeSpec?: string | null
+  offSpec?: string | null
+  isFeralAmbiguous?: boolean
+  professions?: string[]
+  hasDrakefireAmulet?: boolean
   avatarUrl: string | null
   message: string
+}
+
+export function normalizeArmoryWowClass(raw?: string | null): WowClass | null {
+  const clean = (raw || '').trim().toLowerCase()
+  if (!clean) return null
+  for (const key of Object.keys(CLASS_COLORS) as WowClass[]) {
+    if (key.toLowerCase() === clean) return key
+  }
+  return null
+}
+
+export function normalizeArmoryAllianceRace(raw?: string | null): AllianceRace | null {
+  const clean = (raw || '').trim().toLowerCase()
+  if (!clean) return null
+  if (clean === 'human') return 'Human'
+  if (clean === 'dwarf') return 'Dwarf'
+  if (clean === 'night elf' || clean === 'night-elf' || clean === 'nightelf') return 'Night Elf'
+  if (clean === 'gnome') return 'Gnome'
+  if (clean.includes('skyborn')) return 'Skyborn'
+  return null
+}
+
+type ArmorySpecTree = {
+  id?: string
+  name?: string
+  active?: boolean
+  spentPoints?: number
+  talents?: Array<{ name?: string; rank?: number } | null>
+}
+
+function mapArmorySpecTree(
+  wowClass: WowClass,
+  tree: ArmorySpecTree,
+): { label: string; isFeralAmbiguous: boolean } | null {
+  const rawName = (tree.name || tree.id || '').trim().toLowerCase()
+  if (!rawName) return null
+
+  if (wowClass === 'Druid' && rawName.includes('feral')) {
+    const talentNames = (tree.talents || [])
+      .map((t) => (t?.name || '').toLowerCase())
+      .filter(Boolean)
+    const tankSignals = ['thick hide', 'feral instinct', 'survival of the fittest', 'dire bear', 'feral charge']
+    const dpsSignals = ['feline swiftness', 'savage fury', 'predatory strikes', 'shred', 'ferocious bite', 'blood frenzy']
+    const tankScore = tankSignals.filter((sig) => talentNames.some((n) => n.includes(sig))).length
+    const dpsScore = dpsSignals.filter((sig) => talentNames.some((n) => n.includes(sig))).length
+    return {
+      label: tankScore > dpsScore ? 'Feral Tank' : 'Feral DPS',
+      isFeralAmbiguous: true,
+    }
+  }
+
+  const specs = CLASS_SPECS[wowClass]
+  const exact = specs.find((s) => s.label.toLowerCase() === rawName)
+  if (exact) return { label: exact.label, isFeralAmbiguous: false }
+
+  const partial = specs.find(
+    (s) =>
+      rawName.includes(s.label.toLowerCase()) ||
+      s.label.toLowerCase().includes(rawName) ||
+      (rawName.includes('marksman') && s.label.toLowerCase().includes('marksman')),
+  )
+  if (partial) return { label: partial.label, isFeralAmbiguous: false }
+  return null
+}
+
+export function resolveArmorySpecs(
+  wowClass: WowClass | null,
+  specs?: ArmorySpecTree[] | null,
+): { activeSpec: string | null; offSpec: string | null; isFeralAmbiguous: boolean } {
+  if (!wowClass || !Array.isArray(specs) || specs.length === 0) {
+    return { activeSpec: null, offSpec: null, isFeralAmbiguous: false }
+  }
+
+  const activeTrees = specs
+    .filter((s) => s && s.active !== false && typeof s.spentPoints === 'number' && s.spentPoints > 0)
+    .sort((a, b) => (b.spentPoints || 0) - (a.spentPoints || 0))
+  const inactiveTrees = specs
+    .filter((s) => s && s.active === false && typeof s.spentPoints === 'number' && s.spentPoints > 0)
+    .sort((a, b) => (b.spentPoints || 0) - (a.spentPoints || 0))
+
+  const topActive = activeTrees[0] ? mapArmorySpecTree(wowClass, activeTrees[0]) : null
+  const topInactive = inactiveTrees[0] ? mapArmorySpecTree(wowClass, inactiveTrees[0]) : null
+  const offSpec =
+    topInactive && (!topActive || topInactive.label.toLowerCase() !== topActive.label.toLowerCase())
+      ? topInactive.label
+      : null
+
+  return {
+    activeSpec: topActive?.label || null,
+    offSpec,
+    isFeralAmbiguous: Boolean(topActive?.isFeralAmbiguous),
+  }
 }
 
 const CLASS_ICON_SLUG: Record<WowClass, string> = {
@@ -214,10 +324,16 @@ export function emptyArmory(firstName: string, lastName: string, wowClass: WowCl
 
 type CharacterState = {
   character?: {
+    name?: string
+    surname?: string
     level?: number
     avatar?: { url?: string }
     media?: Record<string, { url?: string } | undefined>
     gear?: Record<string, { id?: number; name?: string } | undefined>
+    specs?: ArmorySpecTree[]
+    professions?: {
+      primaries?: Array<{ name?: string } | null>
+    } | null
     guild?: {
       name?: string
       slug?: string
@@ -276,6 +392,14 @@ export function parseForeverCharacterHtml(
   | 'inTurxGuild'
   | 'characterClass'
   | 'characterRace'
+  | 'normalizedClass'
+  | 'normalizedRace'
+  | 'characterName'
+  | 'characterSurname'
+  | 'activeSpec'
+  | 'offSpec'
+  | 'isFeralAmbiguous'
+  | 'professions'
   | 'hasDrakefireAmulet'
 > | null {
   const marker = 'var characterProfileInitialState = '
@@ -301,6 +425,18 @@ export function parseForeverCharacterHtml(
         item?.id === 16309 ||
         (typeof item?.name === 'string' && item.name.toLowerCase().includes('drakefire amulet')),
     )
+    const characterClass = typeof character.class?.name === 'string' ? character.class.name : null
+    const characterRace = typeof character.race?.name === 'string' ? character.race.name : null
+    const normalizedClass = normalizeArmoryWowClass(characterClass)
+    const normalizedRace = normalizeArmoryAllianceRace(characterRace)
+    const specInfo = resolveArmorySpecs(normalizedClass, character.specs)
+    const professions = Array.isArray(character.professions?.primaries)
+      ? character.professions.primaries
+          .map((p) => (typeof p?.name === 'string' ? p.name.trim() : ''))
+          .filter(Boolean)
+          .slice(0, 2)
+      : []
+
     return {
       found: true,
       level: typeof character.level === 'number' ? character.level : null,
@@ -309,8 +445,17 @@ export function parseForeverCharacterHtml(
       guildName,
       guildSlug,
       inTurxGuild: isTurxGuildMatch(guildName, guildSlug),
-      characterClass: typeof character.class?.name === 'string' ? character.class.name : null,
-      characterRace: typeof character.race?.name === 'string' ? character.race.name : null,
+      characterClass,
+      characterRace,
+      normalizedClass,
+      normalizedRace,
+      characterName: typeof character.name === 'string' && character.name.trim() ? character.name.trim() : null,
+      characterSurname:
+        typeof character.surname === 'string' && character.surname.trim() ? character.surname.trim() : null,
+      activeSpec: specInfo.activeSpec,
+      offSpec: specInfo.offSpec,
+      isFeralAmbiguous: specInfo.isFeralAmbiguous,
+      professions,
       hasDrakefireAmulet,
     }
   } catch {
@@ -452,8 +597,17 @@ export async function verifyCharacterInTurxGuild(
         guildSlug: parsed.guildSlug || TURX_GUILD_SLUG,
         characterClass: parsed.characterClass,
         characterRace: parsed.characterRace,
+        normalizedClass: parsed.normalizedClass,
+        normalizedRace: parsed.normalizedRace,
+        characterName: parsed.characterName,
+        characterSurname: parsed.characterSurname,
+        activeSpec: parsed.activeSpec,
+        offSpec: parsed.offSpec,
+        isFeralAmbiguous: parsed.isFeralAmbiguous,
+        professions: parsed.professions,
+        hasDrakefireAmulet: parsed.hasDrakefireAmulet,
         avatarUrl: parsed.avatarUrl,
-        message: `${cleanFirst} ${cleanLast} (Level ${parsed.level ?? '?'}) TURX guild üyesi olarak WoW Armory'de doğrulandı!`,
+        message: `${parsed.characterName || cleanFirst} ${parsed.characterSurname || cleanLast} (Lv${parsed.level ?? '?'} ${parsed.normalizedRace || parsed.characterRace || ''} ${parsed.normalizedClass || parsed.characterClass || ''}) TURX guild üyesi olarak WoW Armory'de doğrulandı!`,
       }
     }
 
@@ -468,6 +622,15 @@ export async function verifyCharacterInTurxGuild(
         guildSlug: parsed.guildSlug,
         characterClass: parsed.characterClass,
         characterRace: parsed.characterRace,
+        normalizedClass: parsed.normalizedClass,
+        normalizedRace: parsed.normalizedRace,
+        characterName: parsed.characterName,
+        characterSurname: parsed.characterSurname,
+        activeSpec: parsed.activeSpec,
+        offSpec: parsed.offSpec,
+        isFeralAmbiguous: parsed.isFeralAmbiguous,
+        professions: parsed.professions,
+        hasDrakefireAmulet: parsed.hasDrakefireAmulet,
         avatarUrl: parsed.avatarUrl,
         message: `"${cleanFirst} ${cleanLast}" WoW Armory'de "${parsed.guildName}" guildinde görünüyor. Site kaydı için aktif olarak TURX guild listesinde yer alan main karakterinizi girmelisiniz.`,
       }
@@ -483,6 +646,15 @@ export async function verifyCharacterInTurxGuild(
       guildSlug: null,
       characterClass: parsed.characterClass,
       characterRace: parsed.characterRace,
+      normalizedClass: parsed.normalizedClass,
+      normalizedRace: parsed.normalizedRace,
+      characterName: parsed.characterName,
+      characterSurname: parsed.characterSurname,
+      activeSpec: parsed.activeSpec,
+      offSpec: parsed.offSpec,
+      isFeralAmbiguous: parsed.isFeralAmbiguous,
+      professions: parsed.professions,
+      hasDrakefireAmulet: parsed.hasDrakefireAmulet,
       avatarUrl: parsed.avatarUrl,
       message: `"${cleanFirst} ${cleanLast}" WoW Armory'de herhangi bir guild üyesi olarak görünmüyor. Site kaydı için TURX guildinde bulunan aktif main karakterinizi girmelisiniz.`,
     }

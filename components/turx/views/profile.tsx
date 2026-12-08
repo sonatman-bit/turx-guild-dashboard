@@ -976,6 +976,7 @@ export function ProfileView() {
   // WoW Armory live verification state
   const [armoryChecking, setArmoryChecking] = useState(false)
   const [armoryFeedback, setArmoryFeedback] = useState<ArmoryVerificationResult | null>(null)
+  const [armoryPrefill, setArmoryPrefill] = useState<ArmoryVerificationResult | null>(null)
 
   // Main character / Main Spec GM approval request state
   const [pendingMainChange, setPendingMainChange] = useState<MainChangeRequestDto | null>(null)
@@ -1003,9 +1004,9 @@ export function ProfileView() {
   const [newFirstName, setNewFirstName] = useState('')
   const [newLastName, setNewLastName] = useState('')
   const [newClass, setNewClass] = useState<WowClass>('Druid')
-  const [newRace, setNewRace] = useState(racesForClass('Druid')[0])
+  const [newRace, setNewRace] = useState<AllianceRace>(racesForClass('Druid')[0])
   const [newSpec, setNewSpec] = useState(CLASS_SPECS['Druid'][0].label)
-  const [newOffSpec, setNewOffSpec] = useState(CLASS_SPECS['Druid'][1]?.label || 'Yok')
+  const [newOffSpec, setNewOffSpec] = useState('Yok')
   const [newRole, setNewRole] = useState<ExtendedRole>(CLASS_SPECS['Druid'][0].role)
   const [prof1, setProf1] = useState('Yok')
   const [prof2, setProf2] = useState('Yok')
@@ -1028,10 +1029,95 @@ export function ProfileView() {
 
   const handleSpecChange = (specLabel: string) => {
     setNewSpec(specLabel)
+    if (newOffSpec === specLabel) {
+      setNewOffSpec('Yok')
+    }
     const found = CLASS_SPECS[newClass].find((s) => s.label === specLabel)
     if (found) {
       setNewRole(found.role)
     }
+  }
+
+  const applyArmoryPrefill = (res: ArmoryVerificationResult) => {
+    if (res.characterName) setNewFirstName(res.characterName)
+    if (res.characterSurname) setNewLastName(res.characterSurname)
+
+    const resolvedClass: WowClass = res.normalizedClass || newClass
+    setNewClass(resolvedClass)
+
+    const validRaces = racesForClass(resolvedClass)
+    const resolvedRace: AllianceRace =
+      res.normalizedRace && validRaces.includes(res.normalizedRace)
+        ? res.normalizedRace
+        : res.normalizedRace || validRaces[0]
+    setNewRace(resolvedRace)
+
+    const classSpecs = CLASS_SPECS[resolvedClass]
+    const resolvedSpec =
+      res.activeSpec && classSpecs.some((s) => s.label.toLowerCase() === res.activeSpec!.toLowerCase())
+        ? classSpecs.find((s) => s.label.toLowerCase() === res.activeSpec!.toLowerCase())!.label
+        : classSpecs[0].label
+    setNewSpec(resolvedSpec)
+    setNewRole(roleForWowSpec(resolvedClass, resolvedSpec))
+
+    const resolvedOffSpec =
+      res.offSpec &&
+      res.offSpec.toLowerCase() !== resolvedSpec.toLowerCase() &&
+      classSpecs.some((s) => s.label.toLowerCase() === res.offSpec!.toLowerCase())
+        ? classSpecs.find((s) => s.label.toLowerCase() === res.offSpec!.toLowerCase())!.label
+        : 'Yok'
+    setNewOffSpec(resolvedOffSpec)
+
+    if (Array.isArray(res.professions) && res.professions.length > 0) {
+      const p1 = PROFESSIONS.find((p) => p.toLowerCase() === res.professions![0]?.toLowerCase()) || 'Yok'
+      const p2 = PROFESSIONS.find((p) => p.toLowerCase() === res.professions![1]?.toLowerCase()) || 'Yok'
+      setProf1(p1)
+      setProf2(p2)
+    }
+    if (res.hasDrakefireAmulet) {
+      setAttOny(true)
+    }
+  }
+
+  const handleFetchArmoryForNewChar = async (requireTurxGuild: boolean) => {
+    const first = newFirstName.trim()
+    const last = newLastName.trim()
+    if (!first || !last) {
+      setShowStep1Errors(true)
+      toast({
+        variant: 'error',
+        title: 'Eksik Bilgi',
+        description: 'Lütfen önce karakterin adını ve soyadını girin.',
+      })
+      return null
+    }
+    const result = await verifyCharacterViaApi(first, last, newClass)
+    if (requireTurxGuild && !result.ok) {
+      setArmoryPrefill(null)
+      setShowStep1Errors(true)
+      toast({
+        variant: 'error',
+        title: 'TURX Armory Doğrulaması Başarısız',
+        description: result.message,
+      })
+      return null
+    }
+    if (!requireTurxGuild && !result.normalizedClass) {
+      toast({
+        variant: 'error',
+        title: 'Armory Bilgisi Bulunamadı',
+        description: result.message,
+      })
+      return null
+    }
+    applyArmoryPrefill(result)
+    setArmoryPrefill(result)
+    setShowStep1Errors(false)
+    toast({
+      title: 'WoW Armory Bilgileri Çekildi ✅',
+      description: `${result.characterName || first} ${result.characterSurname || last} — ${result.normalizedRace || result.characterRace || ''} ${result.normalizedClass || result.characterClass || ''}${result.activeSpec ? ` (${result.activeSpec})` : ''}`,
+    })
+    return result
   }
 
   const goToStep = (step: WizardStep) => {
@@ -1397,17 +1483,40 @@ export function ProfileView() {
       })
       return
     }
-    const nextChars = characters.map((c) =>
-      c.id === main.id
-        ? {
-            ...c,
-            armoryVerified: true,
-            armoryGuild: result.guildName || 'TURX',
-            armoryCheckedAt: new Date().toISOString(),
-            armoryLevel: result.level,
-          }
-        : c,
-    )
+    const nextChars = characters.map((c) => {
+      if (c.id !== main.id) return c
+      const healedClass: WowClass = result.normalizedClass || c.wowClass
+      const healedRace = result.normalizedRace || c.race
+      const validSpecs = CLASS_SPECS[healedClass]
+      const currentSpecValid = validSpecs.some((s) => s.label.toLowerCase() === (c.spec || '').toLowerCase())
+      const healedSpec = currentSpecValid
+        ? c.spec
+        : result.activeSpec || validSpecs[0].label
+      const currentOffValid =
+        c.offSpec &&
+        c.offSpec !== 'Yok' &&
+        c.offSpec.toLowerCase() !== healedSpec.toLowerCase() &&
+        validSpecs.some((s) => s.label.toLowerCase() === c.offSpec.toLowerCase())
+      const healedOffSpec = currentOffValid
+        ? c.offSpec
+        : result.offSpec && result.offSpec.toLowerCase() !== healedSpec.toLowerCase()
+          ? result.offSpec
+          : 'Yok'
+      return {
+        ...c,
+        firstName: result.characterName || c.firstName,
+        lastName: result.characterSurname || c.lastName,
+        wowClass: healedClass,
+        race: healedRace,
+        spec: healedSpec,
+        offSpec: healedOffSpec,
+        role: roleForWowSpec(healedClass, healedSpec),
+        armoryVerified: true,
+        armoryGuild: result.guildName || 'TURX',
+        armoryCheckedAt: new Date().toISOString(),
+        armoryLevel: result.level,
+      }
+    })
     setCharacters(nextChars)
     await persistGate(profile, nextChars, { forceArmoryCheck: true })
     toast({
@@ -1430,33 +1539,52 @@ export function ProfileView() {
     }
 
     const isFirstOrMain = characters.length === 0 || !characters.some((c) => c.isMain)
-    let armoryRes: ArmoryVerificationResult | null = null
+    const currentSlug = `${newFirstName.trim()}-${newLastName.trim()}`.normalize('NFC').toLowerCase()
+    const prefillMatches = Boolean(armoryPrefill?.ok && armoryPrefill.slug === currentSlug)
+    let armoryRes: ArmoryVerificationResult | null = prefillMatches ? armoryPrefill : null
 
-    if (isFirstOrMain) {
-      armoryRes = await verifyCharacterViaApi(newFirstName.trim(), newLastName.trim(), newClass)
-      if (!armoryRes.ok) {
-        setShowStep1Errors(true)
-        toast({
-          variant: 'error',
-          title: 'TURX Armory Doğrulaması Gerekli',
-          description: armoryRes.message,
-        })
-        return
-      }
+    if (isFirstOrMain && !armoryRes) {
+      // First step for Main character: fetch & verify from Armory and show the locked summary before final save
+      await handleFetchArmoryForNewChar(true)
+      return
     }
+
+    const resolvedClass: WowClass = armoryRes?.normalizedClass || newClass
+    const resolvedRace = armoryRes?.normalizedRace || newRace
+    const classSpecs = CLASS_SPECS[resolvedClass]
+    const resolvedSpec =
+      armoryRes?.activeSpec && !armoryRes.isFeralAmbiguous
+        ? armoryRes.activeSpec
+        : classSpecs.some((s) => s.label.toLowerCase() === newSpec.toLowerCase())
+          ? newSpec
+          : armoryRes?.activeSpec || classSpecs[0].label
+    const resolvedOffSpec =
+      armoryRes?.offSpec && armoryRes.offSpec.toLowerCase() !== resolvedSpec.toLowerCase()
+        ? armoryRes.offSpec
+        : newOffSpec !== 'Yok' &&
+            newOffSpec.toLowerCase() !== resolvedSpec.toLowerCase() &&
+            classSpecs.some((s) => s.label.toLowerCase() === newOffSpec.toLowerCase())
+          ? newOffSpec
+          : 'Yok'
+    const resolvedRole = roleForWowSpec(resolvedClass, resolvedSpec)
 
     const newChar: GuildCharacter = {
       id: Date.now().toString(),
-      firstName: newFirstName.trim(),
-      lastName: newLastName.trim(),
-      wowClass: newClass,
-      race: newRace,
-      spec: newSpec,
-      offSpec: newOffSpec,
-      role: newRole,
+      firstName: armoryRes?.characterName || newFirstName.trim(),
+      lastName: armoryRes?.characterSurname || newLastName.trim(),
+      wowClass: resolvedClass,
+      race: resolvedRace,
+      spec: resolvedSpec,
+      offSpec: resolvedOffSpec,
+      role: resolvedRole,
       isMain: isFirstOrMain,
       professions: [prof1, prof2],
-      attunements: { onyxia: attOny, mc: attMc, bwl: attBwl, naxx: attNaxx },
+      attunements: {
+        onyxia: attOny || Boolean(armoryRes?.hasDrakefireAmulet),
+        mc: attMc,
+        bwl: attBwl,
+        naxx: attNaxx,
+      },
       ...(armoryRes?.ok
         ? {
             armoryVerified: true,
@@ -1471,6 +1599,8 @@ export function ProfileView() {
     setCharacters(nextCharacters)
     setNewFirstName('')
     setNewLastName('')
+    setNewOffSpec('Yok')
+    setArmoryPrefill(null)
     setProf1('Yok')
     setProf2('Yok')
     setAttOny(false)
@@ -1686,6 +1816,7 @@ export function ProfileView() {
 
     // Verified Main character name or Main Spec changes require GM/Officer approval
     if (isVerifiedMain && (nameChanged || specChanged)) {
+      let verifiedNewMainArmory: ArmoryVerificationResult | null = null
       if (nameChanged) {
         const armoryRes = await verifyCharacterViaApi(first, last, target.wowClass)
         if (!armoryRes.ok) {
@@ -1696,11 +1827,29 @@ export function ProfileView() {
           })
           return
         }
+        verifiedNewMainArmory = armoryRes
       }
 
-      // Check if any non-critical fields also changed so we can persist them right away
+      const nextReqClass: WowClass = verifiedNewMainArmory?.normalizedClass || target.wowClass
+      const nextReqRace = verifiedNewMainArmory?.normalizedRace || target.race
+      const validSpecsForReqClass = CLASS_SPECS[nextReqClass]
+      const nextReqSpec =
+        nameChanged && verifiedNewMainArmory?.activeSpec
+          ? verifiedNewMainArmory.activeSpec
+          : validSpecsForReqClass.some((s) => s.label.toLowerCase() === editSpec.toLowerCase())
+            ? editSpec
+            : verifiedNewMainArmory?.activeSpec || validSpecsForReqClass[0].label
+      const nextReqOffSpec =
+        nameChanged && verifiedNewMainArmory?.offSpec && verifiedNewMainArmory.offSpec.toLowerCase() !== nextReqSpec.toLowerCase()
+          ? verifiedNewMainArmory.offSpec
+          : editOffSpec !== 'Yok' &&
+              editOffSpec.toLowerCase() !== nextReqSpec.toLowerCase() &&
+              validSpecsForReqClass.some((s) => s.label.toLowerCase() === editOffSpec.toLowerCase())
+            ? editOffSpec
+            : 'Yok'
+
+      // Check if any non-critical fields also changed so we can persist them right away (never touch verified Main race)
       const nonCriticalChanged =
-        editRace !== target.race ||
         editOffSpec !== target.offSpec ||
         editProf1 !== (target.professions?.[0] || 'Yok') ||
         editProf2 !== (target.professions?.[1] || 'Yok') ||
@@ -1714,7 +1863,6 @@ export function ProfileView() {
             char.id === id
               ? {
                   ...char,
-                  race: editRace,
                   offSpec: editOffSpec,
                   professions: [editProf1, editProf2] as [string, string],
                   attunements: {
@@ -1738,13 +1886,13 @@ export function ProfileView() {
           role: roleForWowSpec(target.wowClass, target.spec, target.role),
         },
         requestedMain: {
-          firstName: first,
-          lastName: last,
-          wowClass: target.wowClass,
-          race: editRace,
-          spec: editSpec,
-          offSpec: editOffSpec === editSpec ? 'Yok' : editOffSpec,
-          role: roleForWowSpec(target.wowClass, editSpec),
+          firstName: verifiedNewMainArmory?.characterName || first,
+          lastName: verifiedNewMainArmory?.characterSurname || last,
+          wowClass: nextReqClass,
+          race: nextReqRace,
+          spec: nextReqSpec,
+          offSpec: nextReqOffSpec,
+          role: roleForWowSpec(nextReqClass, nextReqSpec),
         },
         reason: '',
         nonCriticalCharsToSave,
@@ -2463,11 +2611,19 @@ export function ProfileView() {
                           </div>
 
                           <div className="flex flex-col gap-1">
-                            <label className="text-[11px] font-semibold text-silver">Irk</label>
+                            <label className="text-[11px] font-semibold text-silver flex items-center justify-between">
+                              <span>Irk</span>
+                              {char.isMain && char.armoryVerified && (
+                                <span className="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-300">
+                                  <Lock className="size-2.5" /> Armory Kilitli
+                                </span>
+                              )}
+                            </label>
                             <select
                               value={editRace}
+                              disabled={Boolean(char.isMain && char.armoryVerified)}
                               onChange={(e) => setEditRace(e.target.value)}
-                              className={inputClass}
+                              className={cn(inputClass, char.isMain && char.armoryVerified && 'cursor-not-allowed opacity-70')}
                             >
                               {raceChoicesForClass(char.wowClass, editRace).map((race) => (
                                 <option key={race} value={race}>{race}</option>
@@ -2702,173 +2858,357 @@ export function ProfileView() {
               </div>
             </div>
 
-            {/* Requirement #13: WoW Armory logo + mandatory name/surname warning */}
+            {/* Requirement #13: WoW Armory logo + mandatory automatic sync info */}
             <div className="flex items-center gap-3 rounded-xl border border-gold/45 bg-gold/10 px-3.5 py-3">
               <WowArmoryLogo className="size-10" />
               <div className="text-xs leading-relaxed">
                 <p className="font-bold text-gold flex items-center gap-1.5">
-                  WoW Forever Armory Kontrolü
+                  WoW Forever Armory Otomatik Doğrulama
                 </p>
                 <p className="text-foreground/95 font-medium mt-0.5">
-                  Karakter İsim Soyisim bilgisini doğru yazmanız profil onayınız için zorunludur, dikkat ediniz.
+                  {characters.length === 0 || !characters.some((c) => c.isMain)
+                    ? 'Sadece karakter Adı ve Soyadını yazın — Sınıf, Irk, aktif Spec ve Meslekler WoW Armory üzerinden otomatik çekilerek kilitlenir.'
+                    : 'Alt karakterinizin adını soyadını yazıp dilerseniz WoW Armory\'den Sınıf, Irk ve Spec bilgilerini otomatik çekebilirsiniz.'}
                 </p>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="flex flex-col gap-1">
-                <label className="text-xs font-semibold text-silver flex items-center justify-between">
-                  <span>Karakter Adı *</span>
-                  {showStep1Errors && !step1Done && !newFirstName.trim() && (
-                    <span className="text-[10px] font-bold text-red-400">Zorunlu</span>
+            {(() => {
+              const isAddingMain = characters.length === 0 || !characters.some((c) => c.isMain)
+              const currentSlug = `${newFirstName.trim()}-${newLastName.trim()}`.normalize('NFC').toLowerCase()
+              const prefillActive = Boolean(
+                armoryPrefill &&
+                  armoryPrefill.slug === currentSlug &&
+                  (isAddingMain ? armoryPrefill.ok : Boolean(armoryPrefill.normalizedClass)),
+              )
+              const mainSpecLockedByArmory = Boolean(
+                isAddingMain && prefillActive && armoryPrefill?.activeSpec && !armoryPrefill?.isFeralAmbiguous,
+              )
+              const offSpecLockedByArmory = Boolean(isAddingMain && prefillActive && armoryPrefill?.offSpec)
+              const feralOptions = CLASS_SPECS.Druid.filter((s) => s.label.toLowerCase().includes('feral'))
+
+              return (
+                <>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="flex flex-col gap-1">
+                      <label className="text-xs font-semibold text-silver flex items-center justify-between">
+                        <span>Karakter Adı *</span>
+                        {showStep1Errors && !step1Done && !newFirstName.trim() && (
+                          <span className="text-[10px] font-bold text-red-400">Zorunlu</span>
+                        )}
+                      </label>
+                      <input
+                        type="text"
+                        value={newFirstName}
+                        onChange={(e) => {
+                          setNewFirstName(e.target.value)
+                          setArmoryPrefill(null)
+                        }}
+                        placeholder="Karakter Adı"
+                        className={cn(
+                          inputClass,
+                          showStep1Errors && !step1Done && (!newFirstName.trim() || (armoryFeedback && !armoryFeedback.ok))
+                            ? errorInputClass
+                            : '',
+                        )}
+                      />
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <label className="text-xs font-semibold text-silver flex items-center justify-between">
+                        <span>Karakter Soyadı *</span>
+                        {showStep1Errors && !step1Done && !newLastName.trim() && (
+                          <span className="text-[10px] font-bold text-red-400">Zorunlu</span>
+                        )}
+                      </label>
+                      <input
+                        type="text"
+                        value={newLastName}
+                        onChange={(e) => {
+                          setNewLastName(e.target.value)
+                          setArmoryPrefill(null)
+                        }}
+                        placeholder="Karakter Soyadı"
+                        className={cn(
+                          inputClass,
+                          showStep1Errors && !step1Done && (!newLastName.trim() || (armoryFeedback && !armoryFeedback.ok))
+                            ? errorInputClass
+                            : '',
+                        )}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Armory Fetch Trigger Bar */}
+                  <div className="flex flex-wrap items-center justify-between gap-2.5">
+                    <GhostButton
+                      type="button"
+                      disabled={armoryChecking || !newFirstName.trim() || !newLastName.trim()}
+                      onClick={() => void handleFetchArmoryForNewChar(isAddingMain)}
+                      className={cn(
+                        'text-xs py-2 px-4 cursor-pointer',
+                        isAddingMain && !prefillActive
+                          ? 'border-gold/60 bg-gold/15 text-gold hover:bg-gold/25'
+                          : 'border-neon/40 bg-neon/10 text-neon hover:bg-neon/20',
+                      )}
+                    >
+                      {armoryChecking ? (
+                        <>
+                          <Loader2 className="size-3.5 animate-spin" /> WoW Armory&apos;den Çekiliyor...
+                        </>
+                      ) : prefillActive ? (
+                        <>
+                          <RefreshCw className="size-3.5" /> Armory Bilgilerini Yenile
+                        </>
+                      ) : (
+                        <>
+                          <ShieldCheck className="size-3.5" /> WoW Armory&apos;den Bilgileri Çek &amp; Doğrula
+                        </>
+                      )}
+                    </GhostButton>
+
+                    {prefillActive && armoryPrefill && (
+                      <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/45 bg-emerald-500/12 px-2.5 py-1 text-[11px] font-semibold text-emerald-300">
+                        <CheckCircle2 className="size-3.5 shrink-0" />
+                        <span>
+                          {armoryPrefill.characterName || newFirstName.trim()}{' '}
+                          {armoryPrefill.characterSurname || newLastName.trim()} (Lv{armoryPrefill.level ?? '?'})
+                          {armoryPrefill.ok ? ' · TURX Onaylı' : ' · Armory Bulundu'}
+                        </span>
+                      </span>
+                    )}
+                  </div>
+
+                  {isAddingMain && !prefillActive ? (
+                    <div className="rounded-xl border border-dashed border-gold/35 bg-gold/5 px-4 py-3.5 text-xs text-muted-foreground">
+                      <p className="font-semibold text-silver flex items-center gap-1.5">
+                        <Lock className="size-3.5 text-gold shrink-0" />
+                        Sınıf, Irk ve Spec alanları WoW Armory kontrolü sonrası otomatik dolacaktır.
+                      </p>
+                      <p className="mt-1 leading-relaxed">
+                        Hatalı sınıf/ırk seçimini önlemek için önce yukarıdaki{' '}
+                        <strong className="text-gold">“WoW Armory&apos;den Bilgileri Çek &amp; Doğrula”</strong>{' '}
+                        butonuna basın. İleride Main karakter veya Main Spec değişikliği gerektiğinde profilinizden
+                        GM / Görevli onay talebi açabilirsiniz.
+                      </p>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="grid grid-cols-2 gap-3">
+                        <div className="flex flex-col gap-1">
+                          <label className="text-[11px] font-semibold text-silver flex items-center justify-between">
+                            <span>Sınıf</span>
+                            {isAddingMain && (
+                              <span className="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-300">
+                                <Lock className="size-2.5" /> Armory
+                              </span>
+                            )}
+                          </label>
+                          {isAddingMain ? (
+                            <div
+                              className={cn(inputClass, 'flex items-center justify-between cursor-not-allowed opacity-85')}
+                              title="Sınıf bilgisi WoW Armory üzerinden otomatik çekildi ve kilitlendi"
+                            >
+                              <span className="font-bold" style={{ color: CLASS_COLORS[newClass] }}>
+                                {newClass}
+                              </span>
+                              <Lock className="size-3 text-emerald-400/80" />
+                            </div>
+                          ) : (
+                            <select
+                              value={newClass}
+                              onChange={(e) => handleClassChange(e.target.value as WowClass)}
+                              className={inputClass}
+                            >
+                              {WOW_CLASSES.map((cls) => (
+                                <option key={cls} value={cls}>{cls}</option>
+                              ))}
+                            </select>
+                          )}
+                        </div>
+                        <div className="flex flex-col gap-1">
+                          <label className="text-[11px] font-semibold text-silver flex items-center justify-between">
+                            <span>Irk</span>
+                            {isAddingMain && (
+                              <span className="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-300">
+                                <Lock className="size-2.5" /> Armory
+                              </span>
+                            )}
+                          </label>
+                          {isAddingMain ? (
+                            <div
+                              className={cn(inputClass, 'flex items-center justify-between cursor-not-allowed opacity-85')}
+                              title="Irk bilgisi WoW Armory üzerinden otomatik çekildi ve kilitlendi"
+                            >
+                              <span className="font-semibold text-foreground">{newRace}</span>
+                              <Lock className="size-3 text-emerald-400/80" />
+                            </div>
+                          ) : (
+                            <select
+                              value={newRace}
+                              onChange={(e) => setNewRace(e.target.value as AllianceRace)}
+                              className={inputClass}
+                            >
+                              {racesForClass(newClass).map((race) => (
+                                <option key={race} value={race}>{race}</option>
+                              ))}
+                            </select>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-3">
+                        <div className="flex flex-col gap-1">
+                          <label className="text-[11px] font-semibold text-silver flex items-center justify-between">
+                            <span>Main Spec</span>
+                            {mainSpecLockedByArmory && (
+                              <span className="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-300">
+                                <Lock className="size-2.5" /> Armory
+                              </span>
+                            )}
+                          </label>
+                          {mainSpecLockedByArmory ? (
+                            <div
+                              className={cn(inputClass, 'flex items-center justify-between cursor-not-allowed opacity-85')}
+                              title="Aktif Main Spec WoW Armory yetenek ağacından otomatik çekildi. Değişiklik için kayıt sonrası talep açabilirsiniz."
+                            >
+                              <span className="font-semibold text-foreground">{newSpec}</span>
+                              <Lock className="size-3 text-emerald-400/80" />
+                            </div>
+                          ) : (
+                            <>
+                              <select
+                                value={newSpec}
+                                onChange={(e) => handleSpecChange(e.target.value)}
+                                className={inputClass}
+                              >
+                                {(isAddingMain && armoryPrefill?.isFeralAmbiguous
+                                  ? feralOptions
+                                  : CLASS_SPECS[newClass]
+                                ).map((sp) => (
+                                  <option key={sp.label} value={sp.label}>{sp.label}</option>
+                                ))}
+                              </select>
+                              {isAddingMain && armoryPrefill?.isFeralAmbiguous && (
+                                <span className="text-[10px] text-amber-300">
+                                  Armory Feral tespit etti — Tank veya DPS rolünü seçin.
+                                </span>
+                              )}
+                            </>
+                          )}
+                        </div>
+                        <div className="flex flex-col gap-1">
+                          <label className="text-[11px] font-semibold text-silver flex items-center justify-between">
+                            <span>Off-Spec (OS)</span>
+                            {offSpecLockedByArmory && (
+                              <span className="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-300">
+                                <Lock className="size-2.5" /> Armory
+                              </span>
+                            )}
+                          </label>
+                          {offSpecLockedByArmory ? (
+                            <div
+                              className={cn(inputClass, 'flex items-center justify-between cursor-not-allowed opacity-85')}
+                              title="Off-Spec WoW Armory üzerinden otomatik çekildi"
+                            >
+                              <span className="font-semibold text-foreground">{newOffSpec}</span>
+                              <Lock className="size-3 text-emerald-400/80" />
+                            </div>
+                          ) : (
+                            <>
+                              <select
+                                value={newOffSpec}
+                                onChange={(e) => setNewOffSpec(e.target.value)}
+                                className={inputClass}
+                              >
+                                <option value="Yok">Yok</option>
+                                {CLASS_SPECS[newClass].filter((s) => s.label !== newSpec).map((sp) => (
+                                  <option key={sp.label} value={sp.label}>{sp.label}</option>
+                                ))}
+                              </select>
+                              {isAddingMain && (
+                                <span className="text-[10px] text-muted-foreground">
+                                  Armory tek aktif spec gösterir; 2. specin varsa seçebilirsin.
+                                </span>
+                              )}
+                            </>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-3">
+                        <div className="flex flex-col gap-1">
+                          <label className="text-[11px] font-semibold text-silver">1. Meslek</label>
+                          <select value={prof1} onChange={(e) => setProf1(e.target.value)} className={inputClass}>
+                            {PROFESSIONS.map((p) => <option key={p} value={p}>{p}</option>)}
+                          </select>
+                        </div>
+                        <div className="flex flex-col gap-1">
+                          <label className="text-[11px] font-semibold text-silver">2. Meslek</label>
+                          <select value={prof2} onChange={(e) => setProf2(e.target.value)} className={inputClass}>
+                            {PROFESSIONS.map((p) => <option key={p} value={p}>{p}</option>)}
+                          </select>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-col gap-1 pt-1">
+                        <label className="text-[11px] font-semibold text-silver">Attunement Durumları</label>
+                        <div className="grid grid-cols-4 gap-2">
+                          <label className="flex items-center gap-1.5 text-[11px] text-silver cursor-pointer">
+                            <input type="checkbox" checked={attOny} onChange={(e) => setAttOny(e.target.checked)} className="rounded border-border bg-background accent-[#d4af37]" /> Ony
+                          </label>
+                          <label className="flex items-center gap-1.5 text-[11px] text-silver cursor-pointer">
+                            <input type="checkbox" checked={attMc} onChange={(e) => setAttMc(e.target.checked)} className="rounded border-border bg-background accent-[#d4af37]" /> MC
+                          </label>
+                          <label className="flex items-center gap-1.5 text-[11px] text-silver cursor-pointer">
+                            <input type="checkbox" checked={attBwl} onChange={(e) => setAttBwl(e.target.checked)} className="rounded border-border bg-background accent-[#d4af37]" /> BWL
+                          </label>
+                          <label className="flex items-center gap-1.5 text-[11px] text-silver cursor-pointer">
+                            <input type="checkbox" checked={attNaxx} onChange={(e) => setAttNaxx(e.target.checked)} className="rounded border-border bg-background accent-[#d4af37]" /> Naxx
+                          </label>
+                        </div>
+                      </div>
+
+                      {isAddingMain && (
+                        <p className="text-[11px] text-muted-foreground">
+                          Kaydettikten sonra Main karakter, Sınıf, Irk veya Main Spec değişikliği yapmak isterseniz
+                          profilinizden <strong>GM / Görevli Onay Talebi</strong> açabilirsiniz.
+                        </p>
+                      )}
+                    </>
                   )}
-                </label>
-                <input
-                  type="text"
-                  value={newFirstName}
-                  onChange={(e) => setNewFirstName(e.target.value)}
-                  placeholder="Karakter Adı"
-                  className={cn(
-                    inputClass,
-                    showStep1Errors && !step1Done && (!newFirstName.trim() || (armoryFeedback && !armoryFeedback.ok))
-                      ? errorInputClass
-                      : '',
-                  )}
-                />
-              </div>
-              <div className="flex flex-col gap-1">
-                <label className="text-xs font-semibold text-silver flex items-center justify-between">
-                  <span>Karakter Soyadı *</span>
-                  {showStep1Errors && !step1Done && !newLastName.trim() && (
-                    <span className="text-[10px] font-bold text-red-400">Zorunlu</span>
-                  )}
-                </label>
-                <input
-                  type="text"
-                  value={newLastName}
-                  onChange={(e) => setNewLastName(e.target.value)}
-                  placeholder="Karakter Soyadı"
-                  className={cn(
-                    inputClass,
-                    showStep1Errors && !step1Done && (!newLastName.trim() || (armoryFeedback && !armoryFeedback.ok))
-                      ? errorInputClass
-                      : '',
-                  )}
-                />
-              </div>
-            </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <div className="flex flex-col gap-1">
-                <label className="text-[11px] font-semibold text-silver">Sınıf</label>
-                <select
-                  value={newClass}
-                  onChange={(e) => handleClassChange(e.target.value as WowClass)}
-                  className={inputClass}
-                >
-                  {WOW_CLASSES.map((cls) => (
-                    <option key={cls} value={cls}>{cls}</option>
-                  ))}
-                </select>
-              </div>
-              <div className="flex flex-col gap-1">
-                <label className="text-[11px] font-semibold text-silver">Irk</label>
-                <select
-                  value={newRace}
-                  onChange={(e) => setNewRace(e.target.value as AllianceRace)}
-                  className={inputClass}
-                >
-                  {racesForClass(newClass).map((race) => (
-                    <option key={race} value={race}>{race}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-border/60">
+                    <GoldButton type="submit" disabled={armoryChecking} className="text-xs py-2.5 px-5 cursor-pointer">
+                      {armoryChecking ? (
+                        <>
+                          <Loader2 className="size-4 animate-spin" /> WoW Armory Kontrol Ediliyor...
+                        </>
+                      ) : isAddingMain ? (
+                        prefillActive ? (
+                          <>
+                            <ShieldCheck className="size-4" /> Doğrulanan Main Karakteri Kaydet ve Devam Et
+                          </>
+                        ) : (
+                          <>
+                            <ShieldCheck className="size-4" /> WoW Armory&apos;den Bilgileri Çek &amp; Doğrula
+                          </>
+                        )
+                      ) : (
+                        <>
+                          <Plus className="size-4" /> Alt Karakteri Havuza Ekle
+                        </>
+                      )}
+                    </GoldButton>
 
-            <div className="grid grid-cols-2 gap-3">
-              <div className="flex flex-col gap-1">
-                <label className="text-[11px] font-semibold text-silver">Main Spec</label>
-                <select
-                  value={newSpec}
-                  onChange={(e) => handleSpecChange(e.target.value)}
-                  className={inputClass}
-                >
-                  {CLASS_SPECS[newClass].map((sp) => (
-                    <option key={sp.label} value={sp.label}>{sp.label}</option>
-                  ))}
-                </select>
-              </div>
-              <div className="flex flex-col gap-1">
-                <label className="text-[11px] font-semibold text-silver">Off-Spec (OS)</label>
-                <select
-                  value={newOffSpec}
-                  onChange={(e) => setNewOffSpec(e.target.value)}
-                  className={inputClass}
-                >
-                  <option value="Yok">Yok</option>
-                  {CLASS_SPECS[newClass].filter((s) => s.label !== newSpec).map((sp) => (
-                    <option key={sp.label} value={sp.label}>{sp.label}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="flex flex-col gap-1">
-                <label className="text-[11px] font-semibold text-silver">1. Meslek</label>
-                <select value={prof1} onChange={(e) => setProf1(e.target.value)} className={inputClass}>
-                  {PROFESSIONS.map((p) => <option key={p} value={p}>{p}</option>)}
-                </select>
-              </div>
-              <div className="flex flex-col gap-1">
-                <label className="text-[11px] font-semibold text-silver">2. Meslek</label>
-                <select value={prof2} onChange={(e) => setProf2(e.target.value)} className={inputClass}>
-                  {PROFESSIONS.map((p) => <option key={p} value={p}>{p}</option>)}
-                </select>
-              </div>
-            </div>
-
-            <div className="flex flex-col gap-1 pt-1">
-              <label className="text-[11px] font-semibold text-silver">Attunement Durumları</label>
-              <div className="grid grid-cols-4 gap-2">
-                <label className="flex items-center gap-1.5 text-[11px] text-silver cursor-pointer">
-                  <input type="checkbox" checked={attOny} onChange={(e) => setAttOny(e.target.checked)} className="rounded border-border bg-background accent-[#d4af37]" /> Ony
-                </label>
-                <label className="flex items-center gap-1.5 text-[11px] text-silver cursor-pointer">
-                  <input type="checkbox" checked={attMc} onChange={(e) => setAttMc(e.target.checked)} className="rounded border-border bg-background accent-[#d4af37]" /> MC
-                </label>
-                <label className="flex items-center gap-1.5 text-[11px] text-silver cursor-pointer">
-                  <input type="checkbox" checked={attBwl} onChange={(e) => setAttBwl(e.target.checked)} className="rounded border-border bg-background accent-[#d4af37]" /> BWL
-                </label>
-                <label className="flex items-center gap-1.5 text-[11px] text-silver cursor-pointer">
-                  <input type="checkbox" checked={attNaxx} onChange={(e) => setAttNaxx(e.target.checked)} className="rounded border-border bg-background accent-[#d4af37]" /> Naxx
-                </label>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-border/60">
-              <GoldButton type="submit" disabled={armoryChecking} className="text-xs py-2.5 px-5 cursor-pointer">
-                {armoryChecking ? (
-                  <>
-                    <Loader2 className="size-4 animate-spin" /> WoW Armory Kontrol Ediliyor...
-                  </>
-                ) : characters.length === 0 ? (
-                  <>
-                    <ShieldCheck className="size-4" /> WoW Armory ile Doğrula, Kaydet ve Devam Et
-                  </>
-                ) : (
-                  <>
-                    <Plus className="size-4" /> Karakteri Havuza Ekle
-                  </>
-                )}
-              </GoldButton>
-
-              {step1Done && (
-                <GoldButton type="button" onClick={() => goToStep(2)} className="text-xs py-2.5 px-5 cursor-pointer">
-                  Adım 2&apos;ye Devam Et <ChevronRight className="size-4" />
-                </GoldButton>
-              )}
-            </div>
+                    {step1Done && (
+                      <GoldButton type="button" onClick={() => goToStep(2)} className="text-xs py-2.5 px-5 cursor-pointer">
+                        Adım 2&apos;ye Devam Et <ChevronRight className="size-4" />
+                      </GoldButton>
+                    )}
+                  </div>
+                </>
+              )
+            })()}
           </form>
           )}
         </Panel>

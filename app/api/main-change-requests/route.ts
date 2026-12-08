@@ -11,7 +11,7 @@ import {
   type StoredMainChangeSnapshot,
 } from '@/lib/turx-store'
 import { verifyCharacterInTurxGuild } from '@/lib/wow-armory'
-import { hasValidOffSpec, isValidWowClass, roleDisplayLabel, roleForWowSpec } from '@/lib/wow-specs'
+import { CLASS_SPECS, hasValidOffSpec, isValidWowClass, roleDisplayLabel, roleForWowSpec } from '@/lib/wow-specs'
 
 export const dynamic = 'force-dynamic'
 
@@ -191,6 +191,13 @@ export async function POST(request: Request) {
           : null
     let armoryGuild: string | null = currentMain.armoryGuild || 'TURX'
 
+    let finalFirst = reqFirst
+    let finalLast = reqLast
+    let finalClass: WowClass = reqClass
+    let finalRace = reqRace
+    let finalSpec = reqSpec
+    let finalOffSpec = reqOffSpec
+
     if (isMainCharChange) {
       const armoryRes = await verifyCharacterInTurxGuild(reqFirst, reqLast, reqClass)
       if (!armoryRes.ok) {
@@ -206,6 +213,24 @@ export async function POST(request: Request) {
       }
       armoryLevel = armoryRes.level
       armoryGuild = armoryRes.guildName || 'TURX'
+      if (armoryRes.characterName) finalFirst = armoryRes.characterName
+      if (armoryRes.characterSurname) finalLast = armoryRes.characterSurname
+      if (armoryRes.normalizedClass) finalClass = armoryRes.normalizedClass
+      if (armoryRes.normalizedRace) finalRace = armoryRes.normalizedRace
+      const validSpecsForClass = CLASS_SPECS[finalClass]
+      if (!validSpecsForClass.some((s) => s.label.toLowerCase() === finalSpec.toLowerCase())) {
+        finalSpec = armoryRes.activeSpec || validSpecsForClass[0].label
+      }
+      if (
+        finalOffSpec !== 'Yok' &&
+        (!validSpecsForClass.some((s) => s.label.toLowerCase() === finalOffSpec.toLowerCase()) ||
+          finalOffSpec.toLowerCase() === finalSpec.toLowerCase())
+      ) {
+        finalOffSpec =
+          armoryRes.offSpec && armoryRes.offSpec.toLowerCase() !== finalSpec.toLowerCase()
+            ? armoryRes.offSpec
+            : 'Yok'
+      }
     }
 
     const nowIso = new Date().toISOString()
@@ -216,13 +241,13 @@ export async function POST(request: Request) {
       currentMain: snapshotFromChar(currentMain),
       requestedMain: {
         characterId: targetExisting?.id || currentMain.id,
-        firstName: reqFirst,
-        lastName: reqLast,
-        wowClass: reqClass,
-        race: reqRace || undefined,
-        spec: reqSpec,
-        offSpec: reqOffSpec,
-        role: roleForWowSpec(reqClass, reqSpec),
+        firstName: finalFirst,
+        lastName: finalLast,
+        wowClass: finalClass,
+        race: finalRace || undefined,
+        spec: finalSpec,
+        offSpec: finalOffSpec,
+        role: roleForWowSpec(finalClass, finalSpec),
         armoryLevel,
         armoryGuild,
       },

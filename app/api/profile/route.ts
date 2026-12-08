@@ -195,17 +195,27 @@ export async function PUT(request: Request) {
         : ''
       const prevClass = String(prevVerifiedMain.wowClass || '').trim().toLowerCase()
       const nextClass = String(nextMain?.wowClass || '').trim().toLowerCase()
+      const prevRace = String(prevVerifiedMain.race || '').trim().toLowerCase()
+      const nextRace = String(nextMain?.race || '').trim().toLowerCase()
       const prevSpec = String(prevVerifiedMain.spec || '').trim().toLowerCase()
       const nextSpec = String(nextMain?.spec || '').trim().toLowerCase()
 
-      const mainChanged = !nextMain || prevFull !== nextFull || prevClass !== nextClass
+      const mainChanged =
+        !nextMain ||
+        prevFull !== nextFull ||
+        prevClass !== nextClass ||
+        (Boolean(prevRace) && prevRace !== nextRace)
       const specChanged = Boolean(prevSpec) && prevSpec !== nextSpec
 
-      if (mainChanged || specChanged) {
+      // Allow forceArmoryCheck to self-heal class/race from Armory if user explicitly re-verified their same Main
+      const isArmorySelfHeal =
+        Boolean(body.forceArmoryCheck && armoryResult?.ok) && prevFull === nextFull && !specChanged
+
+      if ((mainChanged || specChanged) && !isArmorySelfHeal) {
         return json(
           {
             error:
-              'Main karakter veya Main Spec değişiklikleri GM / Görevli onayı gerektirir. Lütfen değişiklik talebi gönderin.',
+              'Main karakter, Sınıf, Irk veya Main Spec değişiklikleri GM / Görevli onayı gerektirir. Lütfen değişiklik talebi gönderin.',
             code: 'MAIN_APPROVAL_REQUIRED',
           },
           403,

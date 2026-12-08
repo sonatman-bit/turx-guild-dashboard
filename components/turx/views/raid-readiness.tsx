@@ -1171,9 +1171,9 @@ export function RaidReadinessView({
                                 </div>
                                 <p className="text-[10px] text-muted-foreground">
                                   {row.avgItemLevel
-                                    ? `Ort. iLvl: ${row.avgItemLevel}`
+                                    ? `iLvL: ${row.avgItemLevel}`
                                     : row.avgReqLevel
-                                      ? `Ort. Req Lv: ${row.avgReqLevel}`
+                                      ? `iLvL: ${row.avgReqLevel}`
                                       : 'Kalite özeti'}
                                 </p>
                               </div>
@@ -2213,9 +2213,9 @@ export function RaidReadinessView({
                             <span className="text-[10px] font-semibold text-muted-foreground uppercase">
                               {slot.slotLabel}
                             </span>
-                            {slot.item?.reqLevel && (
+                            {(slot.item?.itemLevel || slot.item?.reqLevel) && (
                               <span className="text-[10px] text-muted-foreground/70">
-                                Req {slot.item.reqLevel}
+                                iLvL {slot.item.itemLevel ?? slot.item.reqLevel}
                               </span>
                             )}
                           </div>

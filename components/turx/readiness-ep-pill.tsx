@@ -201,9 +201,9 @@ export function ReadinessEpPill({
                     </>
                   )}
                   {badge.avgItemLevel
-                    ? ` · iLvl ${badge.avgItemLevel}`
+                    ? ` · iLvL ${badge.avgItemLevel}`
                     : badge.avgReqLevel
-                      ? ` · Req ${badge.avgReqLevel}`
+                      ? ` · iLvL ${badge.avgReqLevel}`
                       : ''}
                 </span>
               </div>

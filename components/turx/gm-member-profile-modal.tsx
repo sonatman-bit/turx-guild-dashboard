@@ -5,8 +5,11 @@ import {
   Calendar,
   CheckCircle2,
   Clock,
+  Copy,
   Edit3,
+  KeyRound,
   Loader2,
+  Mail,
   Plus,
   RefreshCw,
   Save,
@@ -150,18 +153,22 @@ export function GmMemberProfileModal({
   const [profile, setProfile] = useState<EditableProfile | null>(null)
   const [characters, setCharacters] = useState<MemberCharacter[]>([])
   const [nicknameError, setNicknameError] = useState<string | null>(null)
+  const [resetBusy, setResetBusy] = useState<'link' | 'email' | null>(null)
+  const [generatedResetLink, setGeneratedResetLink] = useState<string | null>(null)
 
   useEffect(() => {
     if (!username) {
       setProfile(null)
       setCharacters([])
       setNicknameError(null)
+      setGeneratedResetLink(null)
       return
     }
     let cancelled = false
     setLoading(true)
     setSection('info')
     setNicknameError(null)
+    setGeneratedResetLink(null)
 
     fetch(`/api/admin/member-profile?username=${encodeURIComponent(username)}`, {
       credentials: 'same-origin',
@@ -308,6 +315,55 @@ export function GmMemberProfileModal({
         [dayKey]: { ...(profile.availability[dayKey] || defaultDayAvailability()), status: nextStatus },
       },
     })
+  }
+
+  const handleResetPasswordSupport = async (mode: 'link' | 'email') => {
+    if (!username) return
+    setResetBusy(mode)
+    try {
+      const res = await fetch('/api/admin/member-profile', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          targetUsername: username,
+          action: mode === 'email' ? 'send_reset_email' : 'generate_reset_link',
+        }),
+      })
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean
+        error?: string
+        email?: string
+        resetLink?: string
+        emailSent?: boolean
+      }
+      if (!res.ok || !data.resetLink) {
+        toast({
+          variant: 'error',
+          title: 'İşlem Başarısız',
+          description: data.error || 'Şifre sıfırlama linki oluşturulamadı.',
+        })
+        return
+      }
+      setGeneratedResetLink(data.resetLink)
+      try {
+        await navigator.clipboard.writeText(data.resetLink)
+      } catch {
+        // clipboard may be blocked in non-focused contexts; link is shown below
+      }
+      toast({
+        variant: 'success',
+        title: mode === 'email' ? 'Sıfırlama Maili Gönderildi' : 'Sıfırlama Linki Kopyalandı',
+        description:
+          mode === 'email'
+            ? `${data.email} adresine sıfırlama maili gönderildi ve 30 dk geçerli link panoya kopyalandı.`
+            : `${username} için 30 dk geçerli şifre sıfırlama linki panoya kopyalandı — Discord'dan paylaşabilirsin.`,
+      })
+    } catch {
+      toast({ variant: 'error', title: 'Bağlantı Hatası', description: 'Sunucuya ulaşılamadı.' })
+    } finally {
+      setResetBusy(null)
+    }
   }
 
   const handleSave = async (checkArmory = false) => {
@@ -575,6 +631,66 @@ export function GmMemberProfileModal({
                 />
                 <span className="text-silver font-medium">Guild Kadrosunda gerçek isim görünsün</span>
               </label>
+
+              <div className="sm:col-span-2 rounded-xl border border-gold/30 bg-gold/[0.04] p-3.5 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 font-semibold text-gold">
+                    <KeyRound className="size-3.5" />
+                    <span>Şifre Sıfırlama Desteği (GM)</span>
+                  </div>
+                  <span className="text-[11px] text-muted-foreground">
+                    Kayıtlı e-posta: <strong className="text-foreground">{accountEmail || '—'}</strong>
+                  </span>
+                </div>
+                <p className="text-[11px] text-muted-foreground">
+                  Üyeye mail ulaşmıyorsa 30 dk geçerli tek kullanımlık sıfırlama linki oluşturup Discord&apos;dan
+                  doğrudan iletebilir veya kayıtlı e-postasına tekrar gönderebilirsin.
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <GhostButton
+                    type="button"
+                    disabled={resetBusy !== null}
+                    onClick={() => void handleResetPasswordSupport('link')}
+                    className="border-gold/45 bg-gold/10 text-gold hover:bg-gold/20 text-xs py-1.5 px-3 cursor-pointer"
+                  >
+                    {resetBusy === 'link' ? <Loader2 className="size-3.5 animate-spin" /> : <Copy className="size-3.5" />}
+                    Sıfırlama Linki Oluştur &amp; Kopyala (30 dk)
+                  </GhostButton>
+                  <GhostButton
+                    type="button"
+                    disabled={resetBusy !== null}
+                    onClick={() => void handleResetPasswordSupport('email')}
+                    className="text-xs py-1.5 px-3 cursor-pointer"
+                  >
+                    {resetBusy === 'email' ? <Loader2 className="size-3.5 animate-spin" /> : <Mail className="size-3.5" />}
+                    Sıfırlama Maili Gönder
+                  </GhostButton>
+                </div>
+                {generatedResetLink && (
+                  <div className="flex items-center gap-2 rounded-lg border border-emerald-500/35 bg-[#050d18] p-2">
+                    <input
+                      readOnly
+                      value={generatedResetLink}
+                      onFocus={(e) => e.currentTarget.select()}
+                      className="flex-1 bg-transparent font-mono text-[11px] text-emerald-300 focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(generatedResetLink)
+                          toast({ title: 'Kopyalandı', description: 'Sıfırlama linki panoya kopyalandı.' })
+                        } catch {
+                          // ignore
+                        }
+                      }}
+                      className="shrink-0 rounded border border-emerald-500/40 bg-emerald-500/15 px-2 py-1 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-500/25 cursor-pointer"
+                    >
+                      Kopyala
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
           )}
 

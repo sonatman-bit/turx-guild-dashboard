@@ -18,7 +18,7 @@ export async function POST(request: Request) {
     }
 
     const user = await mutateGuildStore((store) => {
-      const found = store.users.find((item) => item.email.toLowerCase() === parsed.email)
+      const found = store.users.find((item) => item.email.trim().toLowerCase() === parsed.email)
       if (!found) throw new Error('NOT_FOUND')
       const salt = randomSalt()
       return hashPassword(body.password as string, salt).then((passwordHash) => {

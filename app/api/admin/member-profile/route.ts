@@ -7,7 +7,15 @@ import {
 } from '@/lib/account-links'
 import { syncMainCharacterArmory } from '@/lib/armory-account'
 import { roleForWowSpec } from '@/lib/wow-specs'
-import { sessionFromRequest } from '@/lib/auth-email'
+import {
+  createResetToken,
+  isValidEmail,
+  normalizeEmail,
+  resetEmailHtml,
+  resetLinkFor,
+  sendAuthEmail,
+  sessionFromRequest,
+} from '@/lib/auth-email'
 import { normalizeAvailability } from '@/lib/availability'
 import {
   hasAvailabilityRequirement,
@@ -296,5 +304,57 @@ export async function PUT(request: Request) {
     }
     console.error('admin/member-profile PUT', err)
     return json({ error: 'Üye profili kaydedilemedi.' }, 500)
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    if (!blobConfigured()) return json({ error: 'Hesap deposu bağlı değil.' }, 503)
+    const auth = await verifyGmCaller(request)
+    if (!auth.ok) return json({ error: auth.error }, auth.status)
+
+    const body = (await request.json().catch(() => ({}))) as {
+      targetUsername?: string
+      action?: 'generate_reset_link' | 'send_reset_email'
+    }
+    const targetUsername = (body.targetUsername || '').trim()
+    const action = body.action
+    if (!targetUsername || (action !== 'generate_reset_link' && action !== 'send_reset_email')) {
+      return json({ error: 'Geçersiz istek.' }, 400)
+    }
+
+    const target = auth.store.users.find((u) => u.username.toLowerCase() === targetUsername.toLowerCase())
+    if (!target) return json({ error: 'Kullanıcı bulunamadı.' }, 404)
+
+    const targetEmail = normalizeEmail(target.email || '')
+    if (!isValidEmail(targetEmail)) {
+      return json({ error: 'Bu hesapta geçerli bir e-posta adresi kayıtlı değil.' }, 400)
+    }
+    if (!process.env.AUTH_SECRET) {
+      return json({ error: 'AUTH_SECRET yapılandırılmamış.' }, 503)
+    }
+
+    const token = createResetToken(targetEmail)
+    const resetLink = resetLinkFor(request, token)
+
+    if (action === 'send_reset_email') {
+      if (!process.env.RESEND_API_KEY) {
+        return json({ error: 'RESEND_API_KEY yapılandırılmamış.' }, 503)
+      }
+      await sendAuthEmail({
+        to: targetEmail,
+        subject: 'TURX şifre sıfırlama',
+        html: resetEmailHtml(resetLink),
+      })
+      return json({ ok: true, email: targetEmail, resetLink, emailSent: true })
+    }
+
+    return json({ ok: true, email: targetEmail, resetLink, emailSent: false })
+  } catch (err) {
+    console.error('admin/member-profile POST', err)
+    return json(
+      { error: err instanceof Error ? err.message : 'Şifre sıfırlama işlemi tamamlanamadı.' },
+      500,
+    )
   }
 }

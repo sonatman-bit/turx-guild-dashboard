@@ -686,6 +686,7 @@ export function AuthNavbarWidget({
   const [inputCode, setInputCode] = useState('')
   const [resetToken, setResetToken] = useState('')
   const [resetEmail, setResetEmail] = useState('')
+  const [forgotSentHint, setForgotSentHint] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
   const toast = useToast()
@@ -947,19 +948,25 @@ export function AuthNavbarWidget({
   const handleForgotSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     const formData = new FormData(e.currentTarget)
-    const email = ((formData.get('email') as string) || '').trim().toLowerCase()
+    const identifier = ((formData.get('email') as string) || '').trim()
     setBusy(true)
+    setForgotSentHint(null)
     try {
-      await apiJson('/api/auth/send-code', { purpose: 'reset', email })
+      const res = (await apiJson('/api/auth/send-code', {
+        purpose: 'reset',
+        identifier,
+        email: identifier,
+      })) as { ok?: boolean; maskedEmail?: string }
+      const targetLabel = res.maskedEmail || identifier
+      setForgotSentHint(targetLabel)
       toast({
         title: 'Sıfırlama bağlantısı gönderildi',
-        description: `${email} adresine şifre sıfırlama linki gönderildi.`,
+        description: `${targetLabel} adresine link gönderildi. Gelen kutusunda yoksa Spam / Gereksiz klasörünü kontrol et.`,
       })
-      setAuthModalOpen(false)
-      setStep('form')
     } catch (err: unknown) {
       toast({
-        title: 'E-posta gönderilemedi',
+        variant: 'error',
+        title: 'Sıfırlama bağlantısı gönderilemedi',
         description: err instanceof Error ? err.message : 'Daha sonra tekrar dene.',
       })
     } finally {
@@ -1172,6 +1179,7 @@ export function AuthNavbarWidget({
         onClose={() => {
           setAuthModalOpen(false)
           setStep('form')
+          setForgotSentHint(null)
         }}
         title={modalTitle}
         description="Alliance PvE (EU) - Forever Guild Yönetim Paneli"
@@ -1220,17 +1228,46 @@ export function AuthNavbarWidget({
         ) : step === 'forgot' ? (
           <form onSubmit={handleForgotSubmit} className="flex flex-col gap-4">
             <p className="text-sm text-muted-foreground">
-              Kayıtlı e-posta adresine şifre sıfırlama bağlantısı gönderilir. Link yalnızca gerçek gelen kutusunda olur.
+              Kayıtlı <strong>e-posta adresini</strong>, <strong>kullanıcı adını</strong> veya{' '}
+              <strong>karakter adını</strong> yaz; şifre sıfırlama bağlantısı hesabındaki kayıtlı e-postaya
+              gönderilir.
             </p>
-            <Field label="E-posta Adresi">
-              <input name="email" type="email" required className={inputClass} placeholder="ornek@mail.com" />
+            {forgotSentHint && (
+              <div className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-3 text-xs leading-relaxed text-emerald-200">
+                <p className="font-bold text-emerald-300">Sıfırlama linki gönderildi ✓</p>
+                <p className="mt-1">
+                  Bağlantı <strong className="text-foreground">{forgotSentHint}</strong> adresine gönderildi (30 dk
+                  geçerli). Gelen kutunda görünmüyorsa <strong>Spam / Gereksiz / Tanıtımlar</strong> klasörlerini
+                  kontrol et.
+                </p>
+                <p className="mt-1 text-[11px] text-emerald-200/80">
+                  Mail hâlâ ulaşmıyorsa Guild Master&apos;dan tek kullanımlık sıfırlama linki isteyebilir veya Gmail
+                  hesabınla <em>Google ile Devam Et</em> seçeneğini kullanabilirsin.
+                </p>
+              </div>
+            )}
+            <Field label="E-posta, Kullanıcı Adı veya Karakter Adı">
+              <input
+                name="email"
+                type="text"
+                required
+                className={inputClass}
+                placeholder="ornek@mail.com veya karakter adın (ör. Zelthara)"
+              />
             </Field>
             <div className="flex justify-between items-center pt-3 border-t border-border">
-              <button type="button" onClick={() => setStep('form')} className="text-xs text-gold hover:underline cursor-pointer font-medium">
+              <button
+                type="button"
+                onClick={() => {
+                  setForgotSentHint(null)
+                  setStep('form')
+                }}
+                className="text-xs text-gold hover:underline cursor-pointer font-medium"
+              >
                 Girişe dön
               </button>
               <GoldButton type="submit" disabled={busy} className="cursor-pointer">
-                {busy ? 'Gönderiliyor…' : 'Sıfırlama linki gönder'}
+                {busy ? 'Gönderiliyor…' : forgotSentHint ? 'Tekrar gönder' : 'Sıfırlama linki gönder'}
               </GoldButton>
             </div>
           </form>
@@ -1346,7 +1383,10 @@ export function AuthNavbarWidget({
                   {!isSignup && (
                     <button
                       type="button"
-                      onClick={() => setStep('forgot')}
+                      onClick={() => {
+                        setForgotSentHint(null)
+                        setStep('forgot')
+                      }}
                       className="text-xs text-muted-foreground hover:text-gold hover:underline cursor-pointer"
                     >
                       Şifremi unuttum

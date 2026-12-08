@@ -1652,7 +1652,7 @@ export function evaluateCharacterReadiness(input: {
     epScore,
     epReadyTarget: thresholds.readyMinEp,
     epWarnTarget: thresholds.warnMinEp,
-    epPercentOfTarget: thresholds.readyMinEp > 0 ? Math.round((epScore / thresholds.readyMinEp) * 100) : 100,
+    epPercentOfTarget: thresholds.readyMinEp > 0 ? Math.min(200, Math.round((epScore / thresholds.readyMinEp) * 100)) : 100,
     avgItemLevel,
     avgReqLevel,
     qualityCounts,

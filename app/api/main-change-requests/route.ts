@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { sessionFromRequest } from '@/lib/auth-email'
 import { type WowClass } from '@/lib/guild-data'
+import { formatCharacterNamePart } from '@/lib/name-format'
 import { canAccessAdminPanel } from '@/lib/turx-identity'
 import {
   blobConfigured,
@@ -147,8 +148,8 @@ export async function POST(request: Request) {
       ? chars.find((c) => c.id === body.targetCharacterId)
       : undefined
 
-    const reqFirst = (body.firstName ?? targetExisting?.firstName ?? currentMain.firstName ?? '').trim()
-    const reqLast = (body.lastName ?? targetExisting?.lastName ?? currentMain.lastName ?? '').trim()
+    const reqFirst = formatCharacterNamePart(body.firstName ?? targetExisting?.firstName ?? currentMain.firstName ?? '')
+    const reqLast = formatCharacterNamePart(body.lastName ?? targetExisting?.lastName ?? currentMain.lastName ?? '')
     const reqClass: WowClass = isValidWowClass(body.wowClass)
       ? body.wowClass
       : isValidWowClass(targetExisting?.wowClass)

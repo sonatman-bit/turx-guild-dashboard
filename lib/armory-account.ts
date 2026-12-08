@@ -1,4 +1,5 @@
 import { CLASS_COLORS, type WowClass } from '@/lib/guild-data'
+import { formatCharacterNamePart, normalizeCharacterNameFields } from '@/lib/name-format'
 import type { OnboardingCharacter } from '@/lib/profile-gate'
 import { foreverArmorySlug, verifyCharacterInTurxGuild, type ArmoryVerificationResult } from '@/lib/wow-armory'
 import { CLASS_SPECS, hasValidOffSpec, roleForWowSpec } from '@/lib/wow-specs'
@@ -45,7 +46,7 @@ export async function syncMainCharacterArmory(
   changed: boolean
 }> {
   const chars: RichCharacter[] = Array.isArray(incomingCharacters)
-    ? incomingCharacters.map((c) => ({ ...(c as RichCharacter) }))
+    ? incomingCharacters.map((c) => normalizeCharacterNameFields({ ...(c as RichCharacter) }))
     : []
   const prevChars: RichCharacter[] = Array.isArray(previousCharacters)
     ? (previousCharacters as RichCharacter[])
@@ -141,8 +142,8 @@ export async function syncMainCharacterArmory(
 
     chars[mainIndex] = {
       ...main,
-      firstName: result.characterName || main.firstName!.trim(),
-      lastName: result.characterSurname || main.lastName!.trim(),
+      firstName: formatCharacterNamePart(result.characterName || main.firstName!),
+      lastName: formatCharacterNamePart(result.characterSurname || main.lastName!),
       wowClass: resolvedClass,
       race: resolvedRace,
       spec: resolvedSpec,

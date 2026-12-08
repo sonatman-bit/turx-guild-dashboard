@@ -2828,6 +2828,50 @@ function EventWorkspace({
               roster.color || ROSTER_COLOR_PRESETS[rosterIndex % ROSTER_COLOR_PRESETS.length].hex
             const isEditingThis = editingRosterId === roster.id
 
+            // Compute live average EP (and per-role breakdown for hover tooltip) for this raid team
+            const teamEpStats = (() => {
+              let sum = 0
+              let count = 0
+              let readyCount = 0
+              const byRole: Record<RaidRoleType, { sum: number; count: number }> = {
+                TANK: { sum: 0, count: 0 },
+                HEALER: { sum: 0, count: 0 },
+                MELEE: { sum: 0, count: 0 },
+                RANGED: { sum: 0, count: 0 },
+              }
+              for (const m of members) {
+                const uKey = m.username.toLowerCase()
+                const b = m.isOffSpec
+                  ? offSpecReadinessBadges[uKey] || readinessBadges[uKey]
+                  : readinessBadges[uKey]
+                if (!b || b.status === 'UNSCANNED') continue
+                sum += b.epScore
+                count += 1
+                if (b.status === 'READY') readyCount += 1
+                if (byRole[m.role]) {
+                  byRole[m.role].sum += b.epScore
+                  byRole[m.role].count += 1
+                }
+              }
+              const roleParts = ROLE_ORDER.filter((rk) => byRole[rk].count > 0).map(
+                (rk) =>
+                  `${ROLE_META[rk].label.split(' ')[0]} Ort: ${Math.round(
+                    byRole[rk].sum / byRole[rk].count,
+                  ).toLocaleString('tr-TR')}`,
+              )
+              return {
+                avgEp: count > 0 ? Math.round(sum / count) : 0,
+                scannedCount: count,
+                readyCount,
+                tooltip:
+                  count > 0
+                    ? `Takım EP Ortalaması (${count}/${members.length} oyuncu tarandı · ${readyCount} Hazır)${
+                        roleParts.length ? ` — ${roleParts.join(' · ')}` : ''
+                      }`
+                    : '',
+              }
+            })()
+
             const saveRosterEdit = () => {
               const trimmed = editRosterName.trim()
               if (!trimmed) return
@@ -2967,6 +3011,14 @@ function EventWorkspace({
                         <span className="rounded-md bg-white/5 px-2 py-0.5 font-mono text-xs text-silver">
                           {isMeeting ? `${members.length} katılımcı` : `${members.length}/${event.size}`}
                         </span>
+                        {!isMeeting && teamEpStats.scannedCount > 0 && (
+                          <span
+                            title={teamEpStats.tooltip}
+                            className="inline-flex items-center gap-1 rounded-md border border-gold/45 bg-gold/12 px-2 py-0.5 font-mono text-xs font-bold text-gold tabular-nums"
+                          >
+                            Ort. EP: {teamEpStats.avgEp.toLocaleString('tr-TR')}
+                          </span>
+                        )}
                         <span className="text-[11px] text-emerald-300">{confirmedCount} Konfirme</span>
                         {rosterPublished ? (
                           <Badge className="inline-flex items-center gap-1.5 border-emerald-500/50 bg-emerald-500/15 text-[10px] font-bold text-emerald-300">

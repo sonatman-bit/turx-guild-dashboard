@@ -9,6 +9,7 @@ import {
 import { syncMainCharacterArmory } from '@/lib/armory-account'
 import { sessionFromRequest } from '@/lib/auth-email'
 import { normalizeAvailability } from '@/lib/availability'
+import { formatTurkishPersonName, normalizeCharacterNameFields } from '@/lib/name-format'
 import {
   hasAvailabilityRequirement,
   hasRequiredOnboarding,
@@ -113,13 +114,18 @@ export async function PUT(request: Request) {
       forceArmoryCheck?: boolean
     }
     const profile = { ...(body.profile || {}) } as Record<string, unknown>
+    if (typeof profile.fullName === 'string' && profile.fullName.trim()) {
+      profile.fullName = formatTurkishPersonName(profile.fullName)
+    }
     profile.availability = normalizeAvailability(profile.availability)
     profile.skipRaidsForNow = profile.skipRaidsForNow === true
     profile.availabilityConfirmed =
       profile.availabilityConfirmed === true ||
       hasAvailabilityRequirement(profile as unknown as OnboardingProfile)
 
-    const incomingCharacters = Array.isArray(body.characters) ? body.characters : []
+    const incomingCharacters = Array.isArray(body.characters)
+      ? body.characters.map((ch) => normalizeCharacterNameFields(ch))
+      : []
     const staffInterests = sanitizeStaffInterests(body.staffInterests)
 
     // Pre-read current user characters to verify Main character on WoW Forever Armory outside store lock

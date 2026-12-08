@@ -8,6 +8,11 @@ import {
   type ArmoryRankMapping,
 } from '@/lib/armory-ranks'
 import { normalizeAvailability } from '@/lib/availability'
+import {
+  formatCharacterNamePart,
+  formatTurkishPersonName,
+  normalizeCharacterNameFields,
+} from '@/lib/name-format'
 import type { GuildProgressTrackerState } from '@/lib/progress-tracker'
 import {
   defaultRaidSystemStore,
@@ -278,9 +283,20 @@ function normalizeStore(data: Partial<GuildStore> | null | undefined): GuildStor
   const users = rawUsers.map((user) => {
     const profile = { ...(user.profile || {}) } as Record<string, unknown>
     profile.availability = normalizeAvailability(profile.availability)
+    if (typeof profile.fullName === 'string' && profile.fullName.trim()) {
+      profile.fullName = formatTurkishPersonName(profile.fullName)
+    }
+    const characters = Array.isArray(user.characters)
+      ? user.characters.map((ch) =>
+          ch && typeof ch === 'object'
+            ? normalizeCharacterNameFields(ch as Record<string, unknown>)
+            : ch,
+        )
+      : user.characters
     return {
       ...user,
       profile,
+      characters,
     }
   })
   const armoryAudit =
@@ -291,17 +307,55 @@ function normalizeStore(data: Partial<GuildStore> | null | undefined): GuildStor
           totalScanned: Number(data.armoryAudit.totalScanned) || 0,
           verifiedTurxCount: Number(data.armoryAudit.verifiedTurxCount) || 0,
           armoryUnavailableCount: Number(data.armoryAudit.armoryUnavailableCount) || 0,
-          flaggedUsers: Array.isArray(data.armoryAudit.flaggedUsers) ? data.armoryAudit.flaggedUsers : [],
+          flaggedUsers: Array.isArray(data.armoryAudit.flaggedUsers)
+            ? data.armoryAudit.flaggedUsers.map((f) => ({
+                ...f,
+                mainCharName:
+                  f.mainCharName && f.mainCharName !== '—'
+                    ? formatCharacterNamePart(f.mainCharName)
+                    : f.mainCharName,
+              }))
+            : [],
         }
       : null
+  const normalizedRaidSystem = normalizeRaidSystemStore(data.raidSystem)
+  for (const ev of normalizedRaidSystem.events) {
+    for (const s of ev.signups) {
+      if (s.characterName) s.characterName = formatCharacterNamePart(s.characterName)
+    }
+  }
+  const normalizedRaidReadiness = normalizeRaidReadinessState(data.raidReadiness)
+  for (const snap of Object.values(normalizedRaidReadiness.snapshots)) {
+    if (snap?.characterName) snap.characterName = formatCharacterNamePart(snap.characterName)
+  }
+  const normalizedRaidStates: Record<string, StoredRaidState> = {}
+  if (typeof data.raidStates === 'object' && data.raidStates !== null) {
+    for (const [k, st] of Object.entries(data.raidStates)) {
+      normalizedRaidStates[k] = {
+        ...st,
+        signups: Array.isArray(st.signups)
+          ? st.signups.map((s) => ({
+              ...s,
+              characterName: s.characterName ? formatCharacterNamePart(s.characterName) : s.characterName,
+            }))
+          : [],
+      }
+    }
+  }
   return {
     users,
     deletedUsers,
-    applications: Array.isArray(data.applications) ? data.applications : [],
+    applications: Array.isArray(data.applications)
+      ? data.applications.map((a) => ({
+          ...a,
+          charName: formatCharacterNamePart(a.charName),
+          charSurname: formatCharacterNamePart(a.charSurname),
+        }))
+      : [],
     polls: Array.isArray(data.polls) ? data.polls : [],
     recruitmentNeeds: Array.isArray(data.recruitmentNeeds) ? data.recruitmentNeeds : [],
     streamNotices: Array.isArray(data.streamNotices) ? data.streamNotices : [],
-    raidStates: typeof data.raidStates === 'object' && data.raidStates !== null ? data.raidStates : {},
+    raidStates: normalizedRaidStates,
     bankRequests: Array.isArray(data.bankRequests) ? data.bankRequests : [],
     bankLedger: Array.isArray(data.bankLedger) ? data.bankLedger : [],
     messages: Array.isArray(data.messages) ? data.messages : [],
@@ -324,13 +378,31 @@ function normalizeStore(data: Partial<GuildStore> | null | undefined): GuildStor
       data.deletedAnonymousMessageIds && typeof data.deletedAnonymousMessageIds === 'object'
         ? { ...data.deletedAnonymousMessageIds }
         : {},
-    raidSystem: normalizeRaidSystemStore(data.raidSystem),
-    raidReadiness: normalizeRaidReadinessState(data.raidReadiness),
+    raidSystem: normalizedRaidSystem,
+    raidReadiness: normalizedRaidReadiness,
     armoryAudit,
     armoryRankMappings: normalizeArmoryRankMappings(data.armoryRankMappings),
     progressTracker: data.progressTracker ?? null,
     siteCopy: normalizeSiteCopy(data.siteCopy),
-    mainChangeRequests: Array.isArray(data.mainChangeRequests) ? data.mainChangeRequests : [],
+    mainChangeRequests: Array.isArray(data.mainChangeRequests)
+      ? data.mainChangeRequests.map((req) => ({
+          ...req,
+          currentMain: req.currentMain
+            ? {
+                ...req.currentMain,
+                firstName: formatCharacterNamePart(req.currentMain.firstName),
+                lastName: formatCharacterNamePart(req.currentMain.lastName),
+              }
+            : req.currentMain,
+          requestedMain: req.requestedMain
+            ? {
+                ...req.requestedMain,
+                firstName: formatCharacterNamePart(req.requestedMain.firstName),
+                lastName: formatCharacterNamePart(req.requestedMain.lastName),
+              }
+            : req.requestedMain,
+        }))
+      : [],
   }
 }
 

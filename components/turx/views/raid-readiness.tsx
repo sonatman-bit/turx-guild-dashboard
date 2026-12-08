@@ -750,6 +750,16 @@ export function RaidReadinessView({
     return sorted
   }, [data?.rows, search, roleFilter, statusFilter, classFilter, onlyIssues, sortCol, sortDir])
 
+  const lv60Rows = useMemo(
+    () => filteredRows.filter((r) => (r.level ?? 0) >= 60),
+    [filteredRows],
+  )
+  const sub60Rows = useMemo(
+    () => filteredRows.filter((r) => (r.level ?? 0) < 60),
+    [filteredRows],
+  )
+  const exportOrderedRows = useMemo(() => [...lv60Rows, ...sub60Rows], [lv60Rows, sub60Rows])
+
   const selectedRow = useMemo(() => {
     if (!selectedUsername || !data?.rows) return null
     return data.rows.find((r) => r.username.toLowerCase() === selectedUsername.toLowerCase()) || null
@@ -903,7 +913,7 @@ export function RaidReadinessView({
       'Armory Linki',
     ]
 
-    const reportRows: XlsxCellValue[][] = filteredRows.map((r) => {
+    const reportRows: XlsxCellValue[][] = exportOrderedRows.map((r) => {
       const scanned = r.status !== 'UNSCANNED'
       const ilvl = r.avgItemLevel ?? r.avgReqLevel
       return [
@@ -1042,6 +1052,317 @@ export function RaidReadinessView({
       description: `${filteredRows.length} oyuncunun tam detaylı raporu (Hit, Exp, Def, tüm statlar + Katsayı Matrisi) .xlsx olarak indirildi.`,
     })
   }
+
+  const renderReadinessTablePanel = (
+    rows: EvaluatedReadinessRow[],
+    sectionTitle: string,
+    sectionBadgeClass: string,
+    emptyText: string,
+    showHintBanner = false,
+  ) => (
+    <Panel className="overflow-hidden p-0">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 bg-[#071526] px-4 py-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-display text-xs font-bold tracking-wide text-foreground uppercase">
+            {sectionTitle}
+          </span>
+          <Badge className={cn('text-[10px]', sectionBadgeClass)}>{rows.length} oyuncu</Badge>
+        </div>
+        {showHintBanner && (
+          <span className="inline-flex items-center gap-1.5 text-[11px] text-cyan-200/90">
+            <Info className="size-3.5 shrink-0 text-cyan-300" />
+            <span>
+              <strong>Karakter detay raporu</strong>, ekipman slotları ve eksik enchant listesi için oyuncunun üzerine tıklayın.
+            </span>
+          </span>
+        )}
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[740px] border-collapse text-left text-xs">
+          <thead>
+            <tr className="border-b border-border/70 bg-[#06101d] text-[10px] font-bold tracking-wider text-muted-foreground uppercase">
+              {(
+                [
+                  { col: 'player' as SortCol, label: 'Oyuncu & Spec', align: 'left', px: 'px-4' },
+                  { col: 'gear' as SortCol, label: 'Ekipman', align: 'left', px: 'px-3' },
+                  { col: 'ep' as SortCol, label: 'Stat Puanı (EP)', align: 'left', px: 'px-3' },
+                  { col: 'enchants' as SortCol, label: 'Eksik Enchant', align: 'center', px: 'px-3 w-28' },
+                  { col: 'flags' as SortCol, label: 'Eksik & Fazla Özeti', align: 'left', px: 'px-3' },
+                  { col: 'status' as SortCol, label: 'Durum', align: 'center', px: 'px-2 w-16' },
+                ] as const
+              ).map((h) => {
+                const active = sortCol === h.col
+                return (
+                  <th
+                    key={h.col}
+                    aria-sort={active ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                    className={cn(h.px, 'py-2.5 select-none', h.align === 'center' && 'text-center')}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => handleSortHeaderClick(h.col)}
+                      className={cn(
+                        'inline-flex cursor-pointer items-center gap-1 rounded px-1 py-0.5 uppercase transition hover:text-foreground',
+                        h.align === 'center' && 'mx-auto',
+                        active ? 'text-gold' : 'text-muted-foreground',
+                      )}
+                      title={`${h.label} sütununa göre sırala`}
+                    >
+                      <span>{h.label}</span>
+                      {active ? (
+                        sortDir === 'asc' ? (
+                          <ArrowUp className="size-3 shrink-0 text-gold" />
+                        ) : (
+                          <ArrowDown className="size-3 shrink-0 text-gold" />
+                        )
+                      ) : (
+                        <ArrowUpDown className="size-3 shrink-0 opacity-40" />
+                      )}
+                    </button>
+                  </th>
+                )
+              })}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border/40">
+            {rows.length === 0 ? (
+              <tr>
+                <td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">
+                  {emptyText}
+                </td>
+              </tr>
+            ) : (
+              rows.map((row) => {
+                const stMeta = STATUS_META[row.status]
+                const progressPct = Math.min(100, row.epPercentOfTarget)
+                return (
+                  <tr
+                    key={row.username}
+                    onClick={() => {
+                      setSelectedUsername(row.username)
+                      setPreviewSpec(null)
+                    }}
+                    className="group cursor-pointer bg-[#091626]/60 transition hover:bg-[#0e2238]"
+                  >
+                    {/* Player & Spec */}
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-2.5">
+                        <PlayerAvatar
+                          avatarUrl={row.avatarUrl}
+                          wowClass={row.wowClass}
+                          roleGroup={row.roleGroup}
+                          characterName={row.characterName}
+                        />
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span
+                              className="truncate font-bold"
+                              style={{ color: CLASS_COLORS[row.wowClass] }}
+                            >
+                              {row.characterName}
+                            </span>
+                            {row.level !== null && (
+                              <span
+                                className={cn(
+                                  'rounded px-1 py-0.5 text-[10px] font-semibold',
+                                  row.level < config.rules.minLevel
+                                    ? 'bg-rose-500/20 text-rose-300'
+                                    : 'bg-white/5 text-muted-foreground',
+                                )}
+                              >
+                                Lv{row.level}
+                              </span>
+                            )}
+                            {row.specMismatch && (
+                              <span
+                                title={`Armory son çıkış spec: ${row.armoryActiveSpec} (Kayıtlı spec: ${row.spec})`}
+                                className="inline-flex items-center text-amber-400"
+                              >
+                                <AlertTriangle className="size-3.5" />
+                              </span>
+                            )}
+                          </div>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
+                            <span>
+                              {row.spec} {row.wowClass}
+                            </span>
+                            {row.offSpec && (
+                              <span className="text-[10px] text-muted-foreground/70">
+                                · OS: {row.offSpec}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </td>
+
+                    {/* Gear iLvL (prominent on top) + Colored Quality Pills below */}
+                    <td className="px-3 py-3">
+                      {row.status === 'UNSCANNED' ? (
+                        <span className="text-muted-foreground/50">—</span>
+                      ) : (
+                        <div className="space-y-1">
+                          <p className="font-mono text-xs font-bold text-foreground tabular-nums">
+                            {row.avgItemLevel ?? row.avgReqLevel ? (
+                              <>
+                                <span className="text-[10px] font-semibold text-muted-foreground">iLvL </span>
+                                <span>{row.avgItemLevel ?? row.avgReqLevel}</span>
+                              </>
+                            ) : (
+                              <span className="text-[11px] font-normal text-muted-foreground">iLvL —</span>
+                            )}
+                          </p>
+                          <div className="flex items-center gap-1 text-[10px] font-bold">
+                            {row.qualityCounts.legendary > 0 && (
+                              <span className="rounded bg-[#ff8000]/15 px-1.5 py-0.5 text-[#ff8000]">
+                                {row.qualityCounts.legendary}L
+                              </span>
+                            )}
+                            <span className="rounded bg-purple-500/15 px-1.5 py-0.5 text-purple-300">
+                              {row.qualityCounts.epic}E
+                            </span>
+                            <span className="rounded bg-sky-500/15 px-1.5 py-0.5 text-sky-300">
+                              {row.qualityCounts.rare}R
+                            </span>
+                            {(row.qualityCounts.uncommon > 0 || row.qualityCounts.common > 0) && (
+                              <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-emerald-300">
+                                {row.qualityCounts.uncommon + row.qualityCounts.common}G
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </td>
+
+                    {/* EP Score */}
+                    <td className="px-3 py-3">
+                      {row.status === 'UNSCANNED' ? (
+                        <span className="text-muted-foreground/50">—</span>
+                      ) : (
+                        <div className="w-28 space-y-1">
+                          <div className="flex items-baseline justify-between gap-1">
+                            <span className="font-mono text-sm font-bold text-gold tabular-nums">
+                              {row.epScore.toLocaleString('tr-TR')}
+                            </span>
+                            <span className="text-[10px] text-muted-foreground">/{row.epReadyTarget}</span>
+                          </div>
+                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                            <div
+                              className={cn(
+                                'h-full rounded-full transition-all',
+                                row.epScore >= row.epReadyTarget
+                                  ? 'bg-emerald-400'
+                                  : row.epScore >= row.epWarnTarget
+                                    ? 'bg-amber-400'
+                                    : 'bg-rose-500',
+                              )}
+                              style={{ width: `${progressPct}%` }}
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </td>
+
+                    {/* Missing Enchants (Count Only) */}
+                    <td className="px-3 py-3 text-center">
+                      {row.status === 'UNSCANNED' ? (
+                        <span className="text-muted-foreground/50">—</span>
+                      ) : row.enchants.missingCount === 0 ? (
+                        <span
+                          title="Tüm zorunlu enchant'lar tamam"
+                          className="inline-flex items-center gap-1 rounded-md border border-emerald-500/35 bg-emerald-500/10 px-2 py-0.5 font-mono text-[11px] font-bold text-emerald-300"
+                        >
+                          <CheckCircle2 className="size-3" /> 0
+                        </span>
+                      ) : (
+                        <span
+                          title={`Eksik: ${row.enchants.missingSlots.map((m) => m.label).join(', ')} — Detay için tıklayın`}
+                          className={cn(
+                            'inline-flex min-w-[34px] items-center justify-center rounded-md border px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums',
+                            row.enchants.missingCount > config.rules.maxMissingEnchantsForWarn
+                              ? 'border-rose-500/45 bg-rose-500/12 text-rose-300'
+                              : 'border-amber-500/45 bg-amber-500/12 text-amber-300',
+                          )}
+                        >
+                          {row.enchants.missingCount}
+                        </span>
+                      )}
+                    </td>
+
+                    {/* Missing / Overcap Summary — Option A: Equal-Width 2x2 Grid Boxes */}
+                    <td className="px-3 py-2.5">
+                      {row.status === 'UNSCANNED' ? (
+                        <span className="text-[11px] text-muted-foreground/60">Tarama bekleniyor</span>
+                      ) : (() => {
+                          const summaryFlags = row.flags.filter((f) => f.code !== 'ENCHANT_MISSING')
+                          if (summaryFlags.length === 0) {
+                            return (
+                              <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-300">
+                                <CheckCircle2 className="size-3" /> Eksik Yok
+                              </span>
+                            )
+                          }
+                          const visible = summaryFlags.length > 4 ? summaryFlags.slice(0, 3) : summaryFlags
+                          const hiddenCount = summaryFlags.length > 4 ? summaryFlags.length - 3 : 0
+                          return (
+                            <div className="grid w-[252px] grid-cols-2 gap-1.5">
+                              {visible.map((fl) => {
+                                const { label, value } = splitFlagForBox(fl)
+                                return (
+                                  <div
+                                    key={`${fl.code}-${fl.label}`}
+                                    title={fl.label}
+                                    className={cn(
+                                      'flex h-6 items-center justify-between gap-1 rounded-md border px-2 text-[11px] leading-none',
+                                      flagBadgeClass(fl.severity),
+                                    )}
+                                  >
+                                    <span className="truncate font-medium opacity-90">{label}</span>
+                                    {value && (
+                                      <span className="shrink-0 font-mono font-bold tabular-nums">
+                                        {value}
+                                      </span>
+                                    )}
+                                  </div>
+                                )
+                              })}
+                              {hiddenCount > 0 && (
+                                <div
+                                  title={summaryFlags
+                                    .slice(3)
+                                    .map((f) => f.label)
+                                    .join(', ')}
+                                  className="flex h-6 items-center justify-between gap-1 rounded-md border border-border/70 bg-white/5 px-2 text-[11px] leading-none text-muted-foreground"
+                                >
+                                  <span>Diğer</span>
+                                  <span className="font-mono font-bold">+{hiddenCount}</span>
+                                </div>
+                              )}
+                            </div>
+                          )
+                        })()}
+                    </td>
+
+                    {/* Status Light Only (Compact) */}
+                    <td className="px-2 py-3 text-center">
+                      <span
+                        role="img"
+                        aria-label={stMeta.label}
+                        title={stMeta.label}
+                        className="inline-flex items-center justify-center"
+                      >
+                        <span className={cn('size-3 rounded-full ring-2 ring-white/10', stMeta.dot)} />
+                      </span>
+                    </td>
+                  </tr>
+                )
+              })
+            )}
+          </tbody>
+        </table>
+      </div>
+    </Panel>
+  )
 
   return (
     <div className="space-y-6">
@@ -1375,308 +1696,24 @@ export function RaidReadinessView({
             </div>
           </Panel>
 
-          {/* Main Guild Readiness Table */}
-          <Panel className="overflow-hidden p-0">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 bg-[#071526] px-4 py-2 text-[11px] text-cyan-200/90">
-              <span className="inline-flex items-center gap-1.5">
-                <Info className="size-3.5 shrink-0 text-cyan-300" />
-                <span>
-                  <strong>Karakter detay raporu</strong>, 17 slot ekipman puanı ve eksik enchant listesi için
-                  herhangi bir oyuncunun üzerine tıklayın.
-                </span>
-              </span>
-              <span className="text-[10px] text-muted-foreground">
-                {filteredRows.length} oyuncu listeleniyor
-              </span>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[740px] border-collapse text-left text-xs">
-                <thead>
-                  <tr className="border-b border-border/70 bg-[#06101d] text-[10px] font-bold tracking-wider text-muted-foreground uppercase">
-                    {(
-                      [
-                        { col: 'player' as SortCol, label: 'Oyuncu & Spec', align: 'left', px: 'px-4' },
-                        { col: 'gear' as SortCol, label: 'Ekipman', align: 'left', px: 'px-3' },
-                        { col: 'ep' as SortCol, label: 'Stat Puanı (EP)', align: 'left', px: 'px-3' },
-                        { col: 'enchants' as SortCol, label: 'Eksik Enchant', align: 'center', px: 'px-3 w-28' },
-                        { col: 'flags' as SortCol, label: 'Eksik & Fazla Özeti', align: 'left', px: 'px-3' },
-                        { col: 'status' as SortCol, label: 'Durum', align: 'center', px: 'px-2 w-16' },
-                      ] as const
-                    ).map((h) => {
-                      const active = sortCol === h.col
-                      return (
-                        <th
-                          key={h.col}
-                          aria-sort={active ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
-                          className={cn(h.px, 'py-2.5 select-none', h.align === 'center' && 'text-center')}
-                        >
-                          <button
-                            type="button"
-                            onClick={() => handleSortHeaderClick(h.col)}
-                            className={cn(
-                              'inline-flex cursor-pointer items-center gap-1 rounded px-1 py-0.5 uppercase transition hover:text-foreground',
-                              h.align === 'center' && 'mx-auto',
-                              active ? 'text-gold' : 'text-muted-foreground',
-                            )}
-                            title={`${h.label} sütununa göre sırala`}
-                          >
-                            <span>{h.label}</span>
-                            {active ? (
-                              sortDir === 'asc' ? (
-                                <ArrowUp className="size-3 shrink-0 text-gold" />
-                              ) : (
-                                <ArrowDown className="size-3 shrink-0 text-gold" />
-                              )
-                            ) : (
-                              <ArrowUpDown className="size-3 shrink-0 opacity-40" />
-                            )}
-                          </button>
-                        </th>
-                      )
-                    })}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border/40">
-                  {filteredRows.length === 0 ? (
-                    <tr>
-                      <td colSpan={6} className="px-4 py-10 text-center text-muted-foreground">
-                        Filtre kriterlerine uyan oyuncu bulunamadı.
-                      </td>
-                    </tr>
-                  ) : (
-                    filteredRows.map((row) => {
-                      const stMeta = STATUS_META[row.status]
-                      const progressPct = Math.min(100, row.epPercentOfTarget)
-                      return (
-                        <tr
-                          key={row.username}
-                          onClick={() => {
-                            setSelectedUsername(row.username)
-                            setPreviewSpec(null)
-                          }}
-                          className="group cursor-pointer bg-[#091626]/60 transition hover:bg-[#0e2238]"
-                        >
-                          {/* Player & Spec */}
-                          <td className="px-4 py-3">
-                            <div className="flex items-center gap-2.5">
-                              <PlayerAvatar
-                                avatarUrl={row.avatarUrl}
-                                wowClass={row.wowClass}
-                                roleGroup={row.roleGroup}
-                                characterName={row.characterName}
-                              />
-                              <div className="min-w-0">
-                                <div className="flex items-center gap-1.5">
-                                  <span
-                                    className="truncate font-bold"
-                                    style={{ color: CLASS_COLORS[row.wowClass] }}
-                                  >
-                                    {row.characterName}
-                                  </span>
-                                  {row.level !== null && (
-                                    <span
-                                      className={cn(
-                                        'rounded px-1 py-0.5 text-[10px] font-semibold',
-                                        row.level < config.rules.minLevel
-                                          ? 'bg-rose-500/20 text-rose-300'
-                                          : 'bg-white/5 text-muted-foreground',
-                                      )}
-                                    >
-                                      Lv{row.level}
-                                    </span>
-                                  )}
-                                  {row.specMismatch && (
-                                    <span
-                                      title={`Armory son çıkış spec: ${row.armoryActiveSpec} (Kayıtlı spec: ${row.spec})`}
-                                      className="inline-flex items-center text-amber-400"
-                                    >
-                                      <AlertTriangle className="size-3.5" />
-                                    </span>
-                                  )}
-                                </div>
-                                <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
-                                  <span>
-                                    {row.spec} {row.wowClass}
-                                  </span>
-                                  {row.offSpec && (
-                                    <span className="text-[10px] text-muted-foreground/70">
-                                      · OS: {row.offSpec}
-                                    </span>
-                                  )}
-                                </div>
-                              </div>
-                            </div>
-                          </td>
+          {/* 1. Level 60 Kadrosu (Sabit Üst Tablo) */}
+          {renderReadinessTablePanel(
+            lv60Rows,
+            'Level 60 · Raid Kadrosu',
+            'border-gold/45 bg-gold/15 text-gold',
+            'Filtre kriterlerine uyan Level 60 oyuncu bulunamadı.',
+            true,
+          )}
 
-                          {/* Gear iLvL (prominent on top) + Colored Quality Pills below */}
-                          <td className="px-3 py-3">
-                            {row.status === 'UNSCANNED' ? (
-                              <span className="text-muted-foreground/50">—</span>
-                            ) : (
-                              <div className="space-y-1">
-                                <p className="font-mono text-xs font-bold text-foreground tabular-nums">
-                                  {row.avgItemLevel ?? row.avgReqLevel ? (
-                                    <>
-                                      <span className="text-[10px] font-semibold text-muted-foreground">iLvL </span>
-                                      <span>{row.avgItemLevel ?? row.avgReqLevel}</span>
-                                    </>
-                                  ) : (
-                                    <span className="text-[11px] font-normal text-muted-foreground">iLvL —</span>
-                                  )}
-                                </p>
-                                <div className="flex items-center gap-1 text-[10px] font-bold">
-                                  {row.qualityCounts.legendary > 0 && (
-                                    <span className="rounded bg-[#ff8000]/15 px-1.5 py-0.5 text-[#ff8000]">
-                                      {row.qualityCounts.legendary}L
-                                    </span>
-                                  )}
-                                  <span className="rounded bg-purple-500/15 px-1.5 py-0.5 text-purple-300">
-                                    {row.qualityCounts.epic}E
-                                  </span>
-                                  <span className="rounded bg-sky-500/15 px-1.5 py-0.5 text-sky-300">
-                                    {row.qualityCounts.rare}R
-                                  </span>
-                                  {(row.qualityCounts.uncommon > 0 || row.qualityCounts.common > 0) && (
-                                    <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-emerald-300">
-                                      {row.qualityCounts.uncommon + row.qualityCounts.common}G
-                                    </span>
-                                  )}
-                                </div>
-                              </div>
-                            )}
-                          </td>
-
-                          {/* EP Score */}
-                          <td className="px-3 py-3">
-                            {row.status === 'UNSCANNED' ? (
-                              <span className="text-muted-foreground/50">—</span>
-                            ) : (
-                              <div className="w-28 space-y-1">
-                                <div className="flex items-baseline justify-between gap-1">
-                                  <span className="font-mono text-sm font-bold text-gold tabular-nums">
-                                    {row.epScore.toLocaleString('tr-TR')}
-                                  </span>
-                                  <span className="text-[10px] text-muted-foreground">
-                                    /{row.epReadyTarget}
-                                  </span>
-                                </div>
-                                <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
-                                  <div
-                                    className={cn(
-                                      'h-full rounded-full transition-all',
-                                      row.epScore >= row.epReadyTarget
-                                        ? 'bg-emerald-400'
-                                        : row.epScore >= row.epWarnTarget
-                                          ? 'bg-amber-400'
-                                          : 'bg-rose-500',
-                                    )}
-                                    style={{ width: `${progressPct}%` }}
-                                  />
-                                </div>
-                              </div>
-                            )}
-                          </td>
-
-                          {/* Missing Enchants (Count Only) */}
-                          <td className="px-3 py-3 text-center">
-                            {row.status === 'UNSCANNED' ? (
-                              <span className="text-muted-foreground/50">—</span>
-                            ) : row.enchants.missingCount === 0 ? (
-                              <span
-                                title="Tüm zorunlu enchant'lar tamam"
-                                className="inline-flex items-center gap-1 rounded-md border border-emerald-500/35 bg-emerald-500/10 px-2 py-0.5 font-mono text-[11px] font-bold text-emerald-300"
-                              >
-                                <CheckCircle2 className="size-3" /> 0
-                              </span>
-                            ) : (
-                              <span
-                                title={`Eksik: ${row.enchants.missingSlots.map((m) => m.label).join(', ')} — Detay için tıklayın`}
-                                className={cn(
-                                  'inline-flex min-w-[34px] items-center justify-center rounded-md border px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums',
-                                  row.enchants.missingCount > config.rules.maxMissingEnchantsForWarn
-                                    ? 'border-rose-500/45 bg-rose-500/12 text-rose-300'
-                                    : 'border-amber-500/45 bg-amber-500/12 text-amber-300',
-                                )}
-                              >
-                                {row.enchants.missingCount}
-                              </span>
-                            )}
-                          </td>
-
-                          {/* Missing / Overcap Summary — Option A: Equal-Width 2x2 Grid Boxes */}
-                          <td className="px-3 py-2.5">
-                            {row.status === 'UNSCANNED' ? (
-                              <span className="text-[11px] text-muted-foreground/60">Tarama bekleniyor</span>
-                            ) : (() => {
-                                // Exclude ENCHANT_MISSING here since it has its own dedicated column right beside it
-                                const summaryFlags = row.flags.filter((f) => f.code !== 'ENCHANT_MISSING')
-                                if (summaryFlags.length === 0) {
-                                  return (
-                                    <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-300">
-                                      <CheckCircle2 className="size-3" /> Eksik Yok
-                                    </span>
-                                  )
-                                }
-                                const visible = summaryFlags.length > 4 ? summaryFlags.slice(0, 3) : summaryFlags
-                                const hiddenCount = summaryFlags.length > 4 ? summaryFlags.length - 3 : 0
-                                return (
-                                  <div className="grid w-[252px] grid-cols-2 gap-1.5">
-                                    {visible.map((fl) => {
-                                      const { label, value } = splitFlagForBox(fl)
-                                      return (
-                                        <div
-                                          key={`${fl.code}-${fl.label}`}
-                                          title={fl.label}
-                                          className={cn(
-                                            'flex h-6 items-center justify-between gap-1 rounded-md border px-2 text-[11px] leading-none',
-                                            flagBadgeClass(fl.severity),
-                                          )}
-                                        >
-                                          <span className="truncate font-medium opacity-90">{label}</span>
-                                          {value && (
-                                            <span className="shrink-0 font-mono font-bold tabular-nums">
-                                              {value}
-                                            </span>
-                                          )}
-                                        </div>
-                                      )
-                                    })}
-                                    {hiddenCount > 0 && (
-                                      <div
-                                        title={summaryFlags
-                                          .slice(3)
-                                          .map((f) => f.label)
-                                          .join(', ')}
-                                        className="flex h-6 items-center justify-between gap-1 rounded-md border border-border/70 bg-white/5 px-2 text-[11px] leading-none text-muted-foreground"
-                                      >
-                                        <span>Diğer</span>
-                                        <span className="font-mono font-bold">+{hiddenCount}</span>
-                                      </div>
-                                    )}
-                                  </div>
-                                )
-                              })()}
-                          </td>
-
-                          {/* Status Light Only (Compact) */}
-                          <td className="px-2 py-3 text-center">
-                            <span
-                              role="img"
-                              aria-label={stMeta.label}
-                              title={stMeta.label}
-                              className="inline-flex items-center justify-center"
-                            >
-                              <span className={cn('size-3 rounded-full ring-2 ring-white/10', stMeta.dot)} />
-                            </span>
-                          </td>
-                        </tr>
-                      )
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </Panel>
+          {/* 2. Level 60 Altı (Ayrı Alt Tablo) */}
+          {sub60Rows.length > 0 &&
+            renderReadinessTablePanel(
+              sub60Rows,
+              'Level 60 Altı · Gelişim / Leveling Kadrosu',
+              'border-slate-500/45 bg-slate-600/20 text-slate-300',
+              'Level 60 altı oyuncu yok.',
+              false,
+            )}
         </div>
       )}
 

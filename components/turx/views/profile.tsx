@@ -11,6 +11,7 @@ import {
   type AvailabilityStatus,
 } from '@/lib/availability'
 import { authHeaders } from '@/lib/client-session'
+import { formatCharacterNamePart, formatTurkishPersonName } from '@/lib/name-format'
 import {
   commitOnboardingStatus,
   getMainCharacter,
@@ -2598,6 +2599,7 @@ export function ProfileView() {
                               type="text"
                               value={editFirstName}
                               onChange={(e) => setEditFirstName(e.target.value)}
+                              onBlur={(e) => setEditFirstName(formatCharacterNamePart(e.target.value))}
                               className={inputClass}
                               placeholder="Karakter Adı"
                             />
@@ -2605,6 +2607,7 @@ export function ProfileView() {
                               type="text"
                               value={editLastName}
                               onChange={(e) => setEditLastName(e.target.value)}
+                              onBlur={(e) => setEditLastName(formatCharacterNamePart(e.target.value))}
                               className={inputClass}
                               placeholder="Karakter Soyadı"
                             />
@@ -2904,6 +2907,7 @@ export function ProfileView() {
                           setNewFirstName(e.target.value)
                           setArmoryPrefill(null)
                         }}
+                        onBlur={(e) => setNewFirstName(formatCharacterNamePart(e.target.value))}
                         placeholder="Karakter Adı"
                         className={cn(
                           inputClass,
@@ -2927,6 +2931,7 @@ export function ProfileView() {
                           setNewLastName(e.target.value)
                           setArmoryPrefill(null)
                         }}
+                        onBlur={(e) => setNewLastName(formatCharacterNamePart(e.target.value))}
                         placeholder="Karakter Soyadı"
                         className={cn(
                           inputClass,
@@ -3256,6 +3261,9 @@ export function ProfileView() {
                 type="text"
                 value={profile.fullName}
                 onChange={(e) => setProfile({ ...profile, fullName: e.target.value })}
+                onBlur={(e) =>
+                  setProfile((prev) => ({ ...prev, fullName: formatTurkishPersonName(e.target.value) }))
+                }
                 placeholder="İsim Soyisim"
                 className={cn(inputClass, showStep2Errors && fieldErrors.fullName && errorInputClass)}
                 aria-invalid={showStep2Errors && Boolean(fieldErrors.fullName)}

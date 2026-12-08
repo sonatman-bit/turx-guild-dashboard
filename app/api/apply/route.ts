@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { CLASS_COLORS, type WowClass } from '@/lib/guild-data'
+import { formatCharacterFullName, formatCharacterNamePart } from '@/lib/name-format'
 import { blobConfigured, mutateGuildStore, type StoredApplication } from '@/lib/turx-store'
 
 const TURX_GOLD = 0xd4af37
@@ -15,7 +16,8 @@ export async function POST(request: Request) {
   try {
     const body = await request.json();
 
-    const characterName = body.characterName || body.charName || body.name;
+    const rawCharInput = body.characterName || body.charName || body.name
+    const characterName = typeof rawCharInput === 'string' ? formatCharacterNamePart(rawCharInput) : rawCharInput
     const discordName = body.discordName || body.discordHandle || body.discord;
     const characterClass = body.characterClass || body.class || body.className;
     const spec = body.spec || body.specialization;
@@ -25,11 +27,11 @@ export async function POST(request: Request) {
     // Ensure any application sent to Discord is also persisted in the guild store
     if (blobConfigured() && characterName && discordName) {
       try {
-        const rawFirst = typeof body.charFirstName === 'string' ? body.charFirstName.trim() : ''
-        const rawSurname = typeof body.charSurname === 'string' ? body.charSurname.trim() : ''
+        const rawFirst = typeof body.charFirstName === 'string' ? formatCharacterNamePart(body.charFirstName) : ''
+        const rawSurname = typeof body.charSurname === 'string' ? formatCharacterNamePart(body.charSurname) : ''
         const nameParts = String(characterName).trim().split(/\s+/)
-        const charFirst = rawFirst || nameParts[0] || String(characterName).trim()
-        const charLast = rawSurname || nameParts.slice(1).join(' ')
+        const charFirst = rawFirst || formatCharacterNamePart(nameParts[0] || String(characterName))
+        const charLast = rawSurname || formatCharacterNamePart(nameParts.slice(1).join(' '))
         const appId = typeof body.id === 'string' && body.id.trim() ? body.id.trim() : Date.now().toString()
 
         await mutateGuildStore((store) => {

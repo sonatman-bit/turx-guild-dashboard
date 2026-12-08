@@ -1,4 +1,5 @@
 import { CLASS_COLORS, type AllianceRace, type WowClass } from '@/lib/guild-data'
+import { formatCharacterFullName, formatCharacterNamePart } from '@/lib/name-format'
 import {
   COMBAT_SLOT_LABELS,
   FOREVER_RATING_CONVERSIONS,
@@ -460,9 +461,14 @@ export function parseForeverCharacterHtml(
       characterRace,
       normalizedClass,
       normalizedRace,
-      characterName: typeof character.name === 'string' && character.name.trim() ? character.name.trim() : null,
+      characterName:
+        typeof character.name === 'string' && character.name.trim()
+          ? formatCharacterNamePart(character.name)
+          : null,
       characterSurname:
-        typeof character.surname === 'string' && character.surname.trim() ? character.surname.trim() : null,
+        typeof character.surname === 'string' && character.surname.trim()
+          ? formatCharacterNamePart(character.surname)
+          : null,
       activeSpec: specInfo.activeSpec,
       offSpec: specInfo.offSpec,
       isFeralAmbiguous: specInfo.isFeralAmbiguous,
@@ -1171,8 +1177,8 @@ export function parseForeverCharacterReadiness(
 
     const displayName =
       character.name && character.surname
-        ? `${character.name.trim()} ${character.surname.trim()}`
-        : `${fallback.firstName.trim()} ${fallback.lastName.trim()}`
+        ? formatCharacterFullName(character.name, character.surname)
+        : formatCharacterFullName(fallback.firstName, fallback.lastName)
 
     return {
       slug,

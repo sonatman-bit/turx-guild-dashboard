@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { formatCharacterNamePart } from '@/lib/name-format'
 import { blobConfigured, loadGuildStore, mutateGuildStore, type StoredApplication } from '@/lib/turx-store'
 
 export const dynamic = 'force-dynamic'
@@ -32,8 +33,8 @@ export async function POST(request: Request) {
     const application: StoredApplication = {
       id: body.id || Date.now().toString(),
       accountName: (body.accountName || '').trim(),
-      charName: (body.charName || '').trim(),
-      charSurname: (body.charSurname || '').trim(),
+      charName: formatCharacterNamePart(body.charName),
+      charSurname: formatCharacterNamePart(body.charSurname),
       discord: (body.discord || '').trim(),
       race: body.race || '',
       characterClass: body.characterClass || 'Warrior',

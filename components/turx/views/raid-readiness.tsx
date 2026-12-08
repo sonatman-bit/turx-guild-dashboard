@@ -12,6 +12,7 @@ import {
   ChevronUp,
   Cross,
   ExternalLink,
+  FileSpreadsheet,
   Filter,
   HelpCircle,
   History,
@@ -50,12 +51,13 @@ import {
 import { cn } from '@/lib/utils'
 import { classIconUrl } from '@/lib/wow-armory'
 import { CLASS_SPECS } from '@/lib/wow-specs'
+import { downloadXlsxWorkbook, type XlsxCellValue } from '@/lib/xlsx-export'
 import { useToast } from '../toast'
 import { Badge, GhostButton, GoldButton, Modal, Panel, PanelTitle, SectionHeader, inputClass } from '../ui'
 
 type SubTab = 'report' | 'matrix' | 'guide'
 type MatrixRoleTab = ReadinessRoleGroup | 'RULES'
-type SortCol = 'player' | 'gear' | 'ep' | 'hit' | 'exp_def' | 'enchants' | 'flags' | 'status'
+type SortCol = 'player' | 'gear' | 'ep' | 'enchants' | 'flags' | 'status'
 type SortDir = 'asc' | 'desc'
 
 type ReadinessApiPayload = {
@@ -672,26 +674,6 @@ export function RaidReadinessView({
         return a.characterName.localeCompare(b.characterName, 'tr')
       }
 
-      if (sortCol === 'hit') {
-        const aNa = a.hit.status === 'na'
-        const bNa = b.hit.status === 'na'
-        if (aNa && !bNa) return 1
-        if (bNa && !aNa) return -1
-        if (a.hit.percent !== b.hit.percent) return (a.hit.percent - b.hit.percent) * dir
-        return (a.hit.diffPercent - b.hit.diffPercent) * dir
-      }
-
-      if (sortCol === 'exp_def') {
-        const aHas = a.defense.status !== 'na' || a.expertise.status !== 'na'
-        const bHas = b.defense.status !== 'na' || b.expertise.status !== 'na'
-        if (!aHas && bHas) return 1
-        if (!bHas && aHas) return -1
-        const aVal = a.defense.status !== 'na' ? a.defense.bonusSkill : a.expertise.percent
-        const bVal = b.defense.status !== 'na' ? b.defense.bonusSkill : b.expertise.percent
-        if (aVal !== bVal) return (aVal - bVal) * dir
-        return (a.epScore - b.epScore) * dir
-      }
-
       if (sortCol === 'enchants') {
         if (a.enchants.missingCount !== b.enchants.missingCount) {
           return (a.enchants.missingCount - b.enchants.missingCount) * dir
@@ -804,6 +786,207 @@ export function RaidReadinessView({
 
   const { summary, isOfficer, config } = data
 
+  const handleExportExcel = () => {
+    const capStatusLabel = (s: CapStatus) =>
+      s === 'ok' ? 'Tamam' : s === 'missing' ? 'Eksik' : s === 'overcap' ? 'Overcap' : '-'
+
+    const reportHeaders = [
+      'Oyuncu',
+      'Kullanıcı Adı',
+      'Sınıf',
+      'Spec',
+      'Off-Spec',
+      'Rol',
+      'Seviye',
+      'Durum',
+      'EP Puanı',
+      'Hazır Hedef EP',
+      'Uyarı Hedef EP',
+      'Hedef %',
+      'iLvL',
+      'Legendary',
+      'Epic',
+      'Rare',
+      'Yeşil/Düşük',
+      'Boş Slot',
+      'Hit %',
+      'Hit Cap %',
+      'Hit Fark %',
+      'Hit Rating',
+      'Hit Durumu',
+      'Expertise %',
+      'Exp Cap %',
+      'Exp Fark %',
+      'Exp Rating',
+      'Exp Durumu',
+      'Defense (+)',
+      'Def Cap',
+      'Def Durumu',
+      'Zorunlu Enchant (Var/Gerekli)',
+      'Eksik Enchant Sayısı',
+      'Eksik Enchant Slotları',
+      'Str',
+      'Agi',
+      'Int',
+      'Stam',
+      'Spirit',
+      'AP',
+      'SP',
+      'Heal',
+      'MP5',
+      'Crit Rating',
+      'Haste Rating',
+      'Avoid Rating',
+      'Armor',
+      'Block Value',
+      'Armory Aktif Spec',
+      'Spec Uyuşmazlığı',
+      'Eksik & Fazla Özeti',
+      'Öneri',
+      'Son Tarama',
+      'Armory Linki',
+    ]
+
+    const reportRows: XlsxCellValue[][] = filteredRows.map((r) => {
+      const scanned = r.status !== 'UNSCANNED'
+      const ilvl = r.avgItemLevel ?? r.avgReqLevel
+      return [
+        r.characterName,
+        r.username,
+        r.wowClass,
+        r.spec,
+        r.offSpec || '-',
+        ROLE_GROUP_LABELS[r.roleGroup],
+        r.level ?? '',
+        STATUS_META[r.status].label,
+        scanned ? r.epScore : '',
+        r.epReadyTarget,
+        r.epWarnTarget,
+        scanned ? r.epPercentOfTarget : '',
+        scanned && ilvl ? ilvl : '',
+        scanned ? r.qualityCounts.legendary : '',
+        scanned ? r.qualityCounts.epic : '',
+        scanned ? r.qualityCounts.rare : '',
+        scanned ? r.qualityCounts.uncommon + r.qualityCounts.common : '',
+        scanned ? r.emptySlotCount : '',
+        scanned && r.hit.status !== 'na' ? r.hit.percent : '',
+        r.hit.capPercent > 0 ? r.hit.capPercent : '',
+        scanned && r.hit.status !== 'na' ? r.hit.diffPercent : '',
+        scanned ? r.hit.rating : '',
+        scanned ? capStatusLabel(r.hit.status) : '-',
+        scanned && r.expertise.status !== 'na' ? r.expertise.percent : '',
+        r.expertise.capPercent > 0 ? r.expertise.capPercent : '',
+        scanned && r.expertise.status !== 'na' ? r.expertise.diffPercent : '',
+        scanned ? r.expertise.rating : '',
+        scanned ? capStatusLabel(r.expertise.status) : '-',
+        scanned && r.defense.status !== 'na' ? r.defense.bonusSkill : '',
+        r.defense.capSkill > 0 ? r.defense.capSkill : '',
+        scanned ? capStatusLabel(r.defense.status) : '-',
+        scanned ? `${r.enchants.presentCount}/${r.enchants.requiredCount}` : '-',
+        scanned ? r.enchants.missingCount : '',
+        scanned ? r.enchants.missingSlots.map((m) => m.label).join(', ') || 'Tamam' : '-',
+        scanned ? r.totals.str : '',
+        scanned ? r.totals.agi : '',
+        scanned ? r.totals.int : '',
+        scanned ? r.totals.stam : '',
+        scanned ? r.totals.spirit : '',
+        scanned ? r.totals.ap : '',
+        scanned ? r.totals.sp : '',
+        scanned ? r.totals.heal : '',
+        scanned ? r.totals.mp5 : '',
+        scanned ? r.totals.critRating : '',
+        scanned ? r.totals.hasteRating : '',
+        scanned ? r.totals.avoidRating : '',
+        scanned ? r.totals.armor : '',
+        scanned ? r.totals.blockValue : '',
+        r.armoryActiveSpec || '-',
+        r.specMismatch ? 'Evet (Farklı)' : 'Hayır',
+        r.flags.map((f) => f.label).join(' | ') || (scanned ? 'Eksik Yok' : 'Taranmadı'),
+        r.quickTip || '',
+        formatTrTimestamp(r.scannedAt),
+        r.armoryUrl,
+      ]
+    })
+
+    const matrixHeaders = [
+      'Sınıf',
+      'Spec',
+      'Rol',
+      'Hazır EP (Yeşil)',
+      'Uyarı EP (Sarı)',
+      'Str',
+      'Agi',
+      'Int',
+      'Stam',
+      'Spirit',
+      'AP',
+      'SP',
+      'Heal',
+      'MP5',
+      'Hit Cap %',
+      'Hit Pre',
+      'Hit Post',
+      'Crit',
+      'Haste',
+      'Exp Cap %',
+      'Exp Pre',
+      'Exp Post',
+      'Def Cap (+)',
+      'Def Pre',
+      'Def Post',
+      'Armor',
+      'Avoid',
+      'Block Value',
+      'Not',
+    ]
+
+    const matrixRows: XlsxCellValue[][] = Object.values(config.weights)
+      .sort((a, b) => a.roleGroup.localeCompare(b.roleGroup) || a.wowClass.localeCompare(b.wowClass) || a.spec.localeCompare(b.spec))
+      .map((w) => [
+        w.wowClass,
+        w.spec,
+        ROLE_GROUP_LABELS[w.roleGroup],
+        w.readyMinEp,
+        w.warnMinEp,
+        w.str,
+        w.agi,
+        w.int,
+        w.stam,
+        w.spirit,
+        w.ap,
+        w.sp,
+        w.heal,
+        w.mp5,
+        w.hitCapPct,
+        w.hitPre,
+        w.hitPost,
+        w.crit,
+        w.haste,
+        w.expCapPct,
+        w.expPre,
+        w.expPost,
+        w.defCapSkill,
+        w.defPre,
+        w.defPost,
+        w.armor,
+        w.avoid,
+        w.blockValue,
+        w.note,
+      ])
+
+    const dateStamp = new Date().toISOString().slice(0, 10)
+    downloadXlsxWorkbook(`turx-raid-hazirlik-${dateStamp}.xlsx`, [
+      { name: 'Raid Hazirlik Raporu', headers: reportHeaders, rows: reportRows },
+      { name: 'Katsayi Matrisi', headers: matrixHeaders, rows: matrixRows },
+    ])
+
+    toast({
+      variant: 'success',
+      title: 'Excel raporu indirildi',
+      description: `${filteredRows.length} oyuncunun tam detaylı raporu (Hit, Exp, Def, tüm statlar + Katsayı Matrisi) .xlsx olarak indirildi.`,
+    })
+  }
+
   return (
     <div className="space-y-6">
       {/* Header + Officer Scan Trigger */}
@@ -818,6 +1001,15 @@ export function RaidReadinessView({
               <strong className="text-foreground">{formatRelativeTime(data.lastFullScanAt)}</strong>
               {data.lastFullScanBy ? ` (${data.lastFullScanBy})` : ''}
             </span>
+            <GhostButton
+              onClick={handleExportExcel}
+              disabled={filteredRows.length === 0}
+              className="border-emerald-500/40 bg-emerald-500/10 text-xs text-emerald-300 hover:border-emerald-400/70 hover:bg-emerald-500/20"
+              title="Hit, Expertise, Defense, tüm statlar ve Katsayı Matrisi dahil detaylı Excel (.xlsx) raporu indir"
+            >
+              <FileSpreadsheet className="size-3.5" />
+              Excel&apos;e Aktar ({filteredRows.length})
+            </GhostButton>
             {isOfficer && (
               <GoldButton
                 onClick={() => void handleScanAll()}
@@ -1064,9 +1256,8 @@ export function RaidReadinessView({
                   <option value="ep:desc">Sırala: EP (Yüksek → Düşük)</option>
                   <option value="ep:asc">Sırala: EP (Düşük → Yüksek)</option>
                   <option value="gear:desc">Sırala: iLvL (Yüksek → Düşük)</option>
-                  <option value="hit:desc">Sırala: Hit % (Yüksek → Düşük)</option>
-                  <option value="exp_def:desc">Sırala: Exp / Def (Yüksek → Düşük)</option>
                   <option value="enchants:desc">Sırala: En Çok Enchant Eksiği</option>
+                  <option value="flags:desc">Sırala: En Çok Eksik Etiketi</option>
                   <option value="status:asc">Sırala: Önce Hazır Olmayanlar</option>
                   <option value="status:desc">Sırala: Önce Hazır Olanlar</option>
                   <option value="player:asc">Sırala: İsim (A → Z)</option>
@@ -1131,7 +1322,7 @@ export function RaidReadinessView({
           {/* Main Guild Readiness Table */}
           <Panel className="overflow-hidden p-0">
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[980px] border-collapse text-left text-xs">
+              <table className="w-full min-w-[760px] border-collapse text-left text-xs">
                 <thead>
                   <tr className="border-b border-border/70 bg-[#06101d] text-[10px] font-bold tracking-wider text-muted-foreground uppercase">
                     {(
@@ -1139,11 +1330,9 @@ export function RaidReadinessView({
                         { col: 'player' as SortCol, label: 'Oyuncu & Spec', align: 'left', px: 'px-4' },
                         { col: 'gear' as SortCol, label: 'Ekipman', align: 'left', px: 'px-3' },
                         { col: 'ep' as SortCol, label: 'Stat Puanı (EP)', align: 'left', px: 'px-3' },
-                        { col: 'hit' as SortCol, label: 'Hit Durumu', align: 'left', px: 'px-3' },
-                        { col: 'exp_def' as SortCol, label: 'Exp / Def', align: 'left', px: 'px-3' },
                         { col: 'enchants' as SortCol, label: 'Eksik Enchant', align: 'left', px: 'px-3' },
                         { col: 'flags' as SortCol, label: 'Eksik & Fazla Özeti', align: 'left', px: 'px-3' },
-                        { col: 'status' as SortCol, label: 'Durum', align: 'right', px: 'px-3' },
+                        { col: 'status' as SortCol, label: 'Durum', align: 'center', px: 'px-2 w-16' },
                       ] as const
                     ).map((h) => {
                       const active = sortCol === h.col
@@ -1151,14 +1340,14 @@ export function RaidReadinessView({
                         <th
                           key={h.col}
                           aria-sort={active ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
-                          className={cn(h.px, 'py-2.5 select-none', h.align === 'right' && 'text-right')}
+                          className={cn(h.px, 'py-2.5 select-none', h.align === 'center' && 'text-center')}
                         >
                           <button
                             type="button"
                             onClick={() => handleSortHeaderClick(h.col)}
                             className={cn(
                               'inline-flex cursor-pointer items-center gap-1 rounded px-1 py-0.5 uppercase transition hover:text-foreground',
-                              h.align === 'right' && 'ml-auto flex-row-reverse',
+                              h.align === 'center' && 'mx-auto',
                               active ? 'text-gold' : 'text-muted-foreground',
                             )}
                             title={`${h.label} sütununa göre sırala`}
@@ -1182,7 +1371,7 @@ export function RaidReadinessView({
                 <tbody className="divide-y divide-border/40">
                   {filteredRows.length === 0 ? (
                     <tr>
-                      <td colSpan={8} className="px-4 py-10 text-center text-muted-foreground">
+                      <td colSpan={6} className="px-4 py-10 text-center text-muted-foreground">
                         Filtre kriterlerine uyan oyuncu bulunamadı.
                       </td>
                     </tr>
@@ -1317,63 +1506,6 @@ export function RaidReadinessView({
                             )}
                           </td>
 
-                          {/* Hit Status */}
-                          <td className="px-3 py-3 font-mono text-[11px] tabular-nums">
-                            {row.status === 'UNSCANNED' || row.hit.status === 'na' ? (
-                              <span className="text-muted-foreground/50">—</span>
-                            ) : (
-                              <div>
-                                <span className={cn('font-bold', capToneClass(row.hit.status))}>
-                                  %{row.hit.percent.toFixed(1)}
-                                </span>
-                                <span className="text-muted-foreground"> / %{row.hit.capPercent}</span>
-                                {row.hit.status === 'missing' && (
-                                  <p className="text-[10px] text-rose-300">
-                                    -%{Math.abs(row.hit.diffPercent).toFixed(1)} eksik
-                                  </p>
-                                )}
-                                {row.hit.status === 'overcap' && (
-                                  <p className="text-[10px] text-amber-300">
-                                    +%{row.hit.diffPercent.toFixed(1)} fazla
-                                  </p>
-                                )}
-                              </div>
-                            )}
-                          </td>
-
-                          {/* Expertise / Defense */}
-                          <td className="px-3 py-3 font-mono text-[11px] tabular-nums">
-                            {row.status === 'UNSCANNED' ? (
-                              <span className="text-muted-foreground/50">—</span>
-                            ) : (
-                              <div className="space-y-0.5">
-                                {row.expertise.status !== 'na' && (
-                                  <div>
-                                    <span className={cn('font-bold', capToneClass(row.expertise.status))}>
-                                      Exp %{row.expertise.percent.toFixed(1)}
-                                    </span>
-                                    <span className="text-[10px] text-muted-foreground">
-                                      /{row.expertise.capPercent}%
-                                    </span>
-                                  </div>
-                                )}
-                                {row.defense.status !== 'na' && (
-                                  <div>
-                                    <span className={cn('font-bold', capToneClass(row.defense.status))}>
-                                      Def +{row.defense.bonusSkill}
-                                    </span>
-                                    <span className="text-[10px] text-muted-foreground">
-                                      /{row.defense.capSkill}
-                                    </span>
-                                  </div>
-                                )}
-                                {row.expertise.status === 'na' && row.defense.status === 'na' && (
-                                  <span className="text-muted-foreground/50">—</span>
-                                )}
-                              </div>
-                            )}
-                          </td>
-
                           {/* Missing Enchants */}
                           <td className="px-3 py-3">
                             {row.status === 'UNSCANNED' ? (
@@ -1410,31 +1542,30 @@ export function RaidReadinessView({
                                 Eksik Yok
                               </Badge>
                             ) : (
-                              <div className="flex max-w-[230px] flex-wrap gap-1">
-                                {row.flags.slice(0, 3).map((fl) => (
+                              <div className="flex max-w-[320px] flex-wrap gap-1">
+                                {row.flags.slice(0, 4).map((fl) => (
                                   <Badge key={`${fl.code}-${fl.label}`} className={cn('text-[10px]', flagBadgeClass(fl.severity))}>
                                     {fl.label}
                                   </Badge>
                                 ))}
-                                {row.flags.length > 3 && (
+                                {row.flags.length > 4 && (
                                   <Badge className="border-border bg-white/5 text-[10px] text-muted-foreground">
-                                    +{row.flags.length - 3}
+                                    +{row.flags.length - 4}
                                   </Badge>
                                 )}
                               </div>
                             )}
                           </td>
 
-                          {/* Status */}
-                          <td className="px-3 py-3 text-right">
+                          {/* Status Light Only (Compact) */}
+                          <td className="px-2 py-3 text-center">
                             <span
-                              className={cn(
-                                'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold',
-                                stMeta.badge,
-                              )}
+                              role="img"
+                              aria-label={stMeta.label}
+                              title={stMeta.label}
+                              className="inline-flex items-center justify-center"
                             >
-                              <span className={cn('size-2 rounded-full', stMeta.dot)} />
-                              {stMeta.label}
+                              <span className={cn('size-3 rounded-full ring-2 ring-white/10', stMeta.dot)} />
                             </span>
                           </td>
                         </tr>

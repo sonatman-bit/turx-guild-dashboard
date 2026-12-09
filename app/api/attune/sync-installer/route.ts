@@ -19,12 +19,14 @@ function isOfficerOrGm(username: string, store: Awaited<ReturnType<typeof loadGu
 }
 
 function resolveOrigin(request: Request): string {
-  const envOrigin = (process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL || '').trim().replace(/\/+$/, '')
-  if (envOrigin && /^https?:\/\//i.test(envOrigin)) return envOrigin
   const forwardedHost = (request.headers.get('x-forwarded-host') || request.headers.get('host') || '').trim()
   const forwardedProto = (request.headers.get('x-forwarded-proto') || 'https').split(',')[0].trim()
-  if (forwardedHost) {
+  if (forwardedHost && !forwardedHost.startsWith('localhost')) {
     return `${forwardedProto}://${forwardedHost}`
+  }
+  const envOrigin = (process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL || '').trim().replace(/\/+$/, '')
+  if (envOrigin && /^https?:\/\//i.test(envOrigin)) {
+    return envOrigin.replace(/^https:\/\/turxforever\.com$/i, 'https://www.turxforever.com')
   }
   return new URL(request.url).origin
 }

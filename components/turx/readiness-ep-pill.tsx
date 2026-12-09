@@ -160,7 +160,7 @@ export function ReadinessEpPill({
         className={cn(
           variant === 'attached'
             ? cn(
-                'inline-flex shrink-0 cursor-pointer items-center gap-1 border-l border-white/15 bg-black/30 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums transition hover:bg-black/45 focus:outline-none',
+                'inline-flex min-w-[60px] shrink-0 cursor-pointer items-center justify-end gap-1.5 border-l border-white/15 bg-black/30 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums transition hover:bg-black/45 focus:outline-none',
                 st.text,
               )
             : cn(

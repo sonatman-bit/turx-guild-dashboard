@@ -382,22 +382,22 @@ function SignupSpecRow({
 
   return (
     <div className="flex items-start justify-between gap-1.5 text-[11px]">
-      <div className="flex min-w-0 flex-col items-start gap-1">
-        {/* Row A: Main Spec (unified split capsule with EP when active) */}
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        {/* Row A: Main Spec (equal full-width split capsule: spec flush-left, EP flush-right) */}
         {canToggleOs && signup.isOffSpec ? (
           <button
             type="button"
             disabled={busy}
             onClick={() => onToggleOffSpec!(signup)}
             title={`Ana Spec'e geri döndür: ${mainSpecLabel} (${ROLE_META[mainRoleKey].label})`}
-            className="inline-flex max-w-full cursor-pointer items-center gap-1 rounded-md border border-border/35 bg-transparent px-1.5 py-0.5 text-[10px] font-normal text-muted-foreground/55 line-through transition hover:border-neon/50 hover:text-silver hover:no-underline disabled:cursor-default disabled:opacity-50"
+            className="inline-flex max-w-full cursor-pointer items-center gap-1 self-start rounded-md border border-border/35 bg-transparent px-1.5 py-0.5 text-[10px] font-normal text-muted-foreground/55 line-through transition hover:border-neon/50 hover:text-silver hover:no-underline disabled:cursor-default disabled:opacity-50"
           >
             <span className="truncate">
               {mainSpecLabel} · {ROLE_META[mainRoleKey].label.split(' ')[0]}
             </span>
           </button>
         ) : signup.isOffSpec ? (
-          <span className="inline-flex max-w-full items-center gap-1 rounded-md border border-border/35 bg-transparent px-1.5 py-0.5 text-[10px] font-normal text-muted-foreground/50 line-through">
+          <span className="inline-flex max-w-full items-center gap-1 self-start rounded-md border border-border/35 bg-transparent px-1.5 py-0.5 text-[10px] font-normal text-muted-foreground/50 line-through">
             <span className="truncate">
               {mainSpecLabel} · {ROLE_META[mainRoleKey].label.split(' ')[0]}
             </span>
@@ -405,11 +405,11 @@ function SignupSpecRow({
         ) : (
           <div
             className={cn(
-              'inline-flex max-w-full items-stretch overflow-hidden rounded-md border transition',
+              'flex w-full items-stretch justify-between overflow-hidden rounded-md border transition',
               ACTIVE_MAIN_SPEC_CHIP[mainRoleKey],
             )}
           >
-            <span className="inline-flex min-w-0 items-center px-2 py-0.5 text-[11px] font-bold">
+            <span className="flex min-w-0 flex-1 items-center justify-start px-2 py-0.5 text-[11px] font-bold">
               <span className="truncate">
                 {hasScannedEp
                   ? mainSpecLabel
@@ -428,17 +428,17 @@ function SignupSpecRow({
           </div>
         )}
 
-        {/* Row B: Off-Spec (unified split capsule when active; clean subtle text when inactive) */}
+        {/* Row B: Off-Spec (equal full-width split capsule when active; clean subtle text when inactive) */}
         {hasDistinctOffSpec || signup.isOffSpec ? (
           signup.isOffSpec ? (
-            <div className="inline-flex max-w-full items-stretch overflow-hidden rounded-md border border-amber-400/85 bg-amber-500/20 text-amber-200 shadow-[0_0_14px_rgba(251,191,36,0.38)]">
+            <div className="flex w-full items-stretch justify-between overflow-hidden rounded-md border border-amber-400/85 bg-amber-500/20 text-amber-200 shadow-[0_0_14px_rgba(251,191,36,0.38)]">
               {canToggleOs ? (
                 <button
                   type="button"
                   disabled={busy}
                   onClick={() => onToggleOffSpec!(signup)}
                   title={`OFF-SPEC AKTİF (${signup.spec}) — Tıklayarak Ana Spec'e (${mainSpecLabel}) döndür`}
-                  className="inline-flex min-w-0 cursor-pointer items-center gap-1.5 px-2 py-0.5 text-[11px] font-bold transition hover:bg-amber-500/20 disabled:cursor-default disabled:opacity-50"
+                  className="flex min-w-0 flex-1 cursor-pointer items-center justify-start gap-1.5 px-2 py-0.5 text-[11px] font-bold transition hover:bg-amber-500/20 disabled:cursor-default disabled:opacity-50"
                 >
                   <OffSpecWarningLight title={`Off-Spec ile dahil edildi (${signup.spec})`} />
                   <span className="truncate">
@@ -450,7 +450,7 @@ function SignupSpecRow({
               ) : (
                 <span
                   title={`OFF-SPEC UYARISI: Bu raide Off-Spec (${signup.spec}) ile dahil edildi! (Ana Spec: ${mainSpecLabel})`}
-                  className="inline-flex min-w-0 items-center gap-1.5 px-2 py-0.5 text-[11px] font-bold"
+                  className="flex min-w-0 flex-1 items-center justify-start gap-1.5 px-2 py-0.5 text-[11px] font-bold"
                 >
                   <OffSpecWarningLight title={`Off-Spec ile dahil edildi (${signup.spec})`} />
                   <span className="truncate">
@@ -476,14 +476,14 @@ function SignupSpecRow({
               disabled={busy}
               onClick={() => onToggleOffSpec!(signup)}
               title={`Tıklayarak oyuncuyu Off-Spec (${offSpecLabel}) ile raide dahil et`}
-              className="inline-flex max-w-full cursor-pointer items-center gap-1 rounded px-0.5 text-[10px] font-normal text-muted-foreground/75 transition hover:text-amber-200 disabled:cursor-default disabled:opacity-50"
+              className="inline-flex max-w-full cursor-pointer items-center gap-1 self-start rounded px-0.5 text-[10px] font-normal text-muted-foreground/75 transition hover:text-amber-200 disabled:cursor-default disabled:opacity-50"
             >
               <span className="truncate">OS: {offSpecLabel}</span>
             </button>
           ) : (
             <span
               title={`Off-Spec: ${offSpecLabel}`}
-              className="inline-flex max-w-full items-center text-[10px] font-normal text-muted-foreground/70"
+              className="inline-flex max-w-full items-center self-start text-[10px] font-normal text-muted-foreground/70"
             >
               <span className="truncate">OS: {offSpecLabel}</span>
             </span>
@@ -491,7 +491,7 @@ function SignupSpecRow({
         ) : (
           <span
             aria-label="Off-Spec tanımlı değil"
-            className="text-[10px] font-normal text-muted-foreground/45 select-none"
+            className="self-start text-[10px] font-normal text-muted-foreground/45 select-none"
           >
             OS: Yok
           </span>

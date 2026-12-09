@@ -9,7 +9,6 @@ import {
   Download,
   ExternalLink,
   Info,
-  KeyRound,
   Maximize2,
   Puzzle,
   ShieldCheck,
@@ -17,9 +16,10 @@ import {
   Sparkles,
   Terminal,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import { ADDONS, ATTUNEMENTS, BOSS_TACTICS, CURSEFORGE_GUIDE, type GuildAddon } from '@/lib/guild-data'
+import { useState } from 'react'
+import { ADDONS, BOSS_TACTICS, CURSEFORGE_GUIDE, type GuildAddon } from '@/lib/guild-data'
 import { cn } from '@/lib/utils'
+import { AttunementTrackerPanel } from '../attunement-tracker-panel'
 import { useSiteCopy } from '../site-copy-provider'
 import { useToast } from '../toast'
 import { Badge, Modal, Panel, PanelTitle, SectionHeader } from '../ui'
@@ -143,7 +143,6 @@ export function StrategyView() {
   const [showGuide, setShowGuide] = useState(true)
   const [copiedAddonId, setCopiedAddonId] = useState<string | null>(null)
   const [previewAddon, setPreviewAddon] = useState<GuildAddon | null>(null)
-  const [onyxiaLive, setOnyxiaLive] = useState<{ done: number; total: number } | null>(null)
   const boss = BOSS_TACTICS[active]
 
   const requiredAddons = ADDONS.filter((a) => a.required)
@@ -162,25 +161,6 @@ export function StrategyView() {
       toast({ title: 'Kopyalanamadı', description: 'Tarayıcı panoya erişimi engelledi.', variant: 'error' })
     }
   }
-
-  useEffect(() => {
-    let cancelled = false
-    fetch('/api/progress', { cache: 'no-store' })
-      .then(async (res) => {
-        const data = (await res.json().catch(() => ({}))) as {
-          progress?: { onyxiaAttunedCount?: number; onyxiaAttunedTarget?: number }
-        }
-        if (!res.ok || cancelled || !data.progress) return
-        setOnyxiaLive({
-          done: Number(data.progress.onyxiaAttunedCount) || 0,
-          total: Math.max(1, Number(data.progress.onyxiaAttunedTarget) || 40),
-        })
-      })
-      .catch(() => undefined)
-    return () => {
-      cancelled = true
-    }
-  }, [])
 
   return (
     <div>
@@ -397,40 +377,7 @@ export function StrategyView() {
         )}
       </Panel>
 
-      <Panel className="mt-6">
-        <PanelTitle icon={KeyRound}>{copy('strategy.attunement.title')}</PanelTitle>
-        <ul className="flex flex-col gap-4">
-          {ATTUNEMENTS.map((a) => {
-            const done = a.id === 'onyxia' && onyxiaLive ? onyxiaLive.done : a.done
-            const total = a.id === 'onyxia' && onyxiaLive ? onyxiaLive.total : a.total
-            const pct = Math.min(100, Math.round((done / Math.max(1, total)) * 100))
-            return (
-              <li key={a.name}>
-                <div className="mb-1.5 flex justify-between gap-2 text-sm">
-                  <span className="font-medium text-silver">{a.name}</span>
-                  <span className="text-neon tabular-nums">
-                    {done}/{total} Oyuncu
-                  </span>
-                </div>
-                <div className="h-2 rounded-full bg-muted" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={a.name}>
-                  <div className="h-full rounded-full bg-gradient-to-r from-gold to-neon transition-all" style={{ width: `${pct}%` }} />
-                </div>
-                {a.note && <p className="mt-2 text-xs text-muted-foreground">{a.note}</p>}
-              </li>
-            )
-          })}
-        </ul>
-        <div className="mt-4 grid gap-2 border-t border-border/60 pt-3 text-xs text-muted-foreground sm:grid-cols-2">
-          <p className="flex items-center gap-2 text-emerald-300">
-            <CheckCircle2 className="size-3.5 shrink-0" />
-            <span>{copy('strategy.attunement.note1')}</span>
-          </p>
-          <p className="flex items-center gap-2 text-emerald-300">
-            <CheckCircle2 className="size-3.5 shrink-0" />
-            <span>{copy('strategy.attunement.note2')}</span>
-          </p>
-        </div>
-      </Panel>
+      <AttunementTrackerPanel />
 
       {/* Addon Görsel & Detay Önizleme Modalı */}
       <Modal

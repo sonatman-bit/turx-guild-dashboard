@@ -179,6 +179,11 @@ export function computeLiveProgressSnapshot(
       ? Math.max(armoryLvl60, registeredLvl60Mains)
       : Math.max(prev?.level60Count || 0, registeredLvl60Mains)
 
+  const attuneOnyxiaReady = (store.attuneSnapshot?.characters || []).filter(
+    (c) => (c.attuned?.['40'] || 0) >= 100,
+  ).length
+  const effectiveOnyxiaAttuned = Math.max(onyxiaAttunedMains, attuneOnyxiaReady)
+
   return {
     lastSyncedAt: prev?.lastSyncedAt || new Date().toISOString(),
     source: prev?.source || 'live',
@@ -186,7 +191,7 @@ export function computeLiveProgressSnapshot(
     raids,
     level60Count,
     level60Target: 40,
-    onyxiaAttunedCount: onyxiaAttunedMains,
+    onyxiaAttunedCount: effectiveOnyxiaAttuned,
     onyxiaAttunedTarget: 40,
     totalArmoryMembers:
       armoryRosterMap && armoryRosterMap.size > 0

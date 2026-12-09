@@ -24,6 +24,14 @@ import {
   normalizeRaidReadinessState,
   type StoredRaidReadinessState,
 } from '@/lib/raid-readiness'
+import {
+  normalizeStoredBankSnapshot,
+  type StoredBankSnapshot,
+} from '@/lib/bank-sync'
+import {
+  normalizeStoredAttuneSnapshot,
+  type StoredAttuneSnapshot,
+} from '@/lib/attune-sync'
 import { normalizeSiteCopy } from '@/lib/site-copy'
 import { GM_EMAIL, isGuildMasterEmail, isGuildMasterRole, type GuildRank } from '@/lib/turx-identity'
 
@@ -219,6 +227,10 @@ export type GuildStore = {
   raidStates?: Record<string, StoredRaidState>
   bankRequests?: StoredBankRequest[]
   bankLedger?: StoredBankTransaction[]
+  bankSnapshot?: StoredBankSnapshot | null
+  bankSyncToken?: string
+  attuneSnapshot?: StoredAttuneSnapshot | null
+  attuneSyncToken?: string
   messages?: StoredGuildMessage[]
   anonymousMessages?: StoredAnonymousMessage[]
   deletedAnonymousMessageIds?: Record<string, string>
@@ -262,6 +274,10 @@ export function emptyStore(): GuildStore {
     raidStates: {},
     bankRequests: [],
     bankLedger: [],
+    bankSnapshot: null,
+    bankSyncToken: '',
+    attuneSnapshot: null,
+    attuneSyncToken: '',
     messages: [],
     anonymousMessages: [],
     deletedAnonymousMessageIds: {},
@@ -358,6 +374,10 @@ function normalizeStore(data: Partial<GuildStore> | null | undefined): GuildStor
     raidStates: normalizedRaidStates,
     bankRequests: Array.isArray(data.bankRequests) ? data.bankRequests : [],
     bankLedger: Array.isArray(data.bankLedger) ? data.bankLedger : [],
+    bankSnapshot: normalizeStoredBankSnapshot(data.bankSnapshot),
+    bankSyncToken: typeof data.bankSyncToken === 'string' ? data.bankSyncToken.trim() : '',
+    attuneSnapshot: normalizeStoredAttuneSnapshot(data.attuneSnapshot),
+    attuneSyncToken: typeof data.attuneSyncToken === 'string' ? data.attuneSyncToken.trim() : '',
     messages: Array.isArray(data.messages) ? data.messages : [],
     anonymousMessages: Array.isArray(data.anonymousMessages)
       ? data.anonymousMessages
@@ -738,6 +758,20 @@ export function mergeGuildStores(current: GuildStore, incoming: Partial<GuildSto
     raidStates,
     bankRequests: [...bankReqMap.values()],
     bankLedger: [...bankLedgerMap.values()],
+    bankSnapshot:
+      target.bankSnapshot && base.bankSnapshot
+        ? target.bankSnapshot.scannedAt >= base.bankSnapshot.scannedAt
+          ? target.bankSnapshot
+          : base.bankSnapshot
+        : target.bankSnapshot || base.bankSnapshot || null,
+    bankSyncToken: target.bankSyncToken || base.bankSyncToken || '',
+    attuneSnapshot:
+      target.attuneSnapshot && base.attuneSnapshot
+        ? target.attuneSnapshot.syncedAt >= base.attuneSnapshot.syncedAt
+          ? target.attuneSnapshot
+          : base.attuneSnapshot
+        : target.attuneSnapshot || base.attuneSnapshot || null,
+    attuneSyncToken: target.attuneSyncToken || base.attuneSyncToken || '',
     messages: mergedMessages,
     anonymousMessages: mergedAnonymousMessages,
     deletedAnonymousMessageIds,

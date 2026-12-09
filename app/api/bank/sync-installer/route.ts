@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { NextResponse } from 'next/server'
 import { sessionFromRequest } from '@/lib/auth-email'
-import { buildOneClickInstallerBat } from '@/lib/bank-addon-source'
+import { buildCleanInstallerPs1 } from '@/lib/bank-addon-source'
 import { isGuildMasterEmail } from '@/lib/turx-identity'
 import { blobConfigured, loadGuildStore, mutateGuildStore } from '@/lib/turx-store'
 
@@ -56,13 +56,13 @@ export async function GET(request: Request) {
 
     const origin = resolveOrigin(request)
     const apiUrl = `${origin}/api/bank/sync`
-    const batContent = buildOneClickInstallerBat({ apiUrl, syncToken })
+    const ps1Content = `\uFEFF${buildCleanInstallerPs1({ apiUrl, syncToken })}`
 
-    return new NextResponse(batContent, {
+    return new NextResponse(ps1Content, {
       status: 200,
       headers: {
-        'Content-Type': 'application/octet-stream',
-        'Content-Disposition': 'attachment; filename="TURXBankSync-Kurulum.bat"',
+        'Content-Type': 'text/plain; charset=utf-8',
+        'Content-Disposition': 'attachment; filename="TURXBankSync-Kurulum.ps1"',
         'Cache-Control': 'no-store',
       },
     })

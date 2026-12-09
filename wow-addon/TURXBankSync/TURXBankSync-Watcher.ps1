@@ -1,13 +1,17 @@
-# TURX Bank Sync - Automatic Background Watcher (Baganator / Syndicator + TURXBankSync)
-# Watches WoW SavedVariables\Syndicator.lua (Baganator), Baganator.lua, and TURXBankSync.lua.
-# Whenever Guild Bank data changes, pushes ONLY the Guilds table to TURX Guild Dashboard automatically.
+# TURX Bank Sync - Tek Seferlik Senkronizasyon Scripti
+# Windows Gorev Zamanlayici tarafindan saatlik calistirilir, degisiklik varsa gonderir ve hemen kapanir.
+# Desteklenen dosyalar: TURXBankSync.lua (stok + log + ilk 3 katki) ve Syndicator.lua / Baganator.lua (stok + altin).
 
-$ErrorActionPreference = 'SilentlyContinue'
+param(
+  [switch]$Force
+)
+
+$ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $ConfigDir = Join-Path $env:LOCALAPPDATA 'TURXBankSync'
 $ConfigPath = Join-Path $ConfigDir 'config.json'
-$LogPath = Join-Path $ConfigDir 'watcher.log'
+$LogPath = Join-Path $ConfigDir 'sync.log'
 $StatePath = Join-Path $ConfigDir 'last-hashes.json'
 
 function Write-Log([string]$msg) {
@@ -22,7 +26,7 @@ function Write-Log([string]$msg) {
 
 if (-not (Test-Path $ConfigPath)) {
   Write-Log "Config bulunamadi: $ConfigPath"
-  exit 1
+  exit 0
 }
 
 $Config = Get-Content -Path $ConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -35,24 +39,17 @@ if (-not $ApiUrl -or -not $SyncToken) {
   exit 1
 }
 
-$script:LastHashes = @{}
-if (Test-Path $StatePath) {
+$LastHashes = @{}
+if (-not $Force -and (Test-Path $StatePath)) {
   try {
     $parsedState = Get-Content -Path $StatePath -Raw -Encoding UTF8 | ConvertFrom-Json
     if ($parsedState) {
       foreach ($prop in $parsedState.PSObject.Properties) {
-        $script:LastHashes[$prop.Name] = [string]$prop.Value
+        $LastHashes[$prop.Name] = [string]$prop.Value
       }
     }
   } catch {}
 }
-
-function Save-State {
-  $json = $script:LastHashes | ConvertTo-Json -Compress
-  Set-Content -Path $StatePath -Value $json -Encoding UTF8
-}
-
-Write-Log "TURXBankSync Watcher baslatildi (Baganator/Syndicator + Guild Bank Log destekli). Hedef: $ApiUrl | Izlenen klasor: $($WatchRoots.Count)"
 
 function Extract-GuildsLuaBlock([string]$raw) {
   $m = [regex]::Match($raw, '(?:\["Guilds"\]|Guilds)\s*=\s*\{')
@@ -121,7 +118,6 @@ function Select-BestSavedVarFile {
   $bestBag = $bagFiles | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
 
   if ($bestTurx -and $bestBag) {
-    # Prefer TURXBankSync.lua (has Guild Bank logs) unless Baganator is >2 minutes newer
     if ($bestTurx.LastWriteTimeUtc.AddMinutes(2) -ge $bestBag.LastWriteTimeUtc) {
       return $bestTurx
     }
@@ -137,65 +133,64 @@ function Compute-Sha256([string]$text) {
   return ([BitConverter]::ToString($bytes)).Replace('-', '')
 }
 
-function Sync-File($file) {
-  if (-not $file) { return $false }
-  try {
-    $raw = Get-Content -Path $file.FullName -Raw -Encoding UTF8
-    if (-not $raw) { return $false }
-
-    $bodyJson = $null
-    $hashSource = $null
-    $sourceKey = $file.Name.ToLowerInvariant()
-
-    if ($file.Name -ieq 'TURXBankSync.lua') {
-      $m = [regex]::Match($raw, '\["payloadB64"\]\s*=\s*"([A-Za-z0-9+/=\s]+)"')
-      if (-not $m.Success) { return $false }
-      $b64 = ($m.Groups[1].Value -replace '\s+', '')
-      if ($b64.Length -lt 20) { return $false }
-      $hashSource = "turx:$b64"
-      $bodyJson = (@{ payloadB64 = $b64 } | ConvertTo-Json -Compress)
-    } else {
-      $guildsBlock = Extract-GuildsLuaBlock $raw
-      if (-not $guildsBlock -or $guildsBlock.Length -lt 25) { return $false }
-      $wrappedLua = "SYNDICATOR_DATA = {`n  [`"Guilds`"] = $guildsBlock,`n}"
-      $hashSource = "baganator:$guildsBlock"
-      $bodyJson = (@{
-        rawLua    = $wrappedLua
-        scannedBy = "Baganator ($env:USERNAME)"
-      } | ConvertTo-Json -Compress)
-    }
-
-    $hash = Compute-Sha256 $hashSource
-    if ($script:LastHashes.ContainsKey($sourceKey) -and $script:LastHashes[$sourceKey] -eq $hash) {
-      return $false
-    }
-
-    $headers = @{
-      'Authorization' = "Bearer $SyncToken"
-      'Content-Type'  = 'application/json; charset=utf-8'
-    }
-
-    $resp = Invoke-RestMethod -Uri $ApiUrl -Method Post -Headers $headers -Body ([System.Text.Encoding]::UTF8.GetBytes($bodyJson)) -TimeoutSec 25
-    if ($resp -and $resp.ok) {
-      $script:LastHashes[$sourceKey] = $hash
-      Save-State
-      Write-Log "SENKRONIZE EDILDI [$($file.Name)]! Sekme: $($resp.tabCount) | Esya cesidi: $($resp.itemCount) | Toplam adet: $($resp.totalQty) | Log: $($resp.historyCount)"
-      return $true
-    } else {
-      Write-Log "Sunucu beklenmeyen yanit dondu [$($file.Name)]: $($resp | ConvertTo-Json -Compress)"
-      return $false
-    }
-  } catch {
-    Write-Log "Gonderim hatasi [$($file.Name)]: $($_.Exception.Message)"
-    return $false
-  }
+$file = Select-BestSavedVarFile
+if (-not $file) {
+  Write-Log "Henuz TURXBankSync.lua veya Syndicator.lua bulunamadi."
+  Write-Host "  (Henuz taranmis banka dosyasi bulunamadi; oyuna girip Guild Bank acinca otomatik aktarilacak.)" -ForegroundColor Yellow
+  exit 0
 }
 
-# Initial sync on startup
-Sync-File (Select-BestSavedVarFile) | Out-Null
+try {
+  $raw = Get-Content -Path $file.FullName -Raw -Encoding UTF8
+  if (-not $raw) { exit 0 }
 
-# Lightweight 5-second background polling
-while ($true) {
-  Start-Sleep -Seconds 5
-  Sync-File (Select-BestSavedVarFile) | Out-Null
+  $bodyJson = $null
+  $hashSource = $null
+  $sourceKey = $file.Name.ToLowerInvariant()
+
+  if ($file.Name -ieq 'TURXBankSync.lua') {
+    $m = [regex]::Match($raw, '\["payloadB64"\]\s*=\s*"([A-Za-z0-9+/=\s]+)"')
+    if (-not $m.Success) { exit 0 }
+    $b64 = ($m.Groups[1].Value -replace '\s+', '')
+    if ($b64.Length -lt 20) { exit 0 }
+    $hashSource = "turx:$b64"
+    $bodyJson = (@{ payloadB64 = $b64 } | ConvertTo-Json -Compress)
+  } else {
+    $guildsBlock = Extract-GuildsLuaBlock $raw
+    if (-not $guildsBlock -or $guildsBlock.Length -lt 25) {
+      Write-Log "Syndicator/Baganator icinde Guilds verisi bulunamadi."
+      exit 0
+    }
+    $wrappedLua = "SYNDICATOR_DATA = {`n  [`"Guilds`"] = $guildsBlock,`n}"
+    $hashSource = "baganator:$guildsBlock"
+    $bodyJson = (@{
+      rawLua    = $wrappedLua
+      scannedBy = "Baganator ($env:USERNAME)"
+    } | ConvertTo-Json -Compress)
+  }
+
+  $hash = Compute-Sha256 $hashSource
+  if (-not $Force -and $LastHashes.ContainsKey($sourceKey) -and $LastHashes[$sourceKey] -eq $hash) {
+    exit 0
+  }
+
+  $headers = @{
+    'Authorization' = "Bearer $SyncToken"
+    'Content-Type'  = 'application/json; charset=utf-8'
+  }
+
+  $resp = Invoke-RestMethod -Uri $ApiUrl -Method Post -Headers $headers -Body ([System.Text.Encoding]::UTF8.GetBytes($bodyJson)) -TimeoutSec 25
+  if ($resp -and $resp.ok) {
+    $LastHashes[$sourceKey] = $hash
+    Set-Content -Path $StatePath -Value ($LastHashes | ConvertTo-Json -Compress) -Encoding UTF8
+    $okMsg = "SENKRONIZE EDILDI [$($file.Name)]! Sekme: $($resp.tabCount) | Esya cesidi: $($resp.itemCount) | Toplam adet: $($resp.totalQty) | Log: $($resp.historyCount)"
+    Write-Log $okMsg
+    Write-Host "  + $okMsg" -ForegroundColor Green
+  } else {
+    Write-Log "Sunucu beklenmeyen yanit dondu [$($file.Name)]"
+  }
+} catch {
+  Write-Log "Gonderim hatasi [$($file.Name)]: $($_.Exception.Message)"
+  Write-Host "  ! Gonderim hatasi: $($_.Exception.Message)" -ForegroundColor Red
+  exit 1
 }

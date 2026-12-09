@@ -335,14 +335,14 @@ export function BankView() {
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
-      a.download = 'TURXBankSync-Kurulum.bat'
+      a.download = 'TURXBankSync-Kurulum.ps1'
       document.body.appendChild(a)
       a.click()
       a.remove()
       URL.revokeObjectURL(url)
       toast({
-        title: 'Kurulum Dosyası İndirildi',
-        description: 'TURXBankSync-Kurulum.bat dosyasına çift tıklayarak otomatik senkronizasyonu başlatabilirsiniz.',
+        title: 'Kurulum Scripti İndirildi',
+        description: 'TURXBankSync-Kurulum.ps1 dosyasına sağ tıklayıp "PowerShell ile Çalıştır" deyin.',
       })
       loadBankData()
     } catch {
@@ -1197,17 +1197,17 @@ export function BankView() {
                       className="w-full justify-center"
                     >
                       <Download className="size-4" />
-                      {downloadingInstaller ? 'Paket Hazırlanıyor...' : 'Tek Tık Kurulum İndir (TURXBankSync-Kurulum.bat)'}
+                      {downloadingInstaller ? 'Script Hazırlanıyor...' : 'Temiz Kurulum İndir (TURXBankSync-Kurulum.ps1)'}
                     </GoldButton>
                   </div>
                 </div>
 
                 <ol className="space-y-2 rounded-xl border border-border bg-[#071422] p-4 text-xs text-silver">
                   <li>
-                    <span className="font-bold text-gold">1.</span> İndirilen <code className="text-foreground">TURXBankSync-Kurulum.bat</code> dosyasına 1 kere çift tıklayın (Windows uyarısı çıkarsa <em>Ek bilgi → Yine de çalıştır</em>).
+                    <span className="font-bold text-gold">1.</span> İndirilen <code className="text-foreground">TURXBankSync-Kurulum.ps1</code> dosyasına <strong>sağ tıklayın → PowerShell ile Çalıştır</strong> (tamamen açık metin, şifreleme/VBS içermez).
                   </li>
                   <li>
-                    <span className="font-bold text-gold">2.</span> Mevcut Baganator (<code className="text-foreground">Syndicator.lua</code>) veriniz anında siteye aktarılır; sessiz <code className="text-foreground">TURXBankSync</code> log toplayıcı kurulur ve takipçi Windows başlangıcına eklenir.
+                    <span className="font-bold text-gold">2.</span> Mevcut Baganator (<code className="text-foreground">Syndicator.lua</code>) veriniz anında siteye aktarılır; sessiz <code className="text-foreground">TURXBankSync</code> log toplayıcı kurulur ve resmi Windows Görev Zamanlayıcı&apos;ya saatlik görev eklenir.
                   </li>
                   <li>
                     <span className="font-bold text-gold">3.</span> Artık ekstra hiçbir şey yapmanıza gerek yok! Her gün normal şekilde <strong>Guild Bank</strong>&apos;ı açıp oyundan çıktığınızda stok, log geçmişi ve İlk 3 Katkı Podyumu <strong>otomatik güncellenir</strong>.

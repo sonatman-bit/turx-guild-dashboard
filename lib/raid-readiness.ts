@@ -2300,7 +2300,7 @@ export function evaluateCharacterReadiness(input: {
     flags.push({
       code: 'SPEC_MISMATCH',
       label: `Armory: ${snapshot.armoryActiveSpec}`,
-      severity: 'info',
+      severity: 'error',
     })
   }
 

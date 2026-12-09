@@ -17,6 +17,7 @@ export type SpecialEffectScope = 'physical' | 'caster' | 'healer' | 'tank' | 'hy
 
 export type ForeverCachedItem = {
   id: number
+  schemaVersion?: number
   name?: string
   itemLevel: number | null
   weaponDps: number | null
@@ -25,6 +26,8 @@ export type ForeverCachedItem = {
   stats: GearItemStats
   /** Non-static green Equip:/Use:/Chance on hit: lines from the Forever tooltip */
   effectLines: string[]
+  /** Authentic Forever tooltip lines for rich hover display (resistances, classes, verbatim Equip/Use/Proc, flavor) */
+  tooltipLines?: Array<{ kind: 'plain' | 'green' | 'flavor'; text: string }>
   /** Classified role scope for unparsed Use/Proc/Equip effects */
   effectScope: SpecialEffectScope
   /** True when the item has no real combat stats and only situational/farming/utility effects (e.g. Scourgestones) */
@@ -34,6 +37,8 @@ export type ForeverCachedItem = {
   found: boolean
   fetchedAt: string
 }
+
+const ITEM_CACHE_SCHEMA_VERSION = 2
 
 const FOREVERCHANGES_ORIGIN = 'https://foreverchanges.pro'
 const FETCH_TIMEOUT_MS = 7000
@@ -318,7 +323,7 @@ export function classifySpecialEffects(
   const utilityLines: string[] = []
 
   for (const line of meaningful) {
-    const isUniversalWithBonus = /this\s+effect\s+is\s+doubled|times\s+as\s+likely/i.test(line)
+    const isUniversalWithBonus = /\bis\s+doubled\b|\btimes\s+as\s+likely\b/i.test(line)
     if (!isUniversalWithBonus && (UTILITY_ONLY_LINE_RE.test(line) || SITUATIONAL_CONDITION_RE.test(line))) {
       utilityLines.push(line)
     } else {
@@ -488,6 +493,7 @@ export function parseForeverChangesHtml(itemId: number, html: string): ForeverCa
   // Extract all tooltip body lines (excluding `it-del`, `it-bonus` set bonuses, `it-set`, and `it-muted`)
   const stats: GearItemStats = {}
   const effectLines: string[] = []
+  const tooltipLines: Array<{ kind: 'plain' | 'green' | 'flavor'; text: string }> = []
   let weaponDps: number | null = null
   let hasRandomEnchant = false
 
@@ -512,13 +518,25 @@ export function parseForeverChangesHtml(itemId: number, html: string): ForeverCa
     }
 
     const isGreen = /\bit-green\b/i.test(cls)
+    const isFlavor = /\bit-flavor\b/i.test(cls)
     if (isGreen) {
+      tooltipLines.push({ kind: 'green', text })
       const wasStatic = parseStaticCombatLine(text, stats, { isEquipLine: true })
       if (!wasStatic) {
         effectLines.push(text)
       }
-    } else if (/^\+\d+\s+(?:strength|agility|intellect|stamina|spirit)\b/i.test(text)) {
-      parseStaticCombatLine(text, stats, { isEquipLine: false })
+    } else if (isFlavor) {
+      tooltipLines.push({ kind: 'flavor', text })
+    } else {
+      if (/^\+\d+\s+(?:strength|agility|intellect|stamina|spirit)\b/i.test(text)) {
+        parseStaticCombatLine(text, stats, { isEquipLine: false })
+      } else if (
+        /^(?:\+\d+\s+(?:all\s+)?(?:fire|frost|shadow|arcane|nature|holy)?\s*resistance|classes:|unique|\d+\s+block\b|\d+\s+charges\b)/i.test(
+          text,
+        )
+      ) {
+        tooltipLines.push({ kind: 'plain', text })
+      }
     }
   }
 
@@ -529,12 +547,14 @@ export function parseForeverChangesHtml(itemId: number, html: string): ForeverCa
 
   return {
     id: itemId,
+    schemaVersion: ITEM_CACHE_SCHEMA_VERSION,
     name,
     itemLevel,
     weaponDps,
     hasRandomEnchant: hasRandomEnchant || undefined,
     stats,
     effectLines,
+    tooltipLines: tooltipLines.length > 0 ? tooltipLines : undefined,
     effectScope,
     isUtilityOnly: isUtilityOnly || undefined,
     effectSummary,
@@ -600,6 +620,7 @@ export async function fetchForeverItemDetails(itemId: number): Promise<ForeverCa
 
 export function isItemCacheEntryFresh(entry?: ForeverCachedItem | null): boolean {
   if (!entry || !entry.fetchedAt) return false
+  if (entry.found && (entry.schemaVersion ?? 1) < ITEM_CACHE_SCHEMA_VERSION) return false
   const age = Date.now() - new Date(entry.fetchedAt).getTime()
   if (!Number.isFinite(age) || age < 0) return false
   const ttl = entry.found ? FOUND_CACHE_TTL_MS : MISSING_CACHE_TTL_MS
@@ -698,6 +719,7 @@ export function enrichArmoryItemWithForeverDb(
       ...item,
       itemLevel: nextItemLevel,
       weaponDps: nextWeaponDps,
+      tooltipLines: cached.tooltipLines,
     }
     return {
       item: mergedItem,
@@ -785,6 +807,7 @@ export function enrichArmoryItemWithForeverDb(
       weaponDps: nextWeaponDps,
       hasSpecialEffect: effectScope !== 'none' && effectScope !== 'utility',
       specialEffectLines: cached.effectLines.length > 0 ? cached.effectLines : item.specialEffectLines,
+      tooltipLines: cached.tooltipLines,
       stats: mergedStats,
     },
     effectScope,

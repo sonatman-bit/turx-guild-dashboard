@@ -88,8 +88,8 @@ export async function GET(request: Request) {
       }
     }
     const newCachedItems = await fetchMissingForeverItemsBatch(itemIds, preReadiness.itemCache || {}, {
-      concurrency: 8,
-      maxNewFetches: 180,
+      concurrency: 10,
+      maxNewFetches: 400,
     })
 
     const nowIso = new Date().toISOString()

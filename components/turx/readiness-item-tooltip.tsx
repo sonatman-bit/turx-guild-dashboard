@@ -266,6 +266,17 @@ export function ReadinessItemTooltipTrigger({
               </div>
             )}
 
+            {/* Verbatim Forever Plain Lines (Resistances, Classes, Unique, Block, Charges) */}
+            {item.tooltipLines && item.tooltipLines.some((l) => l.kind === 'plain') && (
+              <div className="mt-1 space-y-0.5 text-slate-200">
+                {item.tooltipLines
+                  .filter((l) => l.kind === 'plain')
+                  .map((l, idx) => (
+                    <p key={`tpl-plain-${idx}`}>{l.text}</p>
+                  ))}
+              </div>
+            )}
+
             {/* Permanent & Temporary Enchants */}
             {item.permanentEnchants && item.permanentEnchants.length > 0 && (
               <div className="mt-1.5 space-y-0.5 text-[#1eff00]">
@@ -282,23 +293,46 @@ export function ReadinessItemTooltipTrigger({
               </div>
             )}
 
-            {/* Equip Secondary Stats */}
-            {equipLines.length > 0 && (
-              <div className="mt-1.5 space-y-0.5 text-[#1eff00]">
-                {equipLines.map((line, idx) => (
-                  <p key={`eq-${idx}`}>{line}</p>
-                ))}
+            {/* Verbatim Forever Green Lines (ALL Equip / Use / Chance on hit lines!) OR fallback */}
+            {item.tooltipLines && item.tooltipLines.some((l) => l.kind === 'green') ? (
+              <div className="mt-1.5 space-y-1 text-[#1eff00]">
+                {item.tooltipLines
+                  .filter((l) => l.kind === 'green')
+                  .map((l, idx) => (
+                    <p key={`tpl-green-${idx}`} className="leading-snug">
+                      {l.text}
+                    </p>
+                  ))}
               </div>
+            ) : (
+              <>
+                {equipLines.length > 0 && (
+                  <div className="mt-1.5 space-y-0.5 text-[#1eff00]">
+                    {equipLines.map((line, idx) => (
+                      <p key={`eq-${idx}`}>{line}</p>
+                    ))}
+                  </div>
+                )}
+                {item.specialEffectLines && item.specialEffectLines.length > 0 && (
+                  <div className="mt-1.5 space-y-1 text-[#1eff00]">
+                    {item.specialEffectLines.map((line, idx) => (
+                      <p key={`sp-${idx}`} className="leading-snug">
+                        {line}
+                      </p>
+                    ))}
+                  </div>
+                )}
+              </>
             )}
 
-            {/* Special Use / Proc Lines */}
-            {item.specialEffectLines && item.specialEffectLines.length > 0 && (
-              <div className="mt-1.5 space-y-1 text-[#1eff00]">
-                {item.specialEffectLines.map((line, idx) => (
-                  <p key={`sp-${idx}`} className="leading-snug">
-                    {line}
-                  </p>
-                ))}
+            {/* Flavor Quote (WoW Gold Italic) */}
+            {item.tooltipLines && item.tooltipLines.some((l) => l.kind === 'flavor') && (
+              <div className="mt-1.5 space-y-0.5 italic text-[#ffd100]/90">
+                {item.tooltipLines
+                  .filter((l) => l.kind === 'flavor')
+                  .map((l, idx) => (
+                    <p key={`tpl-flv-${idx}`}>{l.text}</p>
+                  ))}
               </div>
             )}
 

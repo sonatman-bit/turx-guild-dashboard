@@ -620,8 +620,8 @@ export async function POST(request: Request) {
       ...Object.values(preReadiness.snapshots),
     ])
     const newCachedItems = await fetchMissingForeverItemsBatch(allItemIds, preReadiness.itemCache || {}, {
-      concurrency: 8,
-      maxNewFetches: 180,
+      concurrency: 10,
+      maxNewFetches: 400,
     })
 
     const nowIso = new Date().toISOString()

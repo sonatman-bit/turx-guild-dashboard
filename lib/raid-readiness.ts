@@ -320,6 +320,7 @@ export type ParsedArmoryGearItem = {
   weaponDps: number | null
   hasSpecialEffect?: boolean
   specialEffectLines?: string[]
+  tooltipLines?: Array<{ kind: 'plain' | 'green' | 'flavor'; text: string }>
   permanentEnchants: string[]
   temporaryEnchants: string[]
   stats: GearItemStats

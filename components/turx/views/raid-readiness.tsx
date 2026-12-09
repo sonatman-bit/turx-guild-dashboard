@@ -58,6 +58,7 @@ import { downloadXlsxWorkbook, type XlsxCellValue } from '@/lib/xlsx-export'
 import { useAuth } from '../auth-provider'
 import { useToast } from '../toast'
 import { Badge, GhostButton, GoldButton, Modal, Panel, PanelTitle, SectionHeader, inputClass } from '../ui'
+import { ReadinessItemTooltipTrigger } from '../readiness-item-tooltip'
 
 type SubTab = 'report' | 'matrix' | 'guide'
 type MatrixRoleTab = ReadinessRoleGroup | 'TALENTS' | 'RULES'
@@ -3180,15 +3181,32 @@ export function RaidReadinessView({
                             : 'border-border/60 bg-[#071422]',
                       )}
                     >
-                      <div className="flex min-w-0 items-center gap-2.5">
+                      <ReadinessItemTooltipTrigger slot={slot}>
                         {slot.item?.iconUrl ? (
-                          <img
-                            src={slot.item.iconUrl}
-                            alt={slot.item.name}
-                            style={{ borderColor: q?.border }}
-                            className="size-9 shrink-0 rounded-md border-2 object-cover"
-                            referrerPolicy="no-referrer"
-                          />
+                          slot.item.id > 0 ? (
+                            <a
+                              href={`https://foreverchanges.pro/item/${slot.item.id}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="shrink-0 transition-transform hover:scale-105"
+                            >
+                              <img
+                                src={slot.item.iconUrl}
+                                alt={slot.item.name}
+                                style={{ borderColor: q?.border }}
+                                className="size-9 rounded-md border-2 object-cover"
+                                referrerPolicy="no-referrer"
+                              />
+                            </a>
+                          ) : (
+                            <img
+                              src={slot.item.iconUrl}
+                              alt={slot.item.name}
+                              style={{ borderColor: q?.border }}
+                              className="size-9 shrink-0 rounded-md border-2 object-cover"
+                              referrerPolicy="no-referrer"
+                            />
+                          )
                         ) : (
                           <div className="flex size-9 shrink-0 items-center justify-center rounded-md border border-dashed border-border/60 bg-black/30 text-[10px] text-muted-foreground">
                             Boş
@@ -3206,11 +3224,6 @@ export function RaidReadinessView({
                             )}
                             {slot.effectBadge && (
                               <span
-                                title={
-                                  slot.isUtilityWarning
-                                    ? `Tarım / durumsal utility eşyası — combat proc puanı verilmedi${slot.item?.specialEffectLines?.length ? `\n${slot.item.specialEffectLines.join('\n')}` : ''}`
-                                    : `${slot.effectBonusEp ? `+${slot.effectBonusEp} EP özel efekt katkısı` : 'Özel efekt tespit edildi'}${slot.item?.specialEffectLines?.length ? `\n${slot.item.specialEffectLines.join('\n')}` : ''}`
-                                }
                                 className={cn(
                                   'inline-flex items-center rounded border px-1.5 py-0.5 text-[9px] font-semibold leading-none',
                                   slot.isUtilityWarning
@@ -3226,7 +3239,6 @@ export function RaidReadinessView({
                             <p
                               className="truncate text-xs font-bold"
                               style={{ color: q?.text || '#fff' }}
-                              title={slot.item.name}
                             >
                               {slot.item.name}
                             </p>
@@ -3248,7 +3260,7 @@ export function RaidReadinessView({
                             </div>
                           )}
                         </div>
-                      </div>
+                      </ReadinessItemTooltipTrigger>
 
                       <div className="shrink-0 text-right">
                         <span className="font-mono text-xs font-bold text-gold">

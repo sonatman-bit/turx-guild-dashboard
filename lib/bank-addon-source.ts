@@ -218,15 +218,17 @@ local function SavePayload(payload, announce)
     for i = 1, #payload.items do
       totalQty = totalQty + (payload.items[i].qty or 0)
     end
-    local summaryKey = string.format("%s:%d:%d:%d", payload.source, #payload.tabs, totalQty, payload.moneyCopper)
+    local logCount = (payload.recentLogs and #payload.recentLogs) or 0
+    local summaryKey = string.format("%s:%d:%d:%d:%d", payload.source, #payload.tabs, totalQty, logCount, payload.moneyCopper)
     if summaryKey ~= lastSummaryKey then
       lastSummaryKey = summaryKey
       print(
         PREFIX
           .. string.format(
-            "Tarama tamamlandi: |cffffffff%d sekme|r, |cffffffff%d esya|r, |cffd4af37%s|r. /reload veya oyundan cikista siteye otomatik aktarilir.",
+            "Tarama tamamlandi: |cffffffff%d sekme|r, |cffffffff%d esya|r, |cffffffff%d log|r, |cffd4af37%s|r.",
             #payload.tabs,
             totalQty,
+            logCount,
             FormatCopper(payload.moneyCopper)
           )
       )
@@ -595,60 +597,99 @@ local function ShowExportWindow()
   exportFrame.edit:SetFocus()
 end
 
--- Event frame
+local function SafeRegisterEvent(f, ev)
+  pcall(f.RegisterEvent, f, ev)
+end
+
+local function IsGuildBankInteraction(interactionType)
+  if Enum and Enum.PlayerInteractionType and Enum.PlayerInteractionType.GuildBanker then
+    return interactionType == Enum.PlayerInteractionType.GuildBanker
+  end
+  return interactionType == 10
+end
+
+local function OnGuildBankOpened()
+  isGuildBankOpen = true
+  lastSummaryKey = ""
+  local numTabs = (GetNumGuildBankTabs and GetNumGuildBankTabs()) or 0
+  if numTabs == 0 then
+    numTabs = MAX_TABS_FALLBACK
+  end
+  -- Query all viewable tabs & logs gently so every tab and log is cached automatically
+  for tab = 1, numTabs do
+    AfterDelay(0.2 + (tab - 1) * 0.35, function()
+      if not isGuildBankOpen then
+        return
+      end
+      local _, _, isViewable = GetGuildBankTabInfo(tab)
+      if isViewable == nil or isViewable then
+        if QueryGuildBankTab then
+          QueryGuildBankTab(tab)
+        end
+        if QueryGuildBankLog then
+          QueryGuildBankLog(tab)
+        end
+      end
+    end)
+  end
+  AfterDelay(0.3 + numTabs * 0.38, function()
+    if isGuildBankOpen and QueryGuildBankLog then
+      local moneyLogTab = (MAX_GUILDBANK_TABS or 8) + 1
+      QueryGuildBankLog(moneyLogTab)
+    end
+    AfterDelay(0.6, function()
+      if isGuildBankOpen then
+        ScanGuildBank(true)
+      end
+    end)
+  end)
+end
+
+local function OnGuildBankClosed()
+  if isGuildBankOpen then
+    ScanGuildBank(true)
+    isGuildBankOpen = false
+  end
+end
+
+-- Event frame (pcall-guarded for WoW: Forever 16001 / Classic / Retail compatibility)
 local frame = CreateFrame("Frame")
-frame:RegisterEvent("ADDON_LOADED")
-frame:RegisterEvent("GUILDBANKFRAME_OPENED")
-frame:RegisterEvent("GUILDBANKFRAME_CLOSED")
-frame:RegisterEvent("GUILDBANKBAGSLOTS_CHANGED")
-frame:RegisterEvent("GUILDBANK_UPDATE_TABS")
-frame:RegisterEvent("GUILDBANK_UPDATE_MONEY")
-frame:RegisterEvent("GUILDBANKLOG_UPDATE")
-frame:RegisterEvent("BANKFRAME_OPENED")
-frame:RegisterEvent("BANKFRAME_CLOSED")
+SafeRegisterEvent(frame, "ADDON_LOADED")
+SafeRegisterEvent(frame, "PLAYER_INTERACTION_MANAGER_FRAME_SHOW")
+SafeRegisterEvent(frame, "PLAYER_INTERACTION_MANAGER_FRAME_HIDE")
+SafeRegisterEvent(frame, "GUILDBANKFRAME_OPENED")
+SafeRegisterEvent(frame, "GUILDBANKFRAME_CLOSED")
+SafeRegisterEvent(frame, "GUILDBANKBAGSLOTS_CHANGED")
+SafeRegisterEvent(frame, "GUILDBANK_UPDATE_TABS")
+SafeRegisterEvent(frame, "GUILDBANK_UPDATE_MONEY")
+SafeRegisterEvent(frame, "GUILDBANKLOG_UPDATE")
+SafeRegisterEvent(frame, "BANKFRAME_OPENED")
+SafeRegisterEvent(frame, "BANKFRAME_CLOSED")
 
 frame:SetScript("OnEvent", function(_, event, arg1)
   if event == "ADDON_LOADED" and arg1 == ADDON_NAME then
     EnsureDB()
-    print(PREFIX .. "Hazir! Guild Bank'i actiginizda otomatik tarar. Komut: |cffffffff/turxbank|r")
+    print(PREFIX .. "Hazir! Guild Bank'i actiginizda stok ve loglari otomatik tarar.")
+  elseif event == "PLAYER_INTERACTION_MANAGER_FRAME_SHOW" then
+    if IsGuildBankInteraction(arg1) then
+      OnGuildBankOpened()
+    elseif Enum and Enum.PlayerInteractionType and arg1 == Enum.PlayerInteractionType.Banker then
+      isBankAltOpen = true
+    end
+  elseif event == "PLAYER_INTERACTION_MANAGER_FRAME_HIDE" then
+    if IsGuildBankInteraction(arg1) then
+      OnGuildBankClosed()
+    elseif Enum and Enum.PlayerInteractionType and arg1 == Enum.PlayerInteractionType.Banker then
+      isBankAltOpen = false
+    end
   elseif event == "GUILDBANKFRAME_OPENED" then
-    isGuildBankOpen = true
-    lastSummaryKey = ""
-    local numTabs = (GetNumGuildBankTabs and GetNumGuildBankTabs()) or 0
-    if numTabs == 0 then
-      numTabs = MAX_TABS_FALLBACK
-    end
-    -- Query all viewable tabs & logs gently so every tab is cached automatically
-    for tab = 1, numTabs do
-      AfterDelay(0.2 + (tab - 1) * 0.3, function()
-        if not isGuildBankOpen then
-          return
-        end
-        local _, _, isViewable = GetGuildBankTabInfo(tab)
-        if isViewable == nil or isViewable then
-          if QueryGuildBankTab then
-            QueryGuildBankTab(tab)
-          end
-          if QueryGuildBankLog then
-            QueryGuildBankLog(tab)
-          end
-        end
-      end)
-    end
-    AfterDelay(0.2 + numTabs * 0.32, function()
-      if isGuildBankOpen and QueryGuildBankLog then
-        local moneyLogTab = (MAX_GUILDBANK_TABS or 8) + 1
-        QueryGuildBankLog(moneyLogTab)
-      end
-      ScheduleGuildBankScan(true)
-    end)
+    OnGuildBankOpened()
   elseif event == "GUILDBANKBAGSLOTS_CHANGED" or event == "GUILDBANK_UPDATE_TABS" or event == "GUILDBANK_UPDATE_MONEY" or event == "GUILDBANKLOG_UPDATE" then
     if isGuildBankOpen then
       ScheduleGuildBankScan(false)
     end
   elseif event == "GUILDBANKFRAME_CLOSED" then
-    ScanGuildBank(true)
-    isGuildBankOpen = false
+    OnGuildBankClosed()
   elseif event == "BANKFRAME_OPENED" then
     isBankAltOpen = true
   elseif event == "BANKFRAME_CLOSED" then

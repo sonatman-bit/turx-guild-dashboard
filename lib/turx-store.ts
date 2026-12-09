@@ -25,7 +25,9 @@ import {
   type StoredRaidReadinessState,
 } from '@/lib/raid-readiness'
 import {
+  mergeBankHistory,
   normalizeStoredBankSnapshot,
+  type StoredBankLogEntry,
   type StoredBankSnapshot,
 } from '@/lib/bank-sync'
 import {
@@ -228,6 +230,7 @@ export type GuildStore = {
   bankRequests?: StoredBankRequest[]
   bankLedger?: StoredBankTransaction[]
   bankSnapshot?: StoredBankSnapshot | null
+  bankHistory?: StoredBankLogEntry[]
   bankSyncToken?: string
   attuneSnapshot?: StoredAttuneSnapshot | null
   attuneSyncToken?: string
@@ -275,6 +278,7 @@ export function emptyStore(): GuildStore {
     bankRequests: [],
     bankLedger: [],
     bankSnapshot: null,
+    bankHistory: [],
     bankSyncToken: '',
     attuneSnapshot: null,
     attuneSyncToken: '',
@@ -375,6 +379,7 @@ function normalizeStore(data: Partial<GuildStore> | null | undefined): GuildStor
     bankRequests: Array.isArray(data.bankRequests) ? data.bankRequests : [],
     bankLedger: Array.isArray(data.bankLedger) ? data.bankLedger : [],
     bankSnapshot: normalizeStoredBankSnapshot(data.bankSnapshot),
+    bankHistory: Array.isArray(data.bankHistory) ? data.bankHistory.slice(0, 500) : [],
     bankSyncToken: typeof data.bankSyncToken === 'string' ? data.bankSyncToken.trim() : '',
     attuneSnapshot: normalizeStoredAttuneSnapshot(data.attuneSnapshot),
     attuneSyncToken: typeof data.attuneSyncToken === 'string' ? data.attuneSyncToken.trim() : '',
@@ -764,6 +769,7 @@ export function mergeGuildStores(current: GuildStore, incoming: Partial<GuildSto
           ? target.bankSnapshot
           : base.bankSnapshot
         : target.bankSnapshot || base.bankSnapshot || null,
+    bankHistory: mergeBankHistory(base.bankHistory, target.bankHistory, 500),
     bankSyncToken: target.bankSyncToken || base.bankSyncToken || '',
     attuneSnapshot:
       target.attuneSnapshot && base.attuneSnapshot

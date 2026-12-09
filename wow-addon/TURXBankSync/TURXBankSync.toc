@@ -1,0 +1,8 @@
+## Interface: 16001, 11507, 11506, 11505, 11504, 20504, 30403, 110007
+## Title: |cffd4af37TURX|r Bank Sync
+## Notes: Guild Bank'i otomatik tarar ve TURX Guild Dashboard'a aktarir.
+## Author: TURX Guild
+## Version: 1.0.0
+## SavedVariables: TURXBankSyncDB
+
+TURXBankSync.lua

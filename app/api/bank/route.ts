@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { sessionFromRequest } from '@/lib/auth-email'
+import { computeBankContributors, mergeBankHistory } from '@/lib/bank-sync'
 import { isGuildMasterEmail } from '@/lib/turx-identity'
 import { blobConfigured, loadGuildStore, mutateGuildStore, type StoredBankRequest, type StoredBankTransaction } from '@/lib/turx-store'
 
@@ -21,13 +22,28 @@ export async function GET(request: Request) {
       )
     }
     if (!blobConfigured()) {
-      return NextResponse.json({ requests: [], ledger: [] })
+      return NextResponse.json({
+        requests: [],
+        ledger: [],
+        snapshot: null,
+        history: [],
+        contributors: [],
+        syncConfigured: false,
+      })
     }
     const store = await loadGuildStore()
+    const staff = isOfficerOrGm(session.username, store)
+    const history = mergeBankHistory(store.bankHistory, store.bankSnapshot?.recentLogs, 500)
+    const contributors = computeBankContributors(history)
     return NextResponse.json(
       {
         requests: store.bankRequests || [],
         ledger: store.bankLedger || [],
+        snapshot: store.bankSnapshot || null,
+        history,
+        contributors,
+        syncConfigured: Boolean(store.bankSyncToken),
+        ...(staff ? { syncToken: store.bankSyncToken || '' } : {}),
       },
       { headers: { 'Cache-Control': 'no-store' } },
     )

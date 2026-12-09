@@ -217,10 +217,41 @@ export const READINESS_PHASE_PRESETS: ReadinessPhasePreset[] = [
   },
 ]
 
+export type StoredTalentRank = {
+  tree: string
+  name: string
+  rank: number
+  description?: string
+}
+
+export type TalentBonusKind = 'hit_all' | 'hit_spell' | 'hit_physical' | 'expertise'
+
+export type TalentBonusRule = {
+  id: string
+  wowClass: WowClass
+  talentName: string
+  treeName?: string
+  kind: TalentBonusKind
+  perRankPct: number
+  maxRank: number
+  /** Optional list of spec names where this talent counts (empty/omitted = all specs of this class matching the kind) */
+  specs?: string[]
+  enabled: boolean
+  note: string
+}
+
+export type TalentBonusSource = {
+  name: string
+  rank: number
+  stat: 'hit' | 'exp'
+  percent: number
+}
+
 export type ReadinessRules = {
   phaseId: ReadinessPhaseId
   phaseLabel: string
   minLevel: number
+  spellHitCapPct: number
   requiredEnchantSlots: EnchantableSlotKey[]
   maxMissingEnchantsForReady: number
   maxMissingEnchantsForWarn: number
@@ -235,6 +266,7 @@ export type ReadinessRules = {
 export type ReadinessConfig = {
   version: number
   weights: Record<string, SpecStatWeights>
+  talentBonuses: TalentBonusRule[]
   rules: ReadinessRules
   updatedAt?: string
   updatedBy?: string
@@ -316,6 +348,7 @@ export type StoredReadinessSnapshot = {
   inTurxGuild: boolean
   gear: Partial<Record<CombatSlotKey, ParsedArmoryGearItem>>
   activeSetBonuses: Array<{ setName: string; text: string; stats: GearItemStats }>
+  talents?: StoredTalentRank[]
   statSummary: ParsedCharacterStatSummary
 }
 
@@ -414,16 +447,23 @@ export type EvaluatedReadinessRow = {
   }
   hit: {
     rating: number
+    gearPercent: number
+    talentPercent: number
     percent: number
     capPercent: number
     diffPercent: number
+    estimatedDpsLossPct: number
+    talentSources: TalentBonusSource[]
     status: CapStatus
   }
   expertise: {
     rating: number
+    gearPercent: number
+    talentPercent: number
     percent: number
     capPercent: number
     diffPercent: number
+    talentSources: TalentBonusSource[]
     status: CapStatus
   }
   defense: {
@@ -462,9 +502,13 @@ export type CompactReadinessBadgeData = {
   rareCount: number
   uncommonCount: number
   hitPercent: number
+  hitGearPercent?: number
+  hitTalentPercent?: number
+  hitDpsLossPct?: number
   hitCapPercent: number
   hitStatus: CapStatus
   expPercent: number
+  expTalentPercent?: number
   expCapPercent: number
   expStatus: CapStatus
   missingEnchantCount: number
@@ -730,7 +774,7 @@ export function createDefaultSpecWeights(): Record<string, SpecStatWeights> {
       note: 'Heart of the Wild Str ve Agi değerini büyütür (Feral ölçeği)',
     }),
 
-    // === 2. CASTER DPS (9 Spec) — Baz: 1 SP = 1.00 ===
+    // === 2. CASTER DPS (9 Spec) — Baz: 1 SP = 1.00 (Gerçek Boss Spell Hit Cap = %17; talentlar ayrıca okunur!) ===
     makeWeight({
       wowClass: 'Mage',
       spec: 'Arcane',
@@ -743,8 +787,8 @@ export function createDefaultSpecWeights(): Record<string, SpecStatWeights> {
       haste: 1.05,
       int: 0.5,
       spirit: 0.25,
-      hitCapPct: 14,
-      note: 'Mana havuzu (Int) ve Haste kritik',
+      hitCapPct: 17,
+      note: 'Mana havuzu (Int) ve Haste kritik · Precision/Arcane Focus otomatik eklenir',
     }),
     makeWeight({
       wowClass: 'Mage',
@@ -758,8 +802,8 @@ export function createDefaultSpecWeights(): Record<string, SpecStatWeights> {
       haste: 0.85,
       int: 0.35,
       spirit: 0.15,
-      hitCapPct: 14,
-      note: 'Ignite nedeniyle Crit en yüksek ikincil stat',
+      hitCapPct: 17,
+      note: 'Ignite nedeniyle Crit en yüksek ikincil stat · Precision otomatik eklenir',
     }),
     makeWeight({
       wowClass: 'Mage',
@@ -773,8 +817,8 @@ export function createDefaultSpecWeights(): Record<string, SpecStatWeights> {
       haste: 0.9,
       int: 0.35,
       spirit: 0.15,
-      hitCapPct: 14,
-      note: 'Elemental Precision sonrası dengeli SP → Hit → Haste',
+      hitCapPct: 17,
+      note: 'Precision (+%6) otomatik eklenir · dengeli SP → Hit → Haste',
     }),
     makeWeight({
       wowClass: 'Warlock',
@@ -789,8 +833,8 @@ export function createDefaultSpecWeights(): Record<string, SpecStatWeights> {
       int: 0.25,
       spirit: 0.05,
       stam: 0.2,
-      hitCapPct: 11,
-      note: 'Suppression talentı ile Hit ihtiyacı düşer; DoT/Haste odaklı',
+      hitCapPct: 17,
+      note: 'Suppression (+%5) talentı Armory üzerinden otomatik eklenir',
     }),
     makeWeight({
       wowClass: 'Warlock',
@@ -805,8 +849,8 @@ export function createDefaultSpecWeights(): Record<string, SpecStatWeights> {
       int: 0.3,
       spirit: 0.05,
       stam: 0.35,
-      hitCapPct: 14,
-      note: 'Pet ölçeklemesi için Stam/Int katkısı yüksek',
+      hitCapPct: 17,
+      note: 'Pet ölçeklemesi için Stam/Int katkısı yüksek · Suppression otomatik eklenir',
     }),
     makeWeight({
       wowClass: 'Warlock',
@@ -822,7 +866,7 @@ export function createDefaultSpecWeights(): Record<string, SpecStatWeights> {
       spirit: 0.05,
       stam: 0.15,
       hitCapPct: 17,
-      note: 'Ruin ile Crit ve Haste çok güçlü',
+      note: 'Ruin ile Crit ve Haste çok güçlü · Suppression otomatik eklenir',
     }),
     makeWeight({
       wowClass: 'Priest',
@@ -836,8 +880,8 @@ export function createDefaultSpecWeights(): Record<string, SpecStatWeights> {
       haste: 0.9,
       int: 0.3,
       spirit: 0.25,
-      hitCapPct: 11,
-      note: 'Shadow Focus sonrası kalan Hit + SP/Haste',
+      hitCapPct: 17,
+      note: 'Shadow Focus talentı Armory üzerinden otomatik eklenir',
     }),
     makeWeight({
       wowClass: 'Shaman',
@@ -851,8 +895,8 @@ export function createDefaultSpecWeights(): Record<string, SpecStatWeights> {
       haste: 0.95,
       int: 0.35,
       spirit: 0.1,
-      hitCapPct: 14,
-      note: 'Elemental Fury + Clearcasting → Crit & Haste',
+      hitCapPct: 17,
+      note: 'Elemental Precision / Nature\'s Guidance otomatik eklenir',
     }),
     makeWeight({
       wowClass: 'Druid',
@@ -866,8 +910,8 @@ export function createDefaultSpecWeights(): Record<string, SpecStatWeights> {
       haste: 0.9,
       int: 0.38,
       spirit: 0.2,
-      hitCapPct: 13,
-      note: 'Balance of Power sonrası Hit + Dreamstate Int verimi',
+      hitCapPct: 17,
+      note: 'Nature\'s Reach (+%4) talentı Armory üzerinden otomatik eklenir',
     }),
 
     // === 3. HEALER (5 Spec) — Baz: 1 Heal/SP = 1.00 ===
@@ -1020,11 +1064,164 @@ export function createDefaultSpecWeights(): Record<string, SpecStatWeights> {
   return record
 }
 
+export function createDefaultTalentBonuses(): TalentBonusRule[] {
+  return [
+    {
+      id: "Druid:Nature's Reach",
+      wowClass: 'Druid',
+      talentName: "Nature's Reach",
+      treeName: 'Balance',
+      kind: 'hit_all',
+      perRankPct: 2,
+      maxRank: 2,
+      enabled: true,
+      note: 'WoW: Forever Balance Tier 2 — tüm saldırı/büyülere +%4 Hit (Balance & Feral)',
+    },
+    {
+      id: 'Warlock:Suppression',
+      wowClass: 'Warlock',
+      talentName: 'Suppression',
+      treeName: 'Affliction',
+      kind: 'hit_spell',
+      perRankPct: 1,
+      maxRank: 5,
+      enabled: true,
+      note: 'WoW: Forever Affliction — rank başı +%1 (maks. +%5) Hit',
+    },
+    {
+      id: 'Mage:Precision',
+      wowClass: 'Mage',
+      talentName: 'Precision',
+      treeName: 'Frost',
+      kind: 'hit_spell',
+      perRankPct: 2,
+      maxRank: 3,
+      enabled: true,
+      note: 'WoW: Forever Frost — tüm büyülere rank başı +%2 (maks. +%6) Hit',
+    },
+    {
+      id: 'Mage:Arcane Focus',
+      wowClass: 'Mage',
+      talentName: 'Arcane Focus',
+      treeName: 'Arcane',
+      kind: 'hit_spell',
+      perRankPct: 2,
+      maxRank: 5,
+      specs: ['Arcane'],
+      enabled: true,
+      note: 'Yalnızca Arcane spec için Arcane Spell Hit',
+    },
+    {
+      id: 'Mage:Elemental Precision',
+      wowClass: 'Mage',
+      talentName: 'Elemental Precision',
+      treeName: 'Frost',
+      kind: 'hit_spell',
+      perRankPct: 2,
+      maxRank: 3,
+      specs: ['Fire', 'Frost'],
+      enabled: true,
+      note: 'Fire & Frost büyüleri için Spell Hit',
+    },
+    {
+      id: 'Priest:Shadow Focus',
+      wowClass: 'Priest',
+      talentName: 'Shadow Focus',
+      treeName: 'Shadow',
+      kind: 'hit_spell',
+      perRankPct: 2,
+      maxRank: 5,
+      specs: ['Shadow'],
+      enabled: true,
+      note: 'Yalnızca Shadow spec için Spell Hit',
+    },
+    {
+      id: 'Shaman:Elemental Precision',
+      wowClass: 'Shaman',
+      talentName: 'Elemental Precision',
+      treeName: 'Elemental Combat',
+      kind: 'hit_spell',
+      perRankPct: 2,
+      maxRank: 3,
+      specs: ['Elemental'],
+      enabled: true,
+      note: 'Elemental Shaman büyüleri için Spell Hit',
+    },
+    {
+      id: "Shaman:Nature's Guidance",
+      wowClass: 'Shaman',
+      talentName: "Nature's Guidance",
+      treeName: 'Restoration',
+      kind: 'hit_all',
+      perRankPct: 1,
+      maxRank: 3,
+      enabled: true,
+      note: 'Melee ve Spell için genel Hit',
+    },
+    {
+      id: 'Paladin:Precision',
+      wowClass: 'Paladin',
+      talentName: 'Precision',
+      treeName: 'Protection',
+      kind: 'hit_all',
+      perRankPct: 1,
+      maxRank: 3,
+      enabled: true,
+      note: 'WoW: Forever Protection — rank başı +%1 (maks. +%3) Hit',
+    },
+    {
+      id: 'Rogue:Precision',
+      wowClass: 'Rogue',
+      talentName: 'Precision',
+      treeName: 'Combat',
+      kind: 'hit_all',
+      perRankPct: 1,
+      maxRank: 3,
+      enabled: true,
+      note: 'WoW: Forever Combat — rank başı +%1 (maks. +%3) Hit',
+    },
+    {
+      id: 'Rogue:Weapon Expertise',
+      wowClass: 'Rogue',
+      talentName: 'Weapon Expertise',
+      treeName: 'Combat',
+      kind: 'expertise',
+      perRankPct: 1,
+      maxRank: 2,
+      enabled: true,
+      note: 'WoW: Forever Combat — Dodge/Parry azaltma (+%2 Expertise)',
+    },
+    {
+      id: 'Warrior:Precision',
+      wowClass: 'Warrior',
+      talentName: 'Precision',
+      treeName: 'Fury',
+      kind: 'hit_all',
+      perRankPct: 1,
+      maxRank: 3,
+      enabled: true,
+      note: 'Warrior genel Hit talenti',
+    },
+    {
+      id: 'Hunter:Surefooted',
+      wowClass: 'Hunter',
+      talentName: 'Surefooted',
+      treeName: 'Survival',
+      kind: 'hit_all',
+      perRankPct: 1,
+      maxRank: 3,
+      enabled: true,
+      note: 'Hunter Survival Hit talenti',
+    },
+  ]
+}
+
 export function createDefaultReadinessRules(): ReadinessRules {
   return {
     phaseId: 'phase1',
     phaseLabel: 'Faz 1',
     minLevel: 60,
+    spellHitCapPct: 17,
     requiredEnchantSlots: ['weapon', 'chest', 'hand', 'back', 'wrist', 'foot', 'head', 'leg', 'offhand'],
     maxMissingEnchantsForReady: 0,
     maxMissingEnchantsForWarn: 3,
@@ -1050,8 +1247,9 @@ export function createDefaultReadinessRules(): ReadinessRules {
 
 export function createDefaultReadinessConfig(): ReadinessConfig {
   return {
-    version: 5,
+    version: 6,
     weights: createDefaultSpecWeights(),
+    talentBonuses: createDefaultTalentBonuses(),
     rules: createDefaultReadinessRules(),
     auditLog: [],
   }
@@ -1179,6 +1377,7 @@ export function normalizeReadinessConfig(raw?: Partial<ReadinessConfig> | null):
     }
     const isV1FeralTank = incomingVersion < 2 && key === 'Druid:Feral Tank' && (inc.defCapSkill ?? 0) === 0
     const isPreV5Migration = incomingVersion < 5
+    const isPreV6CasterHit = incomingVersion < 6 && def.roleGroup === 'CASTER_DPS'
     const readyMinEp = isPreV5Migration
       ? def.readyMinEp
       : Math.round(clampNum(inc.readyMinEp, def.readyMinEp, 50, 15000))
@@ -1207,7 +1406,7 @@ export function normalizeReadinessConfig(raw?: Partial<ReadinessConfig> | null):
       armor: clampNum(inc.armor, def.armor, 0, 10),
       blockValue: clampNum(inc.blockValue, def.blockValue, 0, 20),
       avoid: clampNum(inc.avoid, def.avoid, 0, 20),
-      hitCapPct: clampNum(inc.hitCapPct, def.hitCapPct, 0, 25),
+      hitCapPct: isPreV6CasterHit ? def.hitCapPct : clampNum(inc.hitCapPct, def.hitCapPct, 0, 25),
       expCapPct: clampNum(inc.expCapPct, def.expCapPct, 0, 20),
       defCapSkill: isV1FeralTank ? def.defCapSkill : clampNum(inc.defCapSkill, def.defCapSkill, 0, 200),
       readyMinEp,
@@ -1267,6 +1466,7 @@ export function normalizeReadinessConfig(raw?: Partial<ReadinessConfig> | null):
     phaseId,
     phaseLabel,
     minLevel: Math.round(clampNum(incRules.minLevel, defaults.rules.minLevel, 1, 60)),
+    spellHitCapPct: clampNum(incRules.spellHitCapPct, defaults.rules.spellHitCapPct, 10, 25),
     requiredEnchantSlots,
     maxMissingEnchantsForReady: Math.round(
       clampNum(incRules.maxMissingEnchantsForReady, defaults.rules.maxMissingEnchantsForReady, 0, 10),
@@ -1298,6 +1498,24 @@ export function normalizeReadinessConfig(raw?: Partial<ReadinessConfig> | null):
     roleThresholds,
   }
 
+  // Merge Officer-edited talent bonus rules with defaults (preserving any edits on v6+)
+  const incTalents = Array.isArray(raw.talentBonuses) ? raw.talentBonuses : []
+  const incTalentMap = new Map<string, Partial<TalentBonusRule>>()
+  for (const t of incTalents) {
+    if (t && typeof t === 'object' && typeof t.id === 'string') incTalentMap.set(t.id, t)
+  }
+  const talentBonuses: TalentBonusRule[] = defaults.talentBonuses.map((def) => {
+    const inc = incTalentMap.get(def.id)
+    if (!inc || incomingVersion < 6) return { ...def }
+    return {
+      ...def,
+      perRankPct: clampNum(inc.perRankPct, def.perRankPct, 0, 10),
+      maxRank: Math.round(clampNum(inc.maxRank, def.maxRank, 1, 10)),
+      enabled: typeof inc.enabled === 'boolean' ? inc.enabled : def.enabled,
+      note: typeof inc.note === 'string' && inc.note.trim() ? inc.note.trim().slice(0, 160) : def.note,
+    }
+  })
+
   const auditLog: ReadinessAuditEntry[] = Array.isArray(raw.auditLog)
     ? raw.auditLog
         .filter((e) => e && typeof e === 'object' && typeof e.by === 'string' && typeof e.at === 'string')
@@ -1310,8 +1528,9 @@ export function normalizeReadinessConfig(raw?: Partial<ReadinessConfig> | null):
     : []
 
   return {
-    version: 5,
+    version: 6,
     weights,
+    talentBonuses,
     rules,
     updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : undefined,
     updatedBy: typeof raw.updatedBy === 'string' ? raw.updatedBy : undefined,
@@ -1434,6 +1653,104 @@ function calculateItemBaseEp(
   return ep
 }
 
+function talentKindAppliesToRole(kind: TalentBonusKind, roleGroup: ReadinessRoleGroup): boolean {
+  if (kind === 'hit_all') return roleGroup === 'PHYSICAL_DPS' || roleGroup === 'CASTER_DPS' || roleGroup === 'TANK'
+  if (kind === 'hit_spell') return roleGroup === 'CASTER_DPS'
+  if (kind === 'hit_physical') return roleGroup === 'PHYSICAL_DPS' || roleGroup === 'TANK'
+  if (kind === 'expertise') return roleGroup === 'PHYSICAL_DPS' || roleGroup === 'TANK'
+  return false
+}
+
+/**
+ * Computes hidden talent-derived Hit & Expertise percentages from Armory spent talents.
+ * Uses Officer-configurable `config.talentBonuses` rules first, then falls back to safe tooltip parsing
+ * for unlisted WoW: Forever passive talents — with zero double-counting against pure gear Hit/Exp.
+ */
+function computeTalentBonusesForCharacter(
+  talents: StoredTalentRank[] | undefined,
+  wowClass: WowClass,
+  spec: string,
+  roleGroup: ReadinessRoleGroup,
+  rules: TalentBonusRule[],
+): { hitPercent: number; expPercent: number; hitSources: TalentBonusSource[]; expSources: TalentBonusSource[] } {
+  if (!Array.isArray(talents) || talents.length === 0 || roleGroup === 'HEALER') {
+    return { hitPercent: 0, expPercent: 0, hitSources: [], expSources: [] }
+  }
+
+  const specClean = spec.trim().toLowerCase()
+  const classRules = (rules || []).filter((r) => r.wowClass === wowClass)
+  const matchedTalentNames = new Set<string>()
+  let hitPercent = 0
+  let expPercent = 0
+  const hitSources: TalentBonusSource[] = []
+  const expSources: TalentBonusSource[] = []
+
+  for (const t of talents) {
+    const rank = typeof t?.rank === 'number' ? t.rank : 0
+    const nameClean = (t?.name || '').trim().toLowerCase()
+    if (rank <= 0 || !nameClean) continue
+
+    const rule = classRules.find((r) => r.talentName.trim().toLowerCase() === nameClean)
+    if (rule) {
+      matchedTalentNames.add(nameClean)
+      if (!rule.enabled) continue
+      if (!talentKindAppliesToRole(rule.kind, roleGroup)) continue
+      if (rule.specs && rule.specs.length > 0) {
+        const specOk = rule.specs.some((sp) => specClean.includes(sp.trim().toLowerCase()))
+        if (!specOk) continue
+      }
+      const effRank = Math.min(rank, rule.maxRank)
+      const pct = Math.round(effRank * rule.perRankPct * 10) / 10
+      if (pct <= 0) continue
+      if (rule.kind === 'expertise') {
+        expPercent = Math.round((expPercent + pct) * 10) / 10
+        expSources.push({ name: t.name, rank: effRank, stat: 'exp', percent: pct })
+      } else {
+        hitPercent = Math.round((hitPercent + pct) * 10) / 10
+        hitSources.push({ name: t.name, rank: effRank, stat: 'hit', percent: pct })
+      }
+      continue
+    }
+
+    // Fallback: parse unlisted passive Hit / Expertise tooltip lines safely (skipping already-matched rules)
+    const desc = (t.description || '').trim()
+    if (!desc || matchedTalentNames.has(nameClean)) continue
+
+    const spellHitMatch = desc.match(/(?:improves|increases)\s+your\s+chance\s+to\s+hit\s+with\s+(?:all\s+)?spells\s+by\s+(\d+(?:\.\d+)?)%/i)
+    if (spellHitMatch) {
+      if (roleGroup === 'CASTER_DPS') {
+        const pct = Number(spellHitMatch[1])
+        if (Number.isFinite(pct) && pct > 0 && pct <= 15) {
+          hitPercent = Math.round((hitPercent + pct) * 10) / 10
+          hitSources.push({ name: t.name, rank, stat: 'hit', percent: pct })
+        }
+      }
+      continue
+    }
+
+    const genHitMatch = desc.match(/(?:improves|increases)\s+your\s+chance\s+to\s+hit\s+by\s+(\d+(?:\.\d+)?)%/i)
+    if (genHitMatch) {
+      const pct = Number(genHitMatch[1])
+      if (Number.isFinite(pct) && pct > 0 && pct <= 15) {
+        hitPercent = Math.round((hitPercent + pct) * 10) / 10
+        hitSources.push({ name: t.name, rank, stat: 'hit', percent: pct })
+      }
+      continue
+    }
+
+    const expMatch = desc.match(/reduces\s+the\s+chance\s+for\s+your\s+attacks\s+to\s+be\s+dodged\s+or\s+parried\s+by\s+(\d+(?:\.\d+)?)%/i)
+    if (expMatch && (roleGroup === 'PHYSICAL_DPS' || roleGroup === 'TANK')) {
+      const pct = Number(expMatch[1])
+      if (Number.isFinite(pct) && pct > 0 && pct <= 10) {
+        expPercent = Math.round((expPercent + pct) * 10) / 10
+        expSources.push({ name: t.name, rank, stat: 'exp', percent: pct })
+      }
+    }
+  }
+
+  return { hitPercent, expPercent, hitSources, expSources }
+}
+
 export function evaluateCharacterReadiness(input: {
   username: string
   characterName: string
@@ -1503,16 +1820,23 @@ export function evaluateCharacterReadiness(input: {
       },
       hit: {
         rating: 0,
+        gearPercent: 0,
+        talentPercent: 0,
         percent: 0,
         capPercent: weights.hitCapPct,
         diffPercent: -weights.hitCapPct,
+        estimatedDpsLossPct: 0,
+        talentSources: [],
         status: weights.hitCapPct > 0 ? 'missing' : 'na',
       },
       expertise: {
         rating: 0,
+        gearPercent: 0,
+        talentPercent: 0,
         percent: 0,
         capPercent: weights.expCapPct,
         diffPercent: -weights.expCapPct,
+        talentSources: [],
         status: weights.expCapPct > 0 ? 'missing' : 'na',
       },
       defense: {
@@ -1740,15 +2064,31 @@ export function evaluateCharacterReadiness(input: {
     nonCapEp += calculateItemBaseEp(st, weights)
   }
 
-  // Piecewise Pre-Cap + Post-Cap EP calculation (prevents overcap stat inflation!)
-  const hitCapRating = weights.hitCapPct * FOREVER_RATING_CONVERSIONS.hitRatingPerPercent
-  const hitUnder = hitCapRating > 0 ? Math.min(totals.hitRating, hitCapRating) : 0
-  const hitOver = hitCapRating > 0 ? Math.max(0, totals.hitRating - hitCapRating) : totals.hitRating
+  // Hidden talent-derived Hit & Expertise (parsed from Armory active talent trees, zero double-count vs pure gear)
+  const talentBonuses = computeTalentBonusesForCharacter(
+    snapshot.talents,
+    wowClass,
+    spec,
+    weights.roleGroup,
+    config.talentBonuses || [],
+  )
+
+  const effectiveHitCapPct =
+    weights.roleGroup === 'CASTER_DPS' && weights.hitCapPct > 0
+      ? weights.hitCapPct
+      : weights.hitCapPct
+
+  // Piecewise Pre-Cap + Post-Cap EP calculation (accounts for talent Hit/Exp so overcap triggers right at the true cap!)
+  const remainingGearHitCapPct = Math.max(0, effectiveHitCapPct - talentBonuses.hitPercent)
+  const hitCapRating = remainingGearHitCapPct * FOREVER_RATING_CONVERSIONS.hitRatingPerPercent
+  const hitUnder = effectiveHitCapPct > 0 ? Math.min(totals.hitRating, hitCapRating) : 0
+  const hitOver = effectiveHitCapPct > 0 ? Math.max(0, totals.hitRating - hitCapRating) : totals.hitRating
   const hitEp = hitUnder * weights.hitPre + hitOver * weights.hitPost
 
-  const expCapRating = weights.expCapPct * FOREVER_RATING_CONVERSIONS.expertiseRatingPerPercent
-  const expUnder = expCapRating > 0 ? Math.min(totals.expRating, expCapRating) : 0
-  const expOver = expCapRating > 0 ? Math.max(0, totals.expRating - expCapRating) : totals.expRating
+  const remainingGearExpCapPct = Math.max(0, weights.expCapPct - talentBonuses.expPercent)
+  const expCapRating = remainingGearExpCapPct * FOREVER_RATING_CONVERSIONS.expertiseRatingPerPercent
+  const expUnder = weights.expCapPct > 0 ? Math.min(totals.expRating, expCapRating) : 0
+  const expOver = weights.expCapPct > 0 ? Math.max(0, totals.expRating - expCapRating) : totals.expRating
   const expEp = expUnder * weights.expPre + expOver * weights.expPost
 
   const defCapRating = weights.defCapSkill * FOREVER_RATING_CONVERSIONS.defenseRatingPerSkill
@@ -1758,18 +2098,25 @@ export function evaluateCharacterReadiness(input: {
 
   const epScore = Math.max(0, Math.round(nonCapEp + hitEp + expEp + defEp))
 
-  // Cap evaluations
-  const hitPercent = Math.round((totals.hitRating / FOREVER_RATING_CONVERSIONS.hitRatingPerPercent) * 10) / 10
-  const hitDiff = Math.round((hitPercent - weights.hitCapPct) * 10) / 10
+  // Cap evaluations (Gear + Talent = Effective Hit/Exp)
+  const gearHitPercent = Math.round((totals.hitRating / FOREVER_RATING_CONVERSIONS.hitRatingPerPercent) * 10) / 10
+  const hitPercent = Math.round((gearHitPercent + talentBonuses.hitPercent) * 10) / 10
+  const hitDiff = Math.round((hitPercent - effectiveHitCapPct) * 10) / 10
   let hitStatus: CapStatus = 'na'
-  if (weights.hitCapPct > 0) {
-    if (hitPercent < weights.hitCapPct - rules.hitMissingTolerancePct) hitStatus = 'missing'
-    else if (hitPercent > weights.hitCapPct + rules.overcapWarnTolerancePct) hitStatus = 'overcap'
+  if (effectiveHitCapPct > 0) {
+    if (hitPercent < effectiveHitCapPct - rules.hitMissingTolerancePct) hitStatus = 'missing'
+    else if (hitPercent > effectiveHitCapPct + rules.overcapWarnTolerancePct) hitStatus = 'overcap'
     else hitStatus = 'ok'
   }
+  const missingHitPct = effectiveHitCapPct > 0 ? Math.max(0, effectiveHitCapPct - hitPercent) : 0
+  const estimatedDpsLossPct =
+    missingHitPct > 0 && (weights.roleGroup === 'PHYSICAL_DPS' || weights.roleGroup === 'CASTER_DPS')
+      ? Math.round((missingHitPct / Math.max(50, 100 - missingHitPct)) * 1000) / 10
+      : 0
 
-  const expPercent =
+  const gearExpPercent =
     Math.round((totals.expRating / FOREVER_RATING_CONVERSIONS.expertiseRatingPerPercent) * 10) / 10
+  const expPercent = Math.round((gearExpPercent + talentBonuses.expPercent) * 10) / 10
   const expDiff = Math.round((expPercent - weights.expCapPct) * 10) / 10
   let expStatus: CapStatus = 'na'
   if (weights.expCapPct > 0) {
@@ -2038,16 +2385,23 @@ export function evaluateCharacterReadiness(input: {
     totals,
     hit: {
       rating: totals.hitRating,
+      gearPercent: gearHitPercent,
+      talentPercent: talentBonuses.hitPercent,
       percent: hitPercent,
-      capPercent: weights.hitCapPct,
+      capPercent: effectiveHitCapPct,
       diffPercent: hitDiff,
+      estimatedDpsLossPct,
+      talentSources: talentBonuses.hitSources,
       status: hitStatus,
     },
     expertise: {
       rating: totals.expRating,
+      gearPercent: gearExpPercent,
+      talentPercent: talentBonuses.expPercent,
       percent: expPercent,
       capPercent: weights.expCapPct,
       diffPercent: expDiff,
+      talentSources: talentBonuses.expSources,
       status: expStatus,
     },
     defense: {
@@ -2088,9 +2442,13 @@ export function toCompactReadinessBadge(row: EvaluatedReadinessRow): CompactRead
     rareCount: row.qualityCounts.rare,
     uncommonCount: row.qualityCounts.uncommon + row.qualityCounts.common,
     hitPercent: row.hit.percent,
+    hitGearPercent: row.hit.gearPercent,
+    hitTalentPercent: row.hit.talentPercent,
+    hitDpsLossPct: row.hit.estimatedDpsLossPct,
     hitCapPercent: row.hit.capPercent,
     hitStatus: row.hit.status,
     expPercent: row.expertise.percent,
+    expTalentPercent: row.expertise.talentPercent,
     expCapPercent: row.expertise.capPercent,
     expStatus: row.expertise.status,
     missingEnchantCount: row.enchants.missingCount,

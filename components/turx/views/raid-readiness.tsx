@@ -60,7 +60,7 @@ import { useToast } from '../toast'
 import { Badge, GhostButton, GoldButton, Modal, Panel, PanelTitle, SectionHeader, inputClass } from '../ui'
 
 type SubTab = 'report' | 'matrix' | 'guide'
-type MatrixRoleTab = ReadinessRoleGroup | 'RULES'
+type MatrixRoleTab = ReadinessRoleGroup | 'TALENTS' | 'RULES'
 type SortCol = 'player' | 'gear' | 'ep' | 'enchants' | 'flags' | 'status'
 type SortDir = 'asc' | 'desc'
 
@@ -465,6 +465,7 @@ export function RaidReadinessView({
     if (!data?.config || !draftConfig) return false
     return (
       JSON.stringify(data.config.weights) !== JSON.stringify(draftConfig.weights) ||
+      JSON.stringify(data.config.talentBonuses) !== JSON.stringify(draftConfig.talentBonuses) ||
       JSON.stringify(data.config.rules) !== JSON.stringify(draftConfig.rules)
     )
   }, [data?.config, draftConfig])
@@ -583,6 +584,7 @@ export function RaidReadinessView({
         headers: { 'Content-Type': 'application/json', ...authHeaders() },
         body: JSON.stringify({
           weights: draftConfig.weights,
+          talentBonuses: draftConfig.talentBonuses,
           rules: draftConfig.rules,
           note: changeNote.trim() || undefined,
         }),
@@ -827,7 +829,7 @@ export function RaidReadinessView({
   }, [selectedRow, previewSpec, data?.config])
 
   const matrixSpecsForRole = useMemo(() => {
-    if (!draftConfig || matrixTab === 'RULES') return []
+    if (!draftConfig || matrixTab === 'RULES' || matrixTab === 'TALENTS') return []
     return Object.values(draftConfig.weights)
       .filter((w) => w.roleGroup === matrixTab)
       .sort((a, b) => a.wowClass.localeCompare(b.wowClass) || a.spec.localeCompare(b.spec))
@@ -898,12 +900,16 @@ export function RaidReadinessView({
       'Rare',
       'Yeşil/Düşük',
       'Boş Slot',
-      'Hit %',
+      'Hit % (Toplam)',
+      'Gear Hit %',
+      'Talent Hit %',
       'Hit Cap %',
       'Hit Fark %',
+      'Tahmini Hit DPS Kaybı %',
       'Hit Rating',
       'Hit Durumu',
       'Expertise %',
+      'Talent Exp %',
       'Exp Cap %',
       'Exp Fark %',
       'Exp Rating',
@@ -963,11 +969,15 @@ export function RaidReadinessView({
         scanned ? r.qualityCounts.uncommon + r.qualityCounts.common : '',
         scanned ? r.emptySlotCount : '',
         scanned && r.hit.status !== 'na' ? r.hit.percent : '',
+        scanned && r.hit.status !== 'na' ? r.hit.gearPercent : '',
+        scanned && r.hit.status !== 'na' ? r.hit.talentPercent : '',
         r.hit.capPercent > 0 ? r.hit.capPercent : '',
         scanned && r.hit.status !== 'na' ? r.hit.diffPercent : '',
+        scanned && r.hit.estimatedDpsLossPct > 0 ? r.hit.estimatedDpsLossPct : '',
         scanned ? r.hit.rating : '',
         scanned ? capStatusLabel(r.hit.status) : '-',
         scanned && r.expertise.status !== 'na' ? r.expertise.percent : '',
+        scanned && r.expertise.status !== 'na' ? r.expertise.talentPercent : '',
         r.expertise.capPercent > 0 ? r.expertise.capPercent : '',
         scanned && r.expertise.status !== 'na' ? r.expertise.diffPercent : '',
         scanned ? r.expertise.rating : '',
@@ -1871,7 +1881,7 @@ export function RaidReadinessView({
             </Panel>
           )}
 
-          {/* Matrix Sub-Tabs (4 Roles + Rules) */}
+          {/* Matrix Sub-Tabs (4 Roles + Talent Bonuses + Rules) */}
           <div className="flex flex-wrap gap-1.5">
             {(
               [
@@ -1879,6 +1889,7 @@ export function RaidReadinessView({
                 ['CASTER_DPS', 'Caster DPS (9)'],
                 ['HEALER', 'Healer (5)'],
                 ['TANK', 'Tank (3)'],
+                ['TALENTS', `Talent Bonusları (${draftConfig.talentBonuses?.length ?? 0})`],
                 ['RULES', 'Genel Raid Kuralları & Eşikler'],
               ] as const
             ).map(([tabKey, label]) => (
@@ -1898,8 +1909,132 @@ export function RaidReadinessView({
             ))}
           </div>
 
-          {/* Role Weight Table */}
-          {matrixTab !== 'RULES' ? (
+          {/* Role Weight Table / Talent Bonuses / Rules */}
+          {matrixTab === 'TALENTS' ? (
+            <Panel className="overflow-hidden p-0">
+              <div className="border-b border-border/60 bg-[#06101d] px-4 py-2.5 text-[11px] text-muted-foreground">
+                <strong className="text-foreground">Talent Kaynaklı Gizli Hit &amp; Expertise Bonusları</strong> · Armory
+                karakter ekranında görünmeyen pasif talentlar (ör. Druid <em>Nature&apos;s Reach</em>, Warlock{' '}
+                <em>Suppression</em>, Mage/Paladin/Rogue <em>Precision</em>) aktif talent ağacından okunup Ekipman
+                Hit/Exp değerine çift sayma olmadan eklenir. Hotfix gelirse buradan canlı güncelleyebilirsin.
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[780px] border-collapse text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-border/70 bg-[#071422] text-[10px] font-bold tracking-wider text-muted-foreground uppercase">
+                      <th className="px-3 py-2.5">Sınıf</th>
+                      <th className="px-3 py-2.5">Talent</th>
+                      <th className="px-3 py-2.5">Tür</th>
+                      <th className="px-2 py-2.5 text-center">Rank Başı %</th>
+                      <th className="px-2 py-2.5 text-center">Maks. Rank</th>
+                      <th className="px-2 py-2.5 text-center">Maks. Bonus</th>
+                      <th className="px-2 py-2.5 text-center">Aktif</th>
+                      <th className="px-3 py-2.5">Not</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border/40">
+                    {(draftConfig.talentBonuses || []).map((tb, idx) => {
+                      const kindLabel =
+                        tb.kind === 'hit_all'
+                          ? 'Genel Hit'
+                          : tb.kind === 'hit_spell'
+                            ? 'Spell Hit'
+                            : tb.kind === 'hit_physical'
+                              ? 'Fiziksel Hit'
+                              : 'Expertise'
+                      return (
+                        <tr key={tb.id} className="bg-[#091626]/60 hover:bg-[#0d1f35]">
+                          <td className="px-3 py-2 font-semibold whitespace-nowrap">
+                            <span style={{ color: CLASS_COLORS[tb.wowClass] }}>{tb.wowClass}</span>
+                          </td>
+                          <td className="px-3 py-2 font-semibold text-foreground whitespace-nowrap">
+                            {tb.talentName}
+                            {tb.treeName && (
+                              <span className="ml-1.5 text-[10px] font-normal text-muted-foreground">
+                                ({tb.treeName})
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-3 py-2">
+                            <span className="rounded border border-cyan-500/35 bg-cyan-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-cyan-200">
+                              {kindLabel}
+                            </span>
+                          </td>
+                          <td className="px-2 py-1.5 text-center">
+                            {isOfficer ? (
+                              <input
+                                type="number"
+                                step={0.5}
+                                min={0}
+                                max={10}
+                                value={tb.perRankPct}
+                                onChange={(e) => {
+                                  const v = Math.max(0, Number(e.target.value) || 0)
+                                  setDraftConfig((prev) => {
+                                    if (!prev) return prev
+                                    const next = [...prev.talentBonuses]
+                                    next[idx] = { ...next[idx], perRankPct: v }
+                                    return { ...prev, talentBonuses: next }
+                                  })
+                                }}
+                                className="w-16 rounded border border-border/70 bg-[#050d18] px-1.5 py-1 text-center font-mono text-[11px] text-foreground focus:border-gold focus:outline-none"
+                              />
+                            ) : (
+                              <span className="font-mono text-[11px]">%{tb.perRankPct}</span>
+                            )}
+                          </td>
+                          <td className="px-2 py-1.5 text-center">
+                            {isOfficer ? (
+                              <input
+                                type="number"
+                                step={1}
+                                min={1}
+                                max={10}
+                                value={tb.maxRank}
+                                onChange={(e) => {
+                                  const v = Math.max(1, Math.round(Number(e.target.value) || 1))
+                                  setDraftConfig((prev) => {
+                                    if (!prev) return prev
+                                    const next = [...prev.talentBonuses]
+                                    next[idx] = { ...next[idx], maxRank: v }
+                                    return { ...prev, talentBonuses: next }
+                                  })
+                                }}
+                                className="w-14 rounded border border-border/70 bg-[#050d18] px-1.5 py-1 text-center font-mono text-[11px] text-foreground focus:border-gold focus:outline-none"
+                              />
+                            ) : (
+                              <span className="font-mono text-[11px]">{tb.maxRank}</span>
+                            )}
+                          </td>
+                          <td className="px-2 py-2 text-center font-mono text-[11px] font-bold text-emerald-300">
+                            +%{Math.round(tb.perRankPct * tb.maxRank * 10) / 10}
+                          </td>
+                          <td className="px-2 py-2 text-center">
+                            <input
+                              type="checkbox"
+                              disabled={!isOfficer}
+                              checked={tb.enabled}
+                              onChange={(e) => {
+                                const checked = e.target.checked
+                                setDraftConfig((prev) => {
+                                  if (!prev) return prev
+                                  const next = [...prev.talentBonuses]
+                                  next[idx] = { ...next[idx], enabled: checked }
+                                  return { ...prev, talentBonuses: next }
+                                })
+                              }}
+                              className="accent-gold"
+                            />
+                          </td>
+                          <td className="max-w-[260px] px-3 py-2 text-[11px] text-muted-foreground">{tb.note}</td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </Panel>
+          ) : matrixTab !== 'RULES' ? (
             <Panel className="overflow-hidden p-0">
               <div className="border-b border-border/60 bg-[#06101d] px-4 py-2.5 text-[11px] text-muted-foreground">
                 <strong className="text-foreground">{ROLE_GROUP_LABELS[matrixTab]}</strong> ·{' '}
@@ -2437,6 +2572,51 @@ export function RaidReadinessView({
                     />
                   </label>
 
+                  <div className="space-y-1 text-xs">
+                    <span className="text-muted-foreground">Boss Spell Hit Cap (%17 / %18)</span>
+                    <div className="flex items-center gap-1.5">
+                      {([17, 18] as const).map((capVal) => {
+                        const active = (draftConfig.rules.spellHitCapPct ?? 17) === capVal
+                        return (
+                          <button
+                            key={capVal}
+                            type="button"
+                            disabled={!isOfficer}
+                            onClick={() => {
+                              setDraftConfig((prev) => {
+                                if (!prev) return prev
+                                const nextWeights = { ...prev.weights }
+                                for (const [k, w] of Object.entries(nextWeights)) {
+                                  if (w.roleGroup === 'CASTER_DPS') {
+                                    nextWeights[k] = { ...w, hitCapPct: capVal }
+                                  }
+                                }
+                                return {
+                                  ...prev,
+                                  weights: nextWeights,
+                                  rules: { ...prev.rules, spellHitCapPct: capVal },
+                                }
+                              })
+                              toast({
+                                title: `Spell Hit Cap %${capVal} olarak ayarlandı`,
+                                description: 'Tüm Caster DPS spec tavanları güncellendi (Kaydetmeyi unutma).',
+                              })
+                            }}
+                            className={cn(
+                              'flex-1 rounded-lg border px-3 py-1.5 font-mono text-xs font-bold transition',
+                              isOfficer ? 'cursor-pointer' : 'cursor-default opacity-75',
+                              active
+                                ? 'border-cyan-400/70 bg-cyan-500/20 text-cyan-200'
+                                : 'border-border/70 bg-[#050d18] text-muted-foreground hover:text-foreground',
+                            )}
+                          >
+                            %{capVal}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+
                   <label className="space-y-1 text-xs">
                     <span className="text-muted-foreground">Expertise Eksik Toleransı (%)</span>
                     <input
@@ -2590,6 +2770,13 @@ export function RaidReadinessView({
                         Int, Crit, Haste)
                       </li>
                     </ul>
+                    <p className="mt-1.5 text-[11px] text-cyan-200/90">
+                      ✓ <strong>Talent Kaynaklı Gizli Hit / Expertise:</strong> Armory karakter ekranında görünmeyen
+                      pasif talentlar (ör. Druid <em>Nature&apos;s Reach +%4</em>, Warlock <em>Suppression +%5</em>,
+                      Mage/Paladin/Rogue <em>Precision</em>) aktif talent ağacından okunur ve{' '}
+                      <code className="font-mono text-foreground">Ekipman + Talent = Efektif Hit</code> şeklinde çift
+                      sayma olmadan eklenir. Eksik Hit için tahmini DPS kaybı da detay panelinde gösterilir.
+                    </p>
                   </div>
 
                   <div className="rounded-lg border border-purple-500/30 bg-purple-500/[0.05] p-3">
@@ -2812,15 +2999,38 @@ export function RaidReadinessView({
               </div>
 
               <div className="rounded-lg border border-border/60 bg-[#071422] p-3">
-                <p className="text-[10px] text-muted-foreground uppercase">Hit Cap</p>
+                <p className="text-[10px] text-muted-foreground uppercase">Hit Cap (Ekipman + Talent)</p>
                 <p className={cn('mt-0.5 font-mono text-lg font-bold', capToneClass(displayedDetailRow.hit.status))}>
                   {displayedDetailRow.hit.status === 'na'
                     ? '—'
                     : `%${displayedDetailRow.hit.percent.toFixed(1)} / %${displayedDetailRow.hit.capPercent}`}
                 </p>
-                <p className="text-[10px] text-muted-foreground">
-                  Rating: {displayedDetailRow.hit.rating}
-                </p>
+                {displayedDetailRow.hit.status !== 'na' ? (
+                  <div className="mt-0.5 space-y-0.5 text-[10px] text-muted-foreground">
+                    <p>
+                      {(displayedDetailRow.hit.talentPercent ?? 0) > 0 ? (
+                        <>
+                          Ekipman <strong className="text-foreground">%{displayedDetailRow.hit.gearPercent.toFixed(1)}</strong>{' '}
+                          + Talent <strong className="text-cyan-300">+%{displayedDetailRow.hit.talentPercent.toFixed(1)}</strong>
+                          {displayedDetailRow.hit.talentSources?.length > 0 && (
+                            <span className="text-muted-foreground/80">
+                              {' '}({displayedDetailRow.hit.talentSources.map((s) => `${s.name} ${s.rank}`).join(', ')})
+                            </span>
+                          )}
+                        </>
+                      ) : (
+                        <>Rating: {displayedDetailRow.hit.rating}</>
+                      )}
+                    </p>
+                    {(displayedDetailRow.hit.estimatedDpsLossPct ?? 0) > 0 && (
+                      <p className="font-semibold text-rose-300/95">
+                        ~%{displayedDetailRow.hit.estimatedDpsLossPct.toFixed(1)} tahmini DPS kaybı
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-[10px] text-muted-foreground">Rating: {displayedDetailRow.hit.rating}</p>
+                )}
               </div>
 
               <div className="rounded-lg border border-border/60 bg-[#071422] p-3">
@@ -2833,7 +3043,9 @@ export function RaidReadinessView({
                       : '—'}
                 </p>
                 <p className="text-[10px] text-muted-foreground">
-                  Crit Rating: {displayedDetailRow.totals.critRating} · Haste: {displayedDetailRow.totals.hasteRating}
+                  {(displayedDetailRow.expertise.talentPercent ?? 0) > 0
+                    ? `Exp: %${displayedDetailRow.expertise.gearPercent.toFixed(1)} Gear + %${displayedDetailRow.expertise.talentPercent.toFixed(1)} Talent`
+                    : `Crit Rating: ${displayedDetailRow.totals.critRating} · Haste: ${displayedDetailRow.totals.hasteRating}`}
                 </p>
               </div>
 

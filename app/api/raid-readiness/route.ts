@@ -13,6 +13,7 @@ import {
   type ReadinessRoleGroup,
   type ReadinessRules,
   type SpecStatWeights,
+  type TalentBonusRule,
 } from '@/lib/raid-readiness'
 import { canAccessAdminPanel, isGuildMasterEmail } from '@/lib/turx-identity'
 import {
@@ -633,6 +634,7 @@ export async function PUT(request: Request) {
 
     const body = (await request.json().catch(() => ({}))) as {
       weights?: Record<string, Partial<SpecStatWeights>>
+      talentBonuses?: Partial<TalentBonusRule>[]
       rules?: Partial<ReadinessRules>
       note?: string
     }
@@ -659,6 +661,9 @@ export async function PUT(request: Request) {
       const nextConfig: ReadinessConfig = normalizeReadinessConfig({
         ...current.config,
         weights: mergedWeights,
+        talentBonuses: Array.isArray(body.talentBonuses)
+          ? (body.talentBonuses as TalentBonusRule[])
+          : current.config.talentBonuses,
         rules: body.rules ? { ...current.config.rules, ...body.rules } : current.config.rules,
         updatedAt: nowIso,
         updatedBy: caller.username,

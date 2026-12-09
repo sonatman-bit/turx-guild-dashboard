@@ -258,25 +258,39 @@ export function ReadinessEpPill({
 
               {/* Hit & Exp */}
               {badge.hitStatus !== 'na' && (
-                <div className="flex items-center justify-between text-[11px]">
-                  <span className="text-muted-foreground">Hit Cap:</span>
-                  <span
-                    className={cn(
-                      'font-mono font-semibold',
-                      badge.hitStatus === 'ok'
-                        ? 'text-emerald-300'
+                <div className="space-y-0.5 text-[11px]">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-muted-foreground">Hit Cap:</span>
+                    <span
+                      className={cn(
+                        'font-mono font-semibold',
+                        badge.hitStatus === 'ok'
+                          ? 'text-emerald-300'
+                          : badge.hitStatus === 'overcap'
+                            ? 'text-amber-300'
+                            : 'text-rose-300',
+                      )}
+                    >
+                      %{badge.hitPercent.toFixed(1)} / %{badge.hitCapPercent}{' '}
+                      {badge.hitStatus === 'ok'
+                        ? '(Tamam)'
                         : badge.hitStatus === 'overcap'
-                          ? 'text-amber-300'
-                          : 'text-rose-300',
-                    )}
-                  >
-                    %{badge.hitPercent.toFixed(1)} / %{badge.hitCapPercent}{' '}
-                    {badge.hitStatus === 'ok'
-                      ? '(Tamam)'
-                      : badge.hitStatus === 'overcap'
-                        ? '(Overcap)'
-                        : '(Eksik)'}
-                  </span>
+                          ? '(Overcap)'
+                          : '(Eksik)'}
+                    </span>
+                  </div>
+                  {((badge.hitTalentPercent ?? 0) > 0 || (badge.hitDpsLossPct ?? 0) > 0) && (
+                    <div className="flex items-center justify-end gap-1.5 font-mono text-[9.5px] text-muted-foreground">
+                      {(badge.hitTalentPercent ?? 0) > 0 && (
+                        <span className="text-cyan-300">
+                          %{(badge.hitGearPercent ?? 0).toFixed(1)} Gear + %{badge.hitTalentPercent!.toFixed(1)} Talent
+                        </span>
+                      )}
+                      {(badge.hitDpsLossPct ?? 0) > 0 && (
+                        <span className="text-rose-300/90">~%{badge.hitDpsLossPct!.toFixed(1)} DPS kaybı</span>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
 

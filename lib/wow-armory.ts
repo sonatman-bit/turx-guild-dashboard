@@ -97,7 +97,7 @@ type ArmorySpecTree = {
   name?: string
   active?: boolean
   spentPoints?: number
-  talents?: Array<{ name?: string; rank?: number } | null>
+  talents?: Array<{ name?: string; rank?: number; description?: string } | null>
 }
 
 function mapArmorySpecTree(
@@ -1183,6 +1183,21 @@ export function parseForeverCharacterReadiness(
         ? formatCharacterFullName(character.name, character.surname)
         : formatCharacterFullName(fallback.firstName, fallback.lastName)
 
+    const talents: NonNullable<StoredReadinessSnapshot['talents']> = []
+    for (const tree of character.specs || []) {
+      if (!tree || tree.active === false || !Array.isArray(tree.talents)) continue
+      const treeName = (tree.name || '').trim()
+      for (const t of tree.talents) {
+        const rank = typeof t?.rank === 'number' ? t.rank : 0
+        const tName = typeof t?.name === 'string' ? t.name.trim() : ''
+        if (rank <= 0 || !tName) continue
+        const desc = typeof t?.description === 'string' && t.description.trim()
+          ? t.description.trim().slice(0, 260)
+          : undefined
+        talents.push({ tree: treeName, name: tName, rank, description: desc })
+      }
+    }
+
     return {
       slug,
       characterName: displayName,
@@ -1198,6 +1213,7 @@ export function parseForeverCharacterReadiness(
       inTurxGuild: isTurxGuildMatch(guildName, guildSlug),
       gear,
       activeSetBonuses,
+      talents,
       statSummary: extractStatSummary(character.stats),
     }
   } catch {
@@ -1227,6 +1243,7 @@ export async function loadArmoryReadinessProfile(
     inTurxGuild: false,
     gear: {},
     activeSetBonuses: [],
+    talents: [],
     statSummary: {
       health: null,
       mana: null,

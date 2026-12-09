@@ -1,4 +1,9 @@
 import type { WowClass } from '@/lib/guild-data'
+import {
+  doesEffectScopeMatchRole,
+  enrichArmoryItemWithForeverDb,
+  type ForeverCachedItem,
+} from '@/lib/forever-item-db'
 import { CLASS_SPECS } from '@/lib/wow-specs'
 
 export type ReadinessRoleGroup = 'PHYSICAL_DPS' | 'CASTER_DPS' | 'HEALER' | 'TANK'
@@ -284,9 +289,16 @@ export type GearItemStats = {
   sp?: number
   heal?: number
   mp5?: number
+  spellPen?: number
   hitRating?: number
+  meleeHitRating?: number
+  spellHitRating?: number
   critRating?: number
+  meleeCritRating?: number
+  spellCritRating?: number
   hasteRating?: number
+  meleeHasteRating?: number
+  spellHasteRating?: number
   expRating?: number
   defRating?: number
   avoidRating?: number
@@ -307,6 +319,7 @@ export type ParsedArmoryGearItem = {
   armor: number
   weaponDps: number | null
   hasSpecialEffect?: boolean
+  specialEffectLines?: string[]
   permanentEnchants: string[]
   temporaryEnchants: string[]
   stats: GearItemStats
@@ -355,6 +368,8 @@ export type StoredReadinessSnapshot = {
 export type StoredRaidReadinessState = {
   config: ReadinessConfig
   snapshots: Record<string, StoredReadinessSnapshot> // username.toLowerCase() -> snapshot
+  /** Persistent foreverchanges.pro item DB cache keyed by Blizzard itemId */
+  itemCache?: Record<string, ForeverCachedItem>
   lastFullScanAt: string | null
   lastFullScanBy: string | null
   lastFullScanSource: 'manual' | 'cron' | null
@@ -384,6 +399,10 @@ export type EvaluatedSlotDetail = {
   slotLabel: string
   item: ParsedArmoryGearItem | null
   epContribution: number
+  effectBonusEp?: number
+  effectBadge?: string | null
+  isUtilityWarning?: boolean
+  enrichedFromForeverDb?: boolean
   enchantRequired: boolean
   hasPermanentEnchant: boolean
   enchantText: string | null
@@ -525,11 +544,11 @@ export function specWeightKey(wowClass: WowClass, spec: string): string {
 function makeWeight(
   partial: Partial<SpecStatWeights> & Pick<SpecStatWeights, 'wowClass' | 'spec' | 'roleGroup' | 'note'>,
 ): SpecStatWeights {
-  // Phase 1 Full BiS EP ceilings (calibrated against live WoW: Forever Lv60 Armory gear, incl. Weapon DPS & Trinket/Relic effects)
+  // Phase 1 Full BiS EP ceilings (v7: calibrated against WoW: Forever consensus weights & foreverchanges.pro full item DB)
   const defaultThresholdsByRole: Record<ReadinessRoleGroup, RoleEpThresholds> = {
-    PHYSICAL_DPS: { readyMinEp: 1600, warnMinEp: 1120 },
-    CASTER_DPS: { readyMinEp: 550, warnMinEp: 385 },
-    HEALER: { readyMinEp: 950, warnMinEp: 665 },
+    PHYSICAL_DPS: { readyMinEp: 2200, warnMinEp: 1540 },
+    CASTER_DPS: { readyMinEp: 900, warnMinEp: 630 },
+    HEALER: { readyMinEp: 1200, warnMinEp: 840 },
     TANK: { readyMinEp: 1900, warnMinEp: 1330 },
   }
   const roleDef = defaultThresholdsByRole[partial.roleGroup]
@@ -570,7 +589,7 @@ function makeWeight(
 
 export function createDefaultSpecWeights(): Record<string, SpecStatWeights> {
   const list: SpecStatWeights[] = [
-    // === 1. FİZİKSEL DPS (11 Spec) — Baz: 1 AP = 1.00 ===
+    // === 1. FİZİKSEL DPS (11 Spec) — Baz: 1 AP = 1.00 (WoW: Forever v7 Çoklu Kaynak Konsensüsü) ===
     makeWeight({
       wowClass: 'Warrior',
       spec: 'Arms',
@@ -580,13 +599,15 @@ export function createDefaultSpecWeights(): Record<string, SpecStatWeights> {
       ap: 1.0,
       hitPre: 2.5,
       hitPost: 0.2,
-      crit: 1.85,
+      crit: 1.9,
       expPre: 2.1,
       expPost: 0.15,
-      haste: 1.15,
+      haste: 1.1,
       hitCapPct: 8,
       expCapPct: 6.5,
-      note: 'Silah hasarı + %8 Hit & %6.5 Exp sonrası Str/Crit',
+      readyMinEp: 2200,
+      warnMinEp: 1540,
+      note: '2H Silah hasarı + %8 Hit & %6.5 Exp sonrası Str > Crit > Haste',
     }),
     makeWeight({
       wowClass: 'Warrior',
@@ -600,10 +621,12 @@ export function createDefaultSpecWeights(): Record<string, SpecStatWeights> {
       crit: 1.95,
       expPre: 2.45,
       expPost: 0.15,
-      haste: 1.55,
+      haste: 1.2,
       hitCapPct: 8,
       expCapPct: 6.5,
-      note: '%8 sonrası Hit beyaz vuruşlarda değerini korur (~1.15)',
+      readyMinEp: 2400,
+      warnMinEp: 1680,
+      note: 'DW + Flurry için Str > Crit > Haste; %8 sonrası Hit beyaz vuruşta değerini korur',
     }),
     makeWeight({
       wowClass: 'Paladin',
@@ -612,108 +635,118 @@ export function createDefaultSpecWeights(): Record<string, SpecStatWeights> {
       schools: ['holy'],
       str: 2.25,
       agi: 1.2,
-      int: 0.45,
+      int: 0.5,
       ap: 1.0,
-      sp: 0.65,
+      sp: 0.85,
       hitPre: 2.5,
       hitPost: 0.2,
-      crit: 1.75,
+      crit: 1.8,
       expPre: 2.15,
       expPost: 0.15,
-      haste: 1.25,
+      haste: 1.15,
       hitCapPct: 8,
       expCapPct: 6.5,
-      readyMinEp: 1350,
-      warnMinEp: 945,
-      note: 'Holy Strike & Seal sinerjisi (Str + SP · Hibrit plaka ölçeği)',
+      readyMinEp: 1950,
+      warnMinEp: 1365,
+      note: 'Forever Holy Strike & Seal hibrit SP ölçeklemesi (Str + SP + Crit)',
     }),
     makeWeight({
       wowClass: 'Hunter',
       spec: 'Beast Mastery',
       roleGroup: 'PHYSICAL_DPS',
       str: 0.05,
-      agi: 2.45,
-      int: 0.9,
+      agi: 2.5,
+      int: 1.0,
       ap: 1.0,
       hitPre: 2.5,
       hitPost: 0.0,
-      crit: 1.7,
+      crit: 1.95,
       expPre: 0.0,
       expPost: 0.0,
-      haste: 1.6,
+      haste: 1.25,
       hitCapPct: 8,
       expCapPct: 0,
-      note: 'Ranged saldırılarda Exp gerekmez; Agi/AP pet ölçekler',
+      readyMinEp: 2150,
+      warnMinEp: 1505,
+      note: 'Forever pet %100 Crit miras alır + Careful Aim (Agi > Crit > Int > Haste)',
     }),
     makeWeight({
       wowClass: 'Hunter',
       spec: 'Marksmanship',
       roleGroup: 'PHYSICAL_DPS',
       str: 0.05,
-      agi: 2.55,
-      int: 1.05,
+      agi: 2.6,
+      int: 1.15,
       ap: 1.0,
       hitPre: 2.55,
       hitPost: 0.0,
-      crit: 1.9,
+      crit: 2.0,
       expPre: 0.0,
       expPost: 0.0,
-      haste: 1.4,
+      haste: 1.2,
       hitCapPct: 8,
       expCapPct: 0,
-      note: 'Careful Aim ile Int → AP kazanımı',
+      readyMinEp: 2250,
+      warnMinEp: 1575,
+      note: 'Careful Aim (Int → AP) + yüksek Agi & Crit ölçeklemesi',
     }),
     makeWeight({
       wowClass: 'Hunter',
       spec: 'Survival',
       roleGroup: 'PHYSICAL_DPS',
-      str: 0.75,
+      str: 0.7,
       agi: 2.7,
-      int: 0.85,
+      int: 1.0,
       ap: 1.0,
       hitPre: 2.5,
       hitPost: 0.1,
-      crit: 1.95,
+      crit: 2.0,
       expPre: 1.6,
       expPost: 0.0,
-      haste: 1.3,
+      haste: 1.2,
       hitCapPct: 8,
       expCapPct: 6.5,
-      note: 'Melee/hibrit rotasyonda Agi ve Exp öne çıkar',
+      readyMinEp: 2250,
+      warnMinEp: 1575,
+      note: 'Yüksek Agi & Crit + hibrit/melee rotasyonda Exp',
     }),
     makeWeight({
       wowClass: 'Rogue',
       spec: 'Assassination',
       roleGroup: 'PHYSICAL_DPS',
       str: 1.05,
-      agi: 2.05,
+      agi: 2.1,
       ap: 1.0,
       hitPre: 2.75,
       hitPost: 0.95,
-      crit: 1.8,
+      crit: 1.85,
       expPre: 2.4,
       expPost: 0.15,
-      haste: 1.65,
+      haste: 1.35,
       hitCapPct: 8,
       expCapPct: 6.5,
-      note: 'Poison + Seal Fate → Hit, Crit ve Haste',
+      readyMinEp: 2150,
+      warnMinEp: 1505,
+      note: 'Hit & Exp sonrası Agi > Crit > AP > Haste',
     }),
     makeWeight({
       wowClass: 'Rogue',
       spec: 'Combat',
       roleGroup: 'PHYSICAL_DPS',
       str: 1.1,
-      agi: 2.0,
+      agi: 2.05,
       ap: 1.0,
       hitPre: 2.8,
       hitPost: 1.1,
-      crit: 1.55,
+      crit: 1.75,
       expPre: 2.5,
       expPost: 0.15,
-      haste: 1.7,
+      haste: 1.35,
       hitCapPct: 8,
       expCapPct: 6.5,
-      note: 'Sürekli beyaz vuruş → Hit, Exp ve Haste',
+      readyMinEp: 2150,
+      warnMinEp: 1505,
+      note: 'Hit & Exp (%8/%6.5) sonrası Agi > Crit > Haste',
     }),
     makeWeight({
       wowClass: 'Rogue',
@@ -724,13 +757,15 @@ export function createDefaultSpecWeights(): Record<string, SpecStatWeights> {
       ap: 1.0,
       hitPre: 2.6,
       hitPost: 0.8,
-      crit: 1.7,
+      crit: 1.8,
       expPre: 2.35,
       expPost: 0.15,
-      haste: 1.45,
+      haste: 1.25,
       hitCapPct: 8,
       expCapPct: 6.5,
-      note: 'Yüksek %Agi çarpanı ile Agi zirvede',
+      readyMinEp: 2150,
+      warnMinEp: 1505,
+      note: 'Yüksek %Agi çarpanı ile Agi > Crit > Haste',
     }),
     makeWeight({
       wowClass: 'Shaman',
@@ -739,42 +774,42 @@ export function createDefaultSpecWeights(): Record<string, SpecStatWeights> {
       schools: ['nature', 'fire', 'frost'],
       str: 2.05,
       agi: 1.75,
-      int: 1.15,
+      int: 1.25,
       ap: 1.0,
       sp: 0.75,
       hitPre: 2.65,
       hitPost: 0.9,
-      crit: 1.75,
+      crit: 1.8,
       expPre: 2.35,
       expPost: 0.15,
-      haste: 1.6,
+      haste: 1.25,
       hitCapPct: 8,
       expCapPct: 6.5,
-      readyMinEp: 1350,
-      warnMinEp: 945,
-      note: 'Mental Dexterity (Int) + Maelstrom sinerjisi (Hibrit mail ölçeği)',
+      readyMinEp: 2200,
+      warnMinEp: 1540,
+      note: 'Forever Mental Dexterity (Int → AP/SP) + Str/Agi/Crit (Flurry)',
     }),
     makeWeight({
       wowClass: 'Druid',
       spec: 'Feral DPS',
       roleGroup: 'PHYSICAL_DPS',
       str: 2.35,
-      agi: 2.25,
+      agi: 2.35,
       ap: 1.0,
       hitPre: 2.45,
       hitPost: 0.1,
-      crit: 1.8,
+      crit: 1.85,
       expPre: 2.3,
       expPost: 0.1,
-      haste: 1.25,
+      haste: 1.15,
       hitCapPct: 8,
       expCapPct: 6.5,
-      readyMinEp: 1350,
-      warnMinEp: 945,
-      note: 'Heart of the Wild Str ve Agi değerini büyütür (Feral ölçeği)',
+      readyMinEp: 2250,
+      warnMinEp: 1575,
+      note: 'Cat Formda Agi = Str + Crit > Haste (Nature\'s Reach +%4 Hit otomatik)',
     }),
 
-    // === 2. CASTER DPS (9 Spec) — Baz: 1 SP = 1.00 (Gerçek Boss Spell Hit Cap = %17; talentlar ayrıca okunur!) ===
+    // === 2. CASTER DPS (9 Spec) — Baz: 1 SP = 1.00 (Forever v7: DoT Crit, Crit > Haste, Gerçek %17 Spell Hit Cap) ===
     makeWeight({
       wowClass: 'Mage',
       spec: 'Arcane',
@@ -783,12 +818,14 @@ export function createDefaultSpecWeights(): Record<string, SpecStatWeights> {
       sp: 1.0,
       hitPre: 1.35,
       hitPost: 0.0,
-      crit: 0.7,
-      haste: 1.05,
-      int: 0.5,
+      crit: 0.82,
+      haste: 0.72,
+      int: 0.55,
       spirit: 0.25,
       hitCapPct: 17,
-      note: 'Mana havuzu (Int) ve Haste kritik · Precision/Arcane Focus otomatik eklenir',
+      readyMinEp: 950,
+      warnMinEp: 665,
+      note: 'SP + Crit > Haste + güçlü Int ölçeklemesi · Precision/Arcane Focus otomatik',
     }),
     makeWeight({
       wowClass: 'Mage',
@@ -798,12 +835,14 @@ export function createDefaultSpecWeights(): Record<string, SpecStatWeights> {
       sp: 1.0,
       hitPre: 1.35,
       hitPost: 0.0,
-      crit: 0.9,
-      haste: 0.85,
+      crit: 0.95,
+      haste: 0.68,
       int: 0.35,
       spirit: 0.15,
       hitCapPct: 17,
-      note: 'Ignite nedeniyle Crit en yüksek ikincil stat · Precision otomatik eklenir',
+      readyMinEp: 900,
+      warnMinEp: 630,
+      note: 'Hot Streak + Ignite + Master of Elements → Crit zirvede > Haste',
     }),
     makeWeight({
       wowClass: 'Mage',
@@ -811,14 +850,16 @@ export function createDefaultSpecWeights(): Record<string, SpecStatWeights> {
       roleGroup: 'CASTER_DPS',
       schools: ['frost'],
       sp: 1.0,
-      hitPre: 1.3,
+      hitPre: 1.35,
       hitPost: 0.0,
-      crit: 0.75,
-      haste: 0.9,
+      crit: 0.88,
+      haste: 0.7,
       int: 0.35,
       spirit: 0.15,
       hitCapPct: 17,
-      note: 'Precision (+%6) otomatik eklenir · dengeli SP → Hit → Haste',
+      readyMinEp: 900,
+      warnMinEp: 630,
+      note: 'Ice Shards (%200 crit) → Crit > Haste · Precision (+%6) otomatik',
     }),
     makeWeight({
       wowClass: 'Warlock',
@@ -828,13 +869,15 @@ export function createDefaultSpecWeights(): Record<string, SpecStatWeights> {
       sp: 1.0,
       hitPre: 1.35,
       hitPost: 0.0,
-      crit: 0.55,
-      haste: 0.95,
-      int: 0.25,
-      spirit: 0.05,
+      crit: 0.85,
+      haste: 0.5,
+      int: 0.3,
+      spirit: 0.1,
       stam: 0.2,
       hitCapPct: 17,
-      note: 'Suppression (+%5) talentı Armory üzerinden otomatik eklenir',
+      readyMinEp: 900,
+      warnMinEp: 630,
+      note: 'Forever Pandemic: DoT/Wrack %200 critleyebilir (Crit > Haste) · Suppression otomatik',
     }),
     makeWeight({
       wowClass: 'Warlock',
@@ -842,15 +885,17 @@ export function createDefaultSpecWeights(): Record<string, SpecStatWeights> {
       roleGroup: 'CASTER_DPS',
       schools: ['shadow', 'fire'],
       sp: 1.0,
-      hitPre: 1.3,
+      hitPre: 1.35,
       hitPost: 0.0,
-      crit: 0.65,
-      haste: 0.85,
-      int: 0.3,
-      spirit: 0.05,
+      crit: 0.85,
+      haste: 0.65,
+      int: 0.35,
+      spirit: 0.1,
       stam: 0.35,
       hitCapPct: 17,
-      note: 'Pet ölçeklemesi için Stam/Int katkısı yüksek · Suppression otomatik eklenir',
+      readyMinEp: 950,
+      warnMinEp: 665,
+      note: 'Forever pet Hit/SP/Crit miras alır (Crit > Haste) + Soul Link Stam',
     }),
     makeWeight({
       wowClass: 'Warlock',
@@ -860,13 +905,15 @@ export function createDefaultSpecWeights(): Record<string, SpecStatWeights> {
       sp: 1.0,
       hitPre: 1.4,
       hitPost: 0.0,
-      crit: 0.88,
-      haste: 0.95,
+      crit: 0.92,
+      haste: 0.72,
       int: 0.3,
-      spirit: 0.05,
+      spirit: 0.08,
       stam: 0.15,
       hitCapPct: 17,
-      note: 'Ruin ile Crit ve Haste çok güçlü · Suppression otomatik eklenir',
+      readyMinEp: 950,
+      warnMinEp: 665,
+      note: 'Ruin (%200 crit) ile Crit zirvede > Haste · Suppression otomatik',
     }),
     makeWeight({
       wowClass: 'Priest',
@@ -876,12 +923,14 @@ export function createDefaultSpecWeights(): Record<string, SpecStatWeights> {
       sp: 1.0,
       hitPre: 1.35,
       hitPost: 0.0,
-      crit: 0.58,
-      haste: 0.9,
-      int: 0.3,
+      crit: 0.88,
+      haste: 0.5,
+      int: 0.35,
       spirit: 0.25,
       hitCapPct: 17,
-      note: 'Shadow Focus talentı Armory üzerinden otomatik eklenir',
+      readyMinEp: 900,
+      warnMinEp: 630,
+      note: 'Forever Shadowform: DoT\'lar %200 critleyebilir (Crit > Haste) · Shadow Focus otomatik',
     }),
     makeWeight({
       wowClass: 'Shaman',
@@ -892,11 +941,13 @@ export function createDefaultSpecWeights(): Record<string, SpecStatWeights> {
       hitPre: 1.4,
       hitPost: 0.0,
       crit: 0.88,
-      haste: 0.95,
+      haste: 0.9,
       int: 0.35,
       spirit: 0.1,
       hitCapPct: 17,
-      note: 'Elemental Precision / Nature\'s Guidance otomatik eklenir',
+      readyMinEp: 900,
+      warnMinEp: 630,
+      note: 'LB/CL spamda Haste ≈ Crit (Elemental Fury) · talent Hit otomatik',
     }),
     makeWeight({
       wowClass: 'Druid',
@@ -907,26 +958,30 @@ export function createDefaultSpecWeights(): Record<string, SpecStatWeights> {
       hitPre: 1.35,
       hitPost: 0.0,
       crit: 0.85,
-      haste: 0.9,
+      haste: 0.7,
       int: 0.38,
       spirit: 0.2,
       hitCapPct: 17,
-      note: 'Nature\'s Reach (+%4) talentı Armory üzerinden otomatik eklenir',
+      readyMinEp: 900,
+      warnMinEp: 630,
+      note: 'SP + Crit > Haste · Nature\'s Reach (+%4) talentı otomatik',
     }),
 
-    // === 3. HEALER (5 Spec) — Baz: 1 Heal/SP = 1.00 ===
+    // === 3. HEALER (5 Spec) — Baz: 1 Heal = 1.00 (Forever v7: Çift Sayma Yok, HoT Crit & Divine Aegis) ===
     makeWeight({
       wowClass: 'Paladin',
       spec: 'Holy',
       roleGroup: 'HEALER',
       heal: 1.0,
       sp: 0.95,
-      int: 0.85,
-      mp5: 1.6,
-      spirit: 0.2,
+      int: 0.9,
+      mp5: 1.65,
+      spirit: 0.25,
       crit: 0.85,
-      haste: 0.7,
-      note: 'Illumination ile Crit = mana geri dönüşü',
+      haste: 0.55,
+      readyMinEp: 1200,
+      warnMinEp: 840,
+      note: 'Illumination ile Crit > Haste + güçlü Int & MP5',
     }),
     makeWeight({
       wowClass: 'Priest',
@@ -934,12 +989,14 @@ export function createDefaultSpecWeights(): Record<string, SpecStatWeights> {
       roleGroup: 'HEALER',
       heal: 1.0,
       sp: 0.95,
-      int: 0.65,
+      int: 0.7,
       mp5: 1.5,
-      spirit: 0.75,
-      crit: 0.45,
-      haste: 0.7,
-      note: 'Spiritual Guidance + Meditation → Spirit çok değerli',
+      spirit: 0.85,
+      crit: 0.55,
+      haste: 0.5,
+      readyMinEp: 1250,
+      warnMinEp: 875,
+      note: 'Spiritual Guidance + Meditation → Spirit > Int, Crit ≥ Haste',
     }),
     makeWeight({
       wowClass: 'Priest',
@@ -947,12 +1004,14 @@ export function createDefaultSpecWeights(): Record<string, SpecStatWeights> {
       roleGroup: 'HEALER',
       heal: 1.0,
       sp: 0.95,
-      int: 0.8,
-      mp5: 1.45,
+      int: 0.85,
+      mp5: 1.5,
       spirit: 0.55,
-      crit: 0.55,
-      haste: 0.75,
-      note: 'Kalkan/utility ve cast akıcılığı (Int + Haste)',
+      crit: 0.75,
+      haste: 0.55,
+      readyMinEp: 1250,
+      warnMinEp: 875,
+      note: 'Forever Divine Aegis (crit heal → kalkan) → Int + Crit > Haste',
     }),
     makeWeight({
       wowClass: 'Shaman',
@@ -960,12 +1019,14 @@ export function createDefaultSpecWeights(): Record<string, SpecStatWeights> {
       roleGroup: 'HEALER',
       heal: 1.0,
       sp: 0.95,
-      int: 0.7,
+      int: 0.75,
       mp5: 1.85,
-      spirit: 0.2,
-      crit: 0.5,
-      haste: 0.85,
-      note: 'Chain Heal için MP5 ve Haste öne çıkar',
+      spirit: 0.35,
+      crit: 0.65,
+      haste: 0.55,
+      readyMinEp: 1150,
+      warnMinEp: 805,
+      note: 'MP5 + Water Shield + Crit (Ancestral) > Haste',
     }),
     makeWeight({
       wowClass: 'Druid',
@@ -973,15 +1034,17 @@ export function createDefaultSpecWeights(): Record<string, SpecStatWeights> {
       roleGroup: 'HEALER',
       heal: 1.0,
       sp: 0.95,
-      int: 0.65,
+      int: 0.7,
       mp5: 1.55,
-      spirit: 0.75,
-      crit: 0.4,
-      haste: 0.75,
-      note: 'HoT odaklı; Spirit & MP5 dengesi',
+      spirit: 0.85,
+      crit: 0.65,
+      haste: 0.45,
+      readyMinEp: 1250,
+      warnMinEp: 875,
+      note: 'Forever HoT\'lar critleyebilir + Spirit (Bloom) > MP5 > Crit > Haste',
     }),
 
-    // === 4. TANK (3 Spec) — Baz: 1 Stamina = 1.00 ===
+    // === 4. TANK (3 Spec) — Baz: 1 Stamina = 1.00 (Forever v7: Lv60 440 Def Cap + Dengeli Armor) ===
     makeWeight({
       wowClass: 'Warrior',
       spec: 'Protection',
@@ -989,9 +1052,9 @@ export function createDefaultSpecWeights(): Record<string, SpecStatWeights> {
       stam: 1.0,
       defPre: 1.35,
       defPost: 0.45,
-      armor: 0.12,
-      avoid: 0.9,
-      agi: 0.8,
+      armor: 0.08,
+      avoid: 0.95,
+      agi: 0.85,
       str: 0.65,
       ap: 0.3,
       hitPre: 1.1,
@@ -1002,9 +1065,9 @@ export function createDefaultSpecWeights(): Record<string, SpecStatWeights> {
       hitCapPct: 8,
       expCapPct: 6.5,
       defCapSkill: 140,
-      readyMinEp: 1950,
-      warnMinEp: 1365,
-      note: '440 Def (+140) cap + Plate/Kalkan Armor, Stam ve Threat',
+      readyMinEp: 1900,
+      warnMinEp: 1330,
+      note: '440 Def (+140) cap + Stam, Avoid, Block ve Threat (dengeli plaka zırh ölçeği)',
     }),
     makeWeight({
       wowClass: 'Paladin',
@@ -1014,13 +1077,13 @@ export function createDefaultSpecWeights(): Record<string, SpecStatWeights> {
       stam: 1.0,
       defPre: 1.35,
       defPost: 0.45,
-      armor: 0.12,
-      avoid: 0.9,
+      armor: 0.08,
+      avoid: 0.95,
       agi: 0.5,
       str: 0.4,
-      sp: 0.95,
+      sp: 1.05,
       int: 0.55,
-      hitPre: 0.9,
+      hitPre: 0.95,
       hitPost: 0.1,
       expPre: 0.95,
       expPost: 0.2,
@@ -1028,9 +1091,9 @@ export function createDefaultSpecWeights(): Record<string, SpecStatWeights> {
       hitCapPct: 8,
       expCapPct: 6.5,
       defCapSkill: 140,
-      readyMinEp: 1850,
-      warnMinEp: 1295,
-      note: '440 Def (+140) cap + Consecration/Seal threat için SP kritik',
+      readyMinEp: 2000,
+      warnMinEp: 1400,
+      note: '440 Def (+140) cap + Consecration/Holy threat için SP (1.05) + Block',
     }),
     makeWeight({
       wowClass: 'Druid',
@@ -1039,9 +1102,9 @@ export function createDefaultSpecWeights(): Record<string, SpecStatWeights> {
       stam: 1.0,
       defPre: 1.25,
       defPost: 0.35,
-      armor: 0.18,
+      armor: 0.13,
       avoid: 0.85,
-      agi: 1.25,
+      agi: 1.35,
       str: 0.7,
       ap: 0.35,
       hitPre: 1.1,
@@ -1051,9 +1114,9 @@ export function createDefaultSpecWeights(): Record<string, SpecStatWeights> {
       hitCapPct: 8,
       expCapPct: 6.5,
       defCapSkill: 140,
-      readyMinEp: 1450,
-      warnMinEp: 1015,
-      note: '440 Def (+140) + Thick Hide Armor & Agi (Deri/kalkansız ölçek)',
+      readyMinEp: 1700,
+      warnMinEp: 1190,
+      note: '440 Def (+140) + yüksek Agi (Dodge+Crit+Armor) & Stam',
     }),
   ]
 
@@ -1237,9 +1300,9 @@ export function createDefaultReadinessRules(): ReadinessRules {
       warnMinScore: 500,
     },
     roleThresholds: {
-      PHYSICAL_DPS: { readyMinEp: 1600, warnMinEp: 1120 },
-      CASTER_DPS: { readyMinEp: 550, warnMinEp: 385 },
-      HEALER: { readyMinEp: 950, warnMinEp: 665 },
+      PHYSICAL_DPS: { readyMinEp: 2200, warnMinEp: 1540 },
+      CASTER_DPS: { readyMinEp: 900, warnMinEp: 630 },
+      HEALER: { readyMinEp: 1200, warnMinEp: 840 },
       TANK: { readyMinEp: 1900, warnMinEp: 1330 },
     },
   }
@@ -1247,7 +1310,7 @@ export function createDefaultReadinessRules(): ReadinessRules {
 
 export function createDefaultReadinessConfig(): ReadinessConfig {
   return {
-    version: 6,
+    version: 7,
     weights: createDefaultSpecWeights(),
     talentBonuses: createDefaultTalentBonuses(),
     rules: createDefaultReadinessRules(),
@@ -1350,6 +1413,7 @@ export function createDefaultRaidReadinessState(): StoredRaidReadinessState {
   return {
     config: createDefaultReadinessConfig(),
     snapshots: {},
+    itemCache: {},
     lastFullScanAt: null,
     lastFullScanBy: null,
     lastFullScanSource: null,
@@ -1367,23 +1431,17 @@ export function normalizeReadinessConfig(raw?: Partial<ReadinessConfig> | null):
   if (!raw || typeof raw !== 'object') return defaults
 
   const incomingVersion = typeof raw.version === 'number' ? raw.version : 1
+  const isPreV7Migration = incomingVersion < 7
   const weights: Record<string, SpecStatWeights> = {}
   const incomingWeights = raw.weights && typeof raw.weights === 'object' ? raw.weights : {}
   for (const [key, def] of Object.entries(defaults.weights)) {
     const inc = incomingWeights[key]
-    if (!inc || typeof inc !== 'object') {
+    if (!inc || typeof inc !== 'object' || isPreV7Migration) {
       weights[key] = { ...def }
       continue
     }
-    const isV1FeralTank = incomingVersion < 2 && key === 'Druid:Feral Tank' && (inc.defCapSkill ?? 0) === 0
-    const isPreV5Migration = incomingVersion < 5
-    const isPreV6CasterHit = incomingVersion < 6 && def.roleGroup === 'CASTER_DPS'
-    const readyMinEp = isPreV5Migration
-      ? def.readyMinEp
-      : Math.round(clampNum(inc.readyMinEp, def.readyMinEp, 50, 15000))
-    const warnMinEp = isPreV5Migration
-      ? def.warnMinEp
-      : Math.round(clampNum(inc.warnMinEp, def.warnMinEp, 0, Math.max(0, readyMinEp)))
+    const readyMinEp = Math.round(clampNum(inc.readyMinEp, def.readyMinEp, 50, 15000))
+    const warnMinEp = Math.round(clampNum(inc.warnMinEp, def.warnMinEp, 0, Math.max(0, readyMinEp)))
     weights[key] = {
       ...def,
       str: clampNum(inc.str, def.str, 0, 20),
@@ -1401,14 +1459,14 @@ export function normalizeReadinessConfig(raw?: Partial<ReadinessConfig> | null):
       haste: clampNum(inc.haste, def.haste, 0, 20),
       expPre: clampNum(inc.expPre, def.expPre, 0, 20),
       expPost: clampNum(inc.expPost, def.expPost, 0, 20),
-      defPre: isV1FeralTank ? def.defPre : clampNum(inc.defPre, def.defPre, 0, 20),
-      defPost: isV1FeralTank ? def.defPost : clampNum(inc.defPost, def.defPost, 0, 20),
+      defPre: clampNum(inc.defPre, def.defPre, 0, 20),
+      defPost: clampNum(inc.defPost, def.defPost, 0, 20),
       armor: clampNum(inc.armor, def.armor, 0, 10),
       blockValue: clampNum(inc.blockValue, def.blockValue, 0, 20),
       avoid: clampNum(inc.avoid, def.avoid, 0, 20),
-      hitCapPct: isPreV6CasterHit ? def.hitCapPct : clampNum(inc.hitCapPct, def.hitCapPct, 0, 25),
+      hitCapPct: clampNum(inc.hitCapPct, def.hitCapPct, 0, 25),
       expCapPct: clampNum(inc.expCapPct, def.expCapPct, 0, 20),
-      defCapSkill: isV1FeralTank ? def.defCapSkill : clampNum(inc.defCapSkill, def.defCapSkill, 0, 200),
+      defCapSkill: clampNum(inc.defCapSkill, def.defCapSkill, 0, 200),
       readyMinEp,
       warnMinEp,
       note: typeof inc.note === 'string' && inc.note.trim() ? inc.note.trim().slice(0, 160) : def.note,
@@ -1424,7 +1482,7 @@ export function normalizeReadinessConfig(raw?: Partial<ReadinessConfig> | null):
       : (incRules.requiredEnchantSlots.filter((s) => validSlotSet.has(String(s))) as EnchantableSlotKey[])
 
   const roleThresholds = { ...defaults.rules.roleThresholds }
-  if (!isPreV5 && incRules.roleThresholds && typeof incRules.roleThresholds === 'object') {
+  if (!isPreV7Migration && incRules.roleThresholds && typeof incRules.roleThresholds === 'object') {
     for (const rg of ['PHYSICAL_DPS', 'CASTER_DPS', 'HEALER', 'TANK'] as ReadinessRoleGroup[]) {
       const incT = incRules.roleThresholds[rg]
       if (incT && typeof incT === 'object') {
@@ -1528,7 +1586,7 @@ export function normalizeReadinessConfig(raw?: Partial<ReadinessConfig> | null):
     : []
 
   return {
-    version: 6,
+    version: 7,
     weights,
     talentBonuses,
     rules,
@@ -1545,6 +1603,7 @@ export function normalizeRaidReadinessState(
   return {
     config: normalizeReadinessConfig(raw.config),
     snapshots: raw.snapshots && typeof raw.snapshots === 'object' ? { ...raw.snapshots } : {},
+    itemCache: raw.itemCache && typeof raw.itemCache === 'object' ? { ...raw.itemCache } : {},
     lastFullScanAt: typeof raw.lastFullScanAt === 'string' ? raw.lastFullScanAt : null,
     lastFullScanBy: typeof raw.lastFullScanBy === 'string' ? raw.lastFullScanBy : null,
     lastFullScanSource:
@@ -1624,6 +1683,29 @@ function effectiveApForSpec(stats: GearItemStats, weights: SpecStatWeights): num
   return baseAp
 }
 
+function effectiveHitRatingForSpec(stats: GearItemStats, weights: SpecStatWeights): number {
+  if (weights.roleGroup === 'HEALER') return 0
+  const general = stats.hitRating || 0
+  if (weights.roleGroup === 'CASTER_DPS') return general + (stats.spellHitRating || 0)
+  return general + (stats.meleeHitRating || 0)
+}
+
+function effectiveCritRatingForSpec(stats: GearItemStats, weights: SpecStatWeights): number {
+  const general = stats.critRating || 0
+  if (weights.roleGroup === 'CASTER_DPS' || weights.roleGroup === 'HEALER') {
+    return general + (stats.spellCritRating || 0)
+  }
+  return general + (stats.meleeCritRating || 0)
+}
+
+function effectiveHasteRatingForSpec(stats: GearItemStats, weights: SpecStatWeights): number {
+  const general = stats.hasteRating || 0
+  if (weights.roleGroup === 'CASTER_DPS' || weights.roleGroup === 'HEALER') {
+    return general + (stats.spellHasteRating || 0)
+  }
+  return general + (stats.meleeHasteRating || 0)
+}
+
 function calculateItemBaseEp(
   stats: GearItemStats,
   weights: SpecStatWeights,
@@ -1631,9 +1713,19 @@ function calculateItemBaseEp(
   const sp = effectiveSpellPowerForSpec(stats, weights)
   const ap = effectiveApForSpec(stats, weights)
   const heal = stats.heal || 0
+  const critRating = effectiveCritRatingForSpec(stats, weights)
+  const hasteRating = effectiveHasteRatingForSpec(stats, weights)
 
-  // Avoid double counting generic SP + Heal on healers if both are present separately:
-  // In Forever, pure Spell Power items have `sp`, pure Healing items have `heal`.
+  // Prevent double-counting on Forever dual-stat healer items ("+42 Healing and +14 Damage"):
+  // For Healers, healing power and spell power on the same item do NOT stack when casting heals -> take max().
+  const powerEp =
+    weights.roleGroup === 'HEALER'
+      ? Math.max(heal * weights.heal, sp * weights.sp)
+      : sp * weights.sp + heal * weights.heal
+
+  // Spell Piercing has minor PvE raid value (Curse debuffs already reduce boss res; negative res = ~0.1%/pt)
+  const spellPenEp = weights.roleGroup === 'CASTER_DPS' ? (stats.spellPen || 0) * 0.15 : 0
+
   const ep =
     (stats.str || 0) * weights.str +
     (stats.agi || 0) * weights.agi +
@@ -1641,11 +1733,11 @@ function calculateItemBaseEp(
     (stats.stam || 0) * weights.stam +
     (stats.spirit || 0) * weights.spirit +
     ap * weights.ap +
-    sp * weights.sp +
-    heal * weights.heal +
+    powerEp +
+    spellPenEp +
     (stats.mp5 || 0) * weights.mp5 +
-    (stats.critRating || 0) * weights.crit +
-    (stats.hasteRating || 0) * weights.haste +
+    critRating * weights.crit +
+    hasteRating * weights.haste +
     (stats.armor || 0) * weights.armor +
     (stats.avoidRating || 0) * weights.avoid +
     (stats.blockValue || 0) * weights.blockValue
@@ -1762,8 +1854,9 @@ export function evaluateCharacterReadiness(input: {
   level?: number | null
   snapshot: StoredReadinessSnapshot | null
   config: ReadinessConfig
+  itemCache?: Record<string, ForeverCachedItem>
 }): EvaluatedReadinessRow {
-  const { username, characterName, slug, armoryUrl, wowClass, spec, offSpec, snapshot, config } = input
+  const { username, characterName, slug, armoryUrl, wowClass, spec, offSpec, snapshot, config, itemCache } = input
   const weights = resolveSpecWeights(config, wowClass, spec)
   const rules = config.rules
   const roleFallback = rules.roleThresholds[weights.roleGroup]
@@ -1890,15 +1983,17 @@ export function evaluateCharacterReadiness(input: {
   const allCombatSlots = Object.keys(COMBAT_SLOT_LABELS) as CombatSlotKey[]
   const slots: EvaluatedSlotDetail[] = []
 
-  for (const slot of allCombatSlots) {
-    const item = snapshot.gear[slot] || null
+  let hasWeaponEnrichedFromDb = false
 
-    if (slot === 'offhand' && usingTwoHand && !item) {
+  for (const slot of allCombatSlots) {
+    const rawItem = snapshot.gear[slot] || null
+
+    if (slot === 'offhand' && usingTwoHand && !rawItem) {
       // 2H weapon legitimately occupies offhand — skip as not empty
       continue
     }
 
-    if (!item) {
+    if (!rawItem) {
       if (slot === 'ranged' && !hasRangedSlotExpected(wowClass)) continue
       emptySlotCount += 1
       slots.push({
@@ -1915,6 +2010,15 @@ export function evaluateCharacterReadiness(input: {
       continue
     }
 
+    // Enrich Armory item with persistent foreverchanges.pro data (missing Weapon SP/Heal, real iLvl, Use/Proc scope)
+    const cachedFc = rawItem.id > 0 ? itemCache?.[String(rawItem.id)] : undefined
+    const enriched = enrichArmoryItemWithForeverDb(rawItem, cachedFc)
+    const item = enriched.item
+    const enrichedFromForeverDb = Boolean(cachedFc?.found)
+    if (slot === 'weapon' && enrichedFromForeverDb) {
+      hasWeaponEnrichedFromDb = true
+    }
+
     // Quality counters
     if (item.quality === 'LEGENDARY') qualityCounts.legendary += 1
     else if (item.quality === 'EPIC') qualityCounts.epic += 1
@@ -1928,6 +2032,9 @@ export function evaluateCharacterReadiness(input: {
     const st = item.stats || {}
     const sp = effectiveSpellPowerForSpec(st, weights)
     const ap = effectiveApForSpec(st, weights)
+    const hitR = effectiveHitRatingForSpec(st, weights)
+    const critR = effectiveCritRatingForSpec(st, weights)
+    const hasteR = effectiveHasteRatingForSpec(st, weights)
     const itemArmor = (item.armor || 0) + (st.armor || 0)
 
     totals.str += st.str || 0
@@ -1937,11 +2044,11 @@ export function evaluateCharacterReadiness(input: {
     totals.spirit += st.spirit || 0
     totals.ap += ap
     totals.sp += sp
-    totals.heal += st.heal || 0
+    totals.heal += weights.roleGroup === 'HEALER' ? Math.max(st.heal || 0, sp) : st.heal || 0
     totals.mp5 += st.mp5 || 0
-    totals.hitRating += st.hitRating || 0
-    totals.critRating += st.critRating || 0
-    totals.hasteRating += st.hasteRating || 0
+    totals.hitRating += hitR
+    totals.critRating += critR
+    totals.hasteRating += hasteR
     totals.expRating += st.expRating || 0
     totals.defRating += st.defRating || 0
     totals.avoidRating += st.avoidRating || 0
@@ -1950,11 +2057,11 @@ export function evaluateCharacterReadiness(input: {
 
     const itemBaseEp = calculateItemBaseEp({ ...st, armor: itemArmor }, weights)
 
-    // Physical Weapon DPS contribution (ensures proc/high-DPS weapons like Blackblade of Shahram are valued properly)
+    // Physical Weapon DPS contribution (Hunter ranged x8.0 matches Melee 2H x6.0 / DW x6.0+2.0 share in Forever Phase 1)
     let weaponDpsEp = 0
     if (weights.roleGroup === 'PHYSICAL_DPS' && typeof item.weaponDps === 'number' && item.weaponDps > 0) {
       if (weights.wowClass === 'Hunter') {
-        if (slot === 'ranged') weaponDpsEp = Math.round(item.weaponDps * 6.0)
+        if (slot === 'ranged') weaponDpsEp = Math.round(item.weaponDps * 8.0)
       } else if (slot === 'weapon') {
         weaponDpsEp = Math.round(item.weaponDps * 6.0)
       } else if (slot === 'offhand') {
@@ -1962,8 +2069,6 @@ export function evaluateCharacterReadiness(input: {
       }
     }
 
-    // Smart iLvL + Quality floor ONLY for Trinkets, Class Relics (Libram/Totem/Idol), and proc-effect Weapons
-    // (Armor/Ring/Neck/Cloak remain pure stat-based so wrong-stat high-iLvL gear can never inflate EP!)
     const isTrinketSlot = slot === 'leftTrinket' || slot === 'rightTrinket'
     const isClassRelicSlot =
       slot === 'ranged' &&
@@ -1971,37 +2076,86 @@ export function evaluateCharacterReadiness(input: {
         wowClass === 'Shaman' ||
         wowClass === 'Druid' ||
         (item.inventoryType || '').toUpperCase() === 'RELIC')
-    const isEffectWeapon = slot === 'weapon' && Boolean(item.hasSpecialEffect)
 
     const preCapSlotStatsEp =
       itemBaseEp +
       weaponDpsEp +
-      (st.hitRating || 0) * weights.hitPre +
+      hitR * weights.hitPre +
       (st.expRating || 0) * weights.expPre +
       (st.defRating || 0) * weights.defPre
 
-    let effectFloorBonusEp = 0
-    if (isTrinketSlot || isClassRelicSlot || isEffectWeapon) {
-      const lvl = item.itemLevel ?? item.reqLevel ?? 55
-      const lvlFactor = Math.max(0.55, Math.min(1.15, lvl / 60))
+    // Role-aware Use:/Proc special effect valuation + Utility/Farming trinket filter
+    let effectBonusEp = 0
+    let effectBadge: string | null = null
+    let isUtilityWarning = false
+
+    const lvl = item.itemLevel ?? item.reqLevel ?? 55
+    const lvlFactor = Math.max(0.55, Math.min(1.15, lvl / 60))
+
+    if (enriched.isUtilityOnly) {
+      // Non-combat / farming / situational utility item (e.g. Seal of the Dawn, Carrot on a Stick) -> 0 proc bonus + warning badge
+      effectBonusEp = 0
+      effectBadge = '⚠️ Utility / Durumsal'
+      isUtilityWarning = true
+    } else if (enriched.effectScope !== 'none') {
+      const roleMatch = doesEffectScopeMatchRole(enriched.effectScope, weights.roleGroup)
+      if (roleMatch !== 'none') {
+        const roleMult = roleMatch === 'partial' ? 0.5 : 1.0
+        const majorShare: Record<GearQualityType, number> = {
+          LEGENDARY: 0.055,
+          EPIC: 0.045,
+          RARE: 0.036,
+          UNCOMMON: 0.024,
+          COMMON: 0.012,
+          POOR: 0.006,
+        }
+        const secondaryShare: Record<GearQualityType, number> = {
+          LEGENDARY: 0.032,
+          EPIC: 0.026,
+          RARE: 0.02,
+          UNCOMMON: 0.014,
+          COMMON: 0.008,
+          POOR: 0.004,
+        }
+        const isMajorEffectSlot = isTrinketSlot || isClassRelicSlot || slot === 'weapon'
+        const targetEffectEp = Math.round(
+          thresholds.readyMinEp *
+            (isMajorEffectSlot ? majorShare[item.quality] : secondaryShare[item.quality]) *
+            lvlFactor *
+            roleMult,
+        )
+        if (isTrinketSlot || isClassRelicSlot) {
+          // Trinkets/Relics: guarantee floor up to targetEffectEp, or add ~55% of targetEffectEp on top of static stats (e.g. Eye of the Beast)
+          const floorGap = Math.max(0, targetEffectEp - preCapSlotStatsEp)
+          const hybridUseAddon = Math.round(targetEffectEp * 0.55)
+          effectBonusEp = Math.max(floorGap, Math.min(targetEffectEp, hybridUseAddon))
+        } else {
+          // Rings (Naglering), Shields (Argent Defender), Proc Weapons (Shahram/Alcor), Proc Armor (Stoneform): clean additive proc credit
+          effectBonusEp = targetEffectEp
+        }
+        effectBadge = `⚡ ${enriched.effectSummary || 'Özel Efekt'}`
+      }
+    } else if (isTrinketSlot || isClassRelicSlot) {
+      // Pure stat/class trinket or relic without unparsed proc -> keep gentle iLvL floor (never applies to utility-only items)
       const qShare: Record<GearQualityType, number> = {
-        LEGENDARY: 0.06,
-        EPIC: 0.05,
-        RARE: 0.038,
-        UNCOMMON: 0.026,
-        COMMON: 0.012,
-        POOR: 0.006,
+        LEGENDARY: 0.055,
+        EPIC: 0.045,
+        RARE: 0.034,
+        UNCOMMON: 0.022,
+        COMMON: 0.01,
+        POOR: 0.005,
       }
       const floorEp = Math.round(thresholds.readyMinEp * qShare[item.quality] * lvlFactor)
       if (preCapSlotStatsEp < floorEp) {
-        effectFloorBonusEp = floorEp - preCapSlotStatsEp
+        effectBonusEp = floorEp - preCapSlotStatsEp
+        effectBadge = '⚡ Trinket/Relic'
       }
     }
 
-    nonCapEp += itemBaseEp + weaponDpsEp + effectFloorBonusEp
+    nonCapEp += itemBaseEp + weaponDpsEp + effectBonusEp
 
     // Rough per-item display EP (uses pre-cap rating weights for intuitive per-slot inspection)
-    const itemDisplayEp = Math.round(preCapSlotStatsEp + effectFloorBonusEp)
+    const itemDisplayEp = Math.round(preCapSlotStatsEp + effectBonusEp)
 
     // Enchant check
     let enchantRequired = false
@@ -2031,12 +2185,46 @@ export function evaluateCharacterReadiness(input: {
       slotLabel: COMBAT_SLOT_LABELS[slot],
       item,
       epContribution: itemDisplayEp,
+      effectBonusEp: effectBonusEp > 0 ? effectBonusEp : undefined,
+      effectBadge,
+      isUtilityWarning: isUtilityWarning || undefined,
+      enrichedFromForeverDb,
       enchantRequired,
       hasPermanentEnchant,
       enchantText: item.permanentEnchants?.[0] || null,
       isEmptyViolation: false,
       isLowQuality: item.quality === 'UNCOMMON' || item.quality === 'COMMON' || item.quality === 'POOR',
     })
+  }
+
+  // Safety net: if a Caster/Healer weapon wasn't in foreverchanges.pro cache yet (or 404'd) AND Blizzard Armory hid its SP/Heal
+  // while character sheet `statSummary.spellPower` clearly includes it, recover the missing baseline weapon power cleanly.
+  if (
+    !hasWeaponEnrichedFromDb &&
+    (weights.roleGroup === 'CASTER_DPS' || weights.roleGroup === 'HEALER') &&
+    typeof snapshot.statSummary?.spellPower === 'number' &&
+    snapshot.statSummary.spellPower > 0
+  ) {
+    const weaponSlot = slots.find((s) => s.slot === 'weapon' && s.item)
+    const wStats = weaponSlot?.item?.stats
+    const weaponHasBaseSp = Boolean(
+      (wStats?.sp || 0) > 0 ||
+        (wStats?.heal || 0) > 0 ||
+        (wStats?.schoolSp && Object.values(wStats.schoolSp).some((v) => (v || 0) > 0)),
+    )
+    const missingSpDiff = Math.round(snapshot.statSummary.spellPower - totals.sp)
+    if (weaponSlot && !weaponHasBaseSp && missingSpDiff >= 25) {
+      const recovered = Math.min(140, missingSpDiff)
+      const weightUsed = weights.roleGroup === 'HEALER' ? weights.sp : weights.sp
+      const recoveredEp = Math.round(recovered * weightUsed)
+      totals.sp += recovered
+      if (weights.roleGroup === 'HEALER') totals.heal += recovered
+      nonCapEp += recoveredEp
+      weaponSlot.epContribution += recoveredEp
+      if (!weaponSlot.effectBadge) {
+        weaponSlot.effectBadge = `⚡ +${recovered} SP (Armory Özet)`
+      }
+    }
   }
 
   // Add active set bonus stats
@@ -2051,11 +2239,11 @@ export function evaluateCharacterReadiness(input: {
     totals.spirit += st.spirit || 0
     totals.ap += ap
     totals.sp += sp
-    totals.heal += st.heal || 0
+    totals.heal += weights.roleGroup === 'HEALER' ? Math.max(st.heal || 0, sp) : st.heal || 0
     totals.mp5 += st.mp5 || 0
-    totals.hitRating += st.hitRating || 0
-    totals.critRating += st.critRating || 0
-    totals.hasteRating += st.hasteRating || 0
+    totals.hitRating += effectiveHitRatingForSpec(st, weights)
+    totals.critRating += effectiveCritRatingForSpec(st, weights)
+    totals.hasteRating += effectiveHasteRatingForSpec(st, weights)
     totals.expRating += st.expRating || 0
     totals.defRating += st.defRating || 0
     totals.avoidRating += st.avoidRating || 0

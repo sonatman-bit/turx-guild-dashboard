@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { sessionFromRequest } from '@/lib/auth-email'
+import { fetchMissingForeverItemsBatch } from '@/lib/forever-item-db'
 import { CLASS_COLORS, type WowClass } from '@/lib/guild-data'
 import {
   createDefaultReadinessConfig,
@@ -13,6 +14,7 @@ import {
   type ReadinessRoleGroup,
   type ReadinessRules,
   type SpecStatWeights,
+  type StoredReadinessSnapshot,
   type TalentBonusRule,
 } from '@/lib/raid-readiness'
 import { canAccessAdminPanel, isGuildMasterEmail } from '@/lib/turx-identity'
@@ -109,6 +111,19 @@ function resolveMainTarget(account: StoredAccount): {
   }
 }
 
+function collectEquippedItemIds(snapshots: Iterable<StoredReadinessSnapshot | null | undefined>): number[] {
+  const ids: number[] = []
+  for (const snap of snapshots) {
+    if (!snap?.found || !snap.gear) continue
+    for (const item of Object.values(snap.gear)) {
+      if (item && typeof item.id === 'number' && item.id > 0) {
+        ids.push(item.id)
+      }
+    }
+  }
+  return ids
+}
+
 function evaluateAllGuildRows(store: GuildStore): {
   rows: EvaluatedReadinessRow[]
   summary: {
@@ -144,6 +159,7 @@ function evaluateAllGuildRows(store: GuildStore): {
         level: target.level,
         snapshot: validSnap,
         config: readiness.config,
+        itemCache: readiness.itemCache,
       }),
     )
   }
@@ -283,6 +299,7 @@ export async function GET(request: Request) {
         level: target.level,
         snapshot: validSnap,
         config: readiness.config,
+        itemCache: readiness.itemCache,
       })
 
       let cooldownRemainingSec = 0
@@ -341,6 +358,7 @@ export async function GET(request: Request) {
             level: row.level,
             snapshot: snap,
             config: readiness.config,
+            itemCache: readiness.itemCache,
           })
           offSpecBadges[key] = toCompactReadinessBadge(offEval)
         }
@@ -366,6 +384,7 @@ export async function GET(request: Request) {
         lastFullScanAt: readiness.lastFullScanAt,
         lastFullScanBy: readiness.lastFullScanBy,
         lastFullScanSource: readiness.lastFullScanSource,
+        cachedItemCount: Object.keys(readiness.itemCache || {}).length,
         isOfficer,
         isGm,
       },
@@ -446,11 +465,20 @@ export async function POST(request: Request) {
       }
 
       const snap = await loadArmoryReadinessProfile(target.firstName, target.lastName, target.wowClass)
+      const newCachedItems = snap.found
+        ? await fetchMissingForeverItemsBatch(collectEquippedItemIds([snap]), preReadiness.itemCache || {}, {
+            concurrency: 6,
+            maxNewFetches: 20,
+          })
+        : {}
       let updatedStore!: GuildStore
       await mutateGuildStore((store) => {
         const current = normalizeRaidReadinessState(store.raidReadiness)
         if (snap.found) {
           current.snapshots[sessionUsername] = snap
+        }
+        if (Object.keys(newCachedItems).length > 0) {
+          current.itemCache = { ...(current.itemCache || {}), ...newCachedItems }
         }
         store.raidReadiness = current
         updatedStore = store
@@ -473,6 +501,7 @@ export async function POST(request: Request) {
         level: target.level,
         snapshot: validSnap,
         config: finalReadiness.config,
+        itemCache: finalReadiness.itemCache,
       })
 
       return NextResponse.json(
@@ -535,11 +564,21 @@ export async function POST(request: Request) {
       }
 
       const snap = await loadArmoryReadinessProfile(target.firstName, target.lastName, target.wowClass)
+      const preReadiness = normalizeRaidReadinessState(preStore.raidReadiness)
+      const newCachedItems = snap.found
+        ? await fetchMissingForeverItemsBatch(collectEquippedItemIds([snap]), preReadiness.itemCache || {}, {
+            concurrency: 6,
+            maxNewFetches: 20,
+          })
+        : {}
       let updatedStore!: GuildStore
       await mutateGuildStore((store) => {
         const current = normalizeRaidReadinessState(store.raidReadiness)
         if (snap.found) {
           current.snapshots[targetUsername] = snap
+        }
+        if (Object.keys(newCachedItems).length > 0) {
+          current.itemCache = { ...(current.itemCache || {}), ...newCachedItems }
         }
         store.raidReadiness = current
         updatedStore = store
@@ -574,6 +613,17 @@ export async function POST(request: Request) {
       5,
     )
 
+    // Enrich any unseen item IDs once from foreverchanges.pro and persist in itemCache
+    const preReadiness = normalizeRaidReadinessState(preStore.raidReadiness)
+    const allItemIds = collectEquippedItemIds([
+      ...scannedMap.values(),
+      ...Object.values(preReadiness.snapshots),
+    ])
+    const newCachedItems = await fetchMissingForeverItemsBatch(allItemIds, preReadiness.itemCache || {}, {
+      concurrency: 8,
+      maxNewFetches: 180,
+    })
+
     const nowIso = new Date().toISOString()
     let foundCount = 0
     let failedCount = 0
@@ -588,6 +638,9 @@ export async function POST(request: Request) {
         } else {
           failedCount += 1
         }
+      }
+      if (Object.keys(newCachedItems).length > 0) {
+        current.itemCache = { ...(current.itemCache || {}), ...newCachedItems }
       }
       // Clean up snapshots for users no longer in guild store
       const validUsers = new Set(store.users.map((u) => u.username.toLowerCase()))

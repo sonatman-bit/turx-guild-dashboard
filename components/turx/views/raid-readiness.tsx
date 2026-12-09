@@ -2743,10 +2743,18 @@ export function RaidReadinessView({
                       .
                     </p>
                     <p className="mt-1 text-[11px] text-emerald-300/95">
-                      ✓ <strong>Yeşil (Uncommon) eşyaya renk cezası yoktur:</strong> İyi stat veren her eşya tam puanını
-                      alır. Statı olmayıp <em>Use / Proc</em> veya sınıf efekti taşıyan <strong>Trinket</strong> ve{' '}
-                      <strong>Relic (Libram / Totem / Idol)</strong> eşyaları da iLvL + kalite taban EP&apos;siyle
-                      korunur; zırh/yüzük slotlarında ise yanlış statla puan şişirilemez.
+                      ✓ <strong>Gerçek Forever Item Veritabanı + Adil Puanlama:</strong> Blizzard Armory&apos;de eksik
+                      görünen silah SP/Healing ve gerçek <em>Item Level</em> değerleri kalıcı önbellekli{' '}
+                      <strong>foreverchanges.pro</strong> veritabanından tamamlanır. 6 büyü okulu
+                      (<em>Shadow/Fire/Frost/Arcane/Nature/Holy</em>), Fiziksel/Büyü Hit-Crit ayrımı ve Healer çift
+                      sayma koruması aktiftir.
+                    </p>
+                    <p className="mt-1 text-[11px] text-cyan-200/90">
+                      ✓ <strong>Yeşil eşyalara renk cezası yoktur.</strong> Üzerinde <em>Use / Proc</em> bulunan
+                      eşyalar (Trinket, Ring, Silah, Kalkan, Relic) otomatik tespit edilip rolüne uygunsa gerçek{' '}
+                      <code className="font-mono text-foreground">iLvL × Kalite</code> katsayısıyla puanlanır ve detayda{' '}
+                      <strong>⚡ Efekt</strong> etiketiyle şeffafça gösterilir. Tarım/utility trinketleri (ör.{' '}
+                      <em>Seal of the Dawn</em>) <strong>⚠️ Utility</strong> olarak işaretlenip şişme engellenir.
                     </p>
                   </div>
 
@@ -3187,13 +3195,30 @@ export function RaidReadinessView({
                           </div>
                         )}
                         <div className="min-w-0">
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
                             <span className="text-[10px] font-semibold text-muted-foreground uppercase">
                               {slot.slotLabel}
                             </span>
                             {(slot.item?.itemLevel || slot.item?.reqLevel) && (
                               <span className="text-[10px] text-muted-foreground/70">
                                 iLvL {slot.item.itemLevel ?? slot.item.reqLevel}
+                              </span>
+                            )}
+                            {slot.effectBadge && (
+                              <span
+                                title={
+                                  slot.isUtilityWarning
+                                    ? `Tarım / durumsal utility eşyası — combat proc puanı verilmedi${slot.item?.specialEffectLines?.length ? `\n${slot.item.specialEffectLines.join('\n')}` : ''}`
+                                    : `${slot.effectBonusEp ? `+${slot.effectBonusEp} EP özel efekt katkısı` : 'Özel efekt tespit edildi'}${slot.item?.specialEffectLines?.length ? `\n${slot.item.specialEffectLines.join('\n')}` : ''}`
+                                }
+                                className={cn(
+                                  'inline-flex items-center rounded border px-1.5 py-0.5 text-[9px] font-semibold leading-none',
+                                  slot.isUtilityWarning
+                                    ? 'border-amber-500/50 bg-amber-500/15 text-amber-300'
+                                    : 'border-cyan-400/45 bg-cyan-500/15 text-cyan-200',
+                                )}
+                              >
+                                {slot.effectBadge}
                               </span>
                             )}
                           </div>
@@ -3229,7 +3254,9 @@ export function RaidReadinessView({
                         <span className="font-mono text-xs font-bold text-gold">
                           +{slot.epContribution}
                         </span>
-                        <p className="text-[9px] text-muted-foreground">EP</p>
+                        <p className="text-[9px] text-muted-foreground">
+                          {slot.effectBonusEp ? `EP (+${slot.effectBonusEp} efekt)` : 'EP'}
+                        </p>
                       </div>
                     </div>
                   )

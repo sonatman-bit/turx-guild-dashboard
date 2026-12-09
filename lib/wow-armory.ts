@@ -1,8 +1,8 @@
 import { CLASS_COLORS, type AllianceRace, type WowClass } from '@/lib/guild-data'
+import { parseStaticCombatLine } from '@/lib/forever-item-db'
 import { formatCharacterFullName, formatCharacterNamePart } from '@/lib/name-format'
 import {
   COMBAT_SLOT_LABELS,
-  FOREVER_RATING_CONVERSIONS,
   type CombatSlotKey,
   type GearItemStats,
   type GearQualityType,
@@ -822,108 +822,8 @@ function addSchoolSp(target: GearItemStats, school: SpellSchoolKey, delta: numbe
 }
 
 /** Parses static stat text from permanent enchants, active set bonuses, or Equip: lines */
-function parseStaticBonusTextIntoStats(text: string, target: GearItemStats, isEquipLine = false) {
-  const clean = text.trim()
-  if (!clean) return
-  if (isEquipLine) {
-    // Only parse static Equip: bonuses; never parse Use: or Chance on hit: procs
-    if (!/^equip:/i.test(clean)) return
-  }
-
-  // Handle "+X All Stats" / "All Stats +X"
-  const allStatsMatch =
-    clean.match(/\+(\d+)\s+all\s+stats/i) || clean.match(/all\s+stats\s*\+(\d+)/i)
-  if (allStatsMatch) {
-    const v = Number(allStatsMatch[1])
-    addStat(target, 'str', v)
-    addStat(target, 'agi', v)
-    addStat(target, 'int', v)
-    addStat(target, 'stam', v)
-    addStat(target, 'spirit', v)
-  }
-
-  // Primary stats (supports both "+15 Agility" and "Agility +15")
-  const primaryPatterns: Array<[keyof Omit<GearItemStats, 'schoolSp'>, RegExp, RegExp]> = [
-    ['str', /\+(\d+)\s+strength\b/i, /\bstrength\s*\+(\d+)/i],
-    ['agi', /\+(\d+)\s+agility\b/i, /\bagility\s*\+(\d+)/i],
-    ['int', /\+(\d+)\s+intellect\b/i, /\bintellect\s*\+(\d+)/i],
-    ['stam', /\+(\d+)\s+stamina\b/i, /\bstamina\s*\+(\d+)/i],
-    ['spirit', /\+(\d+)\s+spirit\b/i, /\bspirit\s*\+(\d+)/i],
-    ['ap', /\+(\d+)\s+attack\s+power\b/i, /\battack\s+power\s*\+(\d+)/i],
-    ['rangedAp', /\+(\d+)\s+ranged\s+attack\s+power\b/i, /\branged\s+attack\s+power\s*\+(\d+)/i],
-    ['sp', /\+(\d+)\s+spell\s+(?:power|damage)\b/i, /\bspell\s+(?:power|damage)\s*\+(\d+)/i],
-    ['heal', /\+(\d+)\s+(?:spell\s+)?healing\b/i, /\b(?:spell\s+)?healing\s*\+(\d+)/i],
-    ['armor', /\+(\d+)\s+armor\b/i, /\barmor\s*\+(\d+)/i],
-    ['defRating', /\+(\d+)\s+defense\s+rating\b/i, /\bdefense\s+rating\s*\+(\d+)/i],
-    ['hitRating', /\+(\d+)\s+hit\s+rating\b/i, /\bhit\s+rating\s*\+(\d+)/i],
-    ['critRating', /\+(\d+)\s+critical\s+strike\s+rating\b/i, /\bcritical\s+strike\s+rating\s*\+(\d+)/i],
-    ['hasteRating', /\+(\d+)\s+haste\s+rating\b/i, /\bhaste\s+rating\s*\+(\d+)/i],
-    ['expRating', /\+(\d+)\s+expertise\s+rating\b/i, /\bexpertise\s+rating\s*\+(\d+)/i],
-    ['blockValue', /\+(\d+)\s+(?:shield\s+)?block\s+value\b/i, /\bblock\s+value\s*\+(\d+)/i],
-  ]
-
-  for (const [key, r1, r2] of primaryPatterns) {
-    const m = clean.match(r1) || clean.match(r2)
-    if (m) addStat(target, key, Number(m[1]))
-  }
-
-  // Classic/Forever prose Equip/Set lines:
-  // "Increases damage and healing done by magical spells and effects by up to 18."
-  const spProse = clean.match(
-    /increases\s+damage\s+and\s+healing\s+done\s+by\s+magical\s+spells\s+and\s+effects\s+by\s+up\s+to\s+(\d+)/i,
-  )
-  if (spProse) addStat(target, 'sp', Number(spProse[1]))
-
-  // "Increases healing done by spells and effects by up to 24."
-  const healProse = clean.match(/increases\s+healing\s+done\s+by\s+(?:magical\s+)?spells\s+and\s+effects\s+by\s+up\s+to\s+(\d+)/i)
-  if (healProse) addStat(target, 'heal', Number(healProse[1]))
-
-  // "Restores 8 mana per 5 sec." or "+4 Mana per 5 sec"
-  const mp5Match =
-    clean.match(/restores\s+(\d+)\s+mana\s+per\s+5\s*sec/i) ||
-    clean.match(/\+(\d+)\s+mana\s+(?:regeneration\s+)?per\s+5/i) ||
-    clean.match(/(\d+)\s+mp5/i)
-  if (mp5Match) addStat(target, 'mp5', Number(mp5Match[1]))
-
-  // "Improves your chance to get a Critical Strike ... by 1.0%."
-  const critPctMatch = clean.match(/critical\s+strike.*?by\s+(\d+(?:\.\d+)?)%/i)
-  if (critPctMatch) {
-    addStat(
-      target,
-      'critRating',
-      Math.round(Number(critPctMatch[1]) * FOREVER_RATING_CONVERSIONS.critRatingPerPercent),
-    )
-  }
-
-  // "Improves your chance to hit ... by 1%."
-  const hitPctMatch = clean.match(/chance\s+to\s+hit.*?by\s+(\d+(?:\.\d+)?)%/i)
-  if (hitPctMatch) {
-    addStat(
-      target,
-      'hitRating',
-      Math.round(Number(hitPctMatch[1]) * FOREVER_RATING_CONVERSIONS.hitRatingPerPercent),
-    )
-  }
-
-  // "Increases your haste by 1%."
-  const hastePctMatch = clean.match(/haste.*?by\s+(\d+(?:\.\d+)?)%/i)
-  if (hastePctMatch) {
-    addStat(
-      target,
-      'hasteRating',
-      Math.round(Number(hastePctMatch[1]) * FOREVER_RATING_CONVERSIONS.hasteRatingPerPercent),
-    )
-  }
-
-  // "Increases defense +5" / "+3 Defense" (skill points -> rating equivalent)
-  const defSkillMatch = clean.match(/(?:increased\s+)?defense\s*\+(\d+)/i)
-  if (defSkillMatch && !/rating/i.test(clean)) {
-    addStat(
-      target,
-      'defRating',
-      Math.round(Number(defSkillMatch[1]) * FOREVER_RATING_CONVERSIONS.defenseRatingPerSkill),
-    )
-  }
+function parseStaticBonusTextIntoStats(text: string, target: GearItemStats, isEquipLine = false): boolean {
+  return parseStaticCombatLine(text, target, { isEquipLine })
 }
 
 function parseRawItemStats(raw: RawArmoryGearItem): GearItemStats {
@@ -966,23 +866,38 @@ function parseRawItemStats(raw: RawArmoryGearItem): GearItemStats {
       case 'MANA_REGENERATION':
         addStat(stats, 'mp5', val)
         break
+      case 'SPELL_PENETRATION':
+        addStat(stats, 'spellPen', val)
+        break
       case 'HIT_RATING':
-      case 'HIT_MELEE_RATING':
-      case 'HIT_RANGED_RATING':
-      case 'HIT_SPELL_RATING':
         addStat(stats, 'hitRating', val)
         break
+      case 'HIT_MELEE_RATING':
+      case 'HIT_RANGED_RATING':
+        addStat(stats, 'meleeHitRating', val)
+        break
+      case 'HIT_SPELL_RATING':
+        addStat(stats, 'spellHitRating', val)
+        break
       case 'CRIT_RATING':
-      case 'CRIT_MELEE_RATING':
-      case 'CRIT_RANGED_RATING':
-      case 'CRIT_SPELL_RATING':
         addStat(stats, 'critRating', val)
         break
+      case 'CRIT_MELEE_RATING':
+      case 'CRIT_RANGED_RATING':
+        addStat(stats, 'meleeCritRating', val)
+        break
+      case 'CRIT_SPELL_RATING':
+        addStat(stats, 'spellCritRating', val)
+        break
       case 'HASTE_RATING':
+        addStat(stats, 'hasteRating', val)
+        break
       case 'HASTE_MELEE_RATING':
       case 'HASTE_RANGED_RATING':
+        addStat(stats, 'meleeHasteRating', val)
+        break
       case 'HASTE_SPELL_RATING':
-        addStat(stats, 'hasteRating', val)
+        addStat(stats, 'spellHasteRating', val)
         break
       case 'EXPERTISE_RATING':
         addStat(stats, 'expRating', val)
@@ -1143,6 +1058,18 @@ export function parseForeverCharacterReadiness(
       const reqLevel =
         typeof rawItem.requirements?.level?.value === 'number' ? rawItem.requirements.level.value : null
 
+      const parsedStats = parseRawItemStats(rawItem)
+      const specialEffectLines: string[] = []
+      for (const sp of rawItem.spells || []) {
+        const desc = typeof sp?.description === 'string' ? sp.description.trim() : ''
+        if (!desc) continue
+        const probe: GearItemStats = {}
+        const wasStatic = parseStaticBonusTextIntoStats(desc, probe, true)
+        if (!wasStatic) {
+          specialEffectLines.push(desc)
+        }
+      }
+
       gear[slot] = {
         slot,
         id: typeof rawItem.id === 'number' ? rawItem.id : 0,
@@ -1154,12 +1081,11 @@ export function parseForeverCharacterReadiness(
         inventoryType: rawItem.inventory_type?.type || null,
         armor: typeof rawItem.armor?.value === 'number' ? rawItem.armor.value : 0,
         weaponDps: typeof rawItem.weapon?.dps?.value === 'number' ? Math.round(rawItem.weapon.dps.value * 10) / 10 : null,
-        hasSpecialEffect: Boolean(
-          (rawItem.spells || []).some((sp) => typeof sp?.description === 'string' && sp.description.trim().length > 0),
-        ),
+        hasSpecialEffect: specialEffectLines.length > 0,
+        specialEffectLines: specialEffectLines.length > 0 ? specialEffectLines : undefined,
         permanentEnchants,
         temporaryEnchants,
-        stats: parseRawItemStats(rawItem),
+        stats: parsedStats,
       }
 
       // Active set bonuses (deduplicated per set + text)

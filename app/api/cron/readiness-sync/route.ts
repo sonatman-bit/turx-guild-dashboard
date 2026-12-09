@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { fetchMissingForeverItemsBatch } from '@/lib/forever-item-db'
 import { CLASS_COLORS, type WowClass } from '@/lib/guild-data'
 import { normalizeRaidReadinessState } from '@/lib/raid-readiness'
 import { blobConfigured, loadGuildStore, mutateGuildStore, type StoredAccount } from '@/lib/turx-store'
@@ -77,6 +78,20 @@ export async function GET(request: Request) {
       5,
     )
 
+    // Enrich any unseen item IDs once from foreverchanges.pro and persist in itemCache
+    const preReadiness = normalizeRaidReadinessState(preStore.raidReadiness)
+    const itemIds: number[] = []
+    for (const snap of [...scannedMap.values(), ...Object.values(preReadiness.snapshots)]) {
+      if (!snap?.found || !snap.gear) continue
+      for (const item of Object.values(snap.gear)) {
+        if (item && typeof item.id === 'number' && item.id > 0) itemIds.push(item.id)
+      }
+    }
+    const newCachedItems = await fetchMissingForeverItemsBatch(itemIds, preReadiness.itemCache || {}, {
+      concurrency: 8,
+      maxNewFetches: 180,
+    })
+
     const nowIso = new Date().toISOString()
     let foundCount = 0
     let failedCount = 0
@@ -90,6 +105,9 @@ export async function GET(request: Request) {
         } else {
           failedCount += 1
         }
+      }
+      if (Object.keys(newCachedItems).length > 0) {
+        current.itemCache = { ...(current.itemCache || {}), ...newCachedItems }
       }
       const validUsers = new Set(store.users.map((u) => u.username.toLowerCase()))
       for (const key of Object.keys(current.snapshots)) {

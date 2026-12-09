@@ -166,7 +166,12 @@ export async function PATCH(request: Request) {
 
     const bearer = extractBearerToken(request)
     const cronSecret = (process.env.CRON_SECRET || '').trim()
-    const cronAuthorized = Boolean(bearer && cronSecret && safeEqual(bearer, cronSecret))
+    const authSecret = (process.env.AUTH_SECRET || '').trim()
+    const adminHeader = (request.headers.get('x-admin-secret') || '').trim()
+    const cronAuthorized = Boolean(
+      (bearer && cronSecret && safeEqual(bearer, cronSecret)) ||
+        (adminHeader && authSecret.length >= 16 && safeEqual(adminHeader, authSecret)),
+    )
 
     const session = cronAuthorized ? null : sessionFromRequest(request)
     if (!cronAuthorized && !session) {

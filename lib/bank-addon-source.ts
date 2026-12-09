@@ -681,7 +681,7 @@ end
 
 export function buildWatcherPowerShellScript(): string {
   return `# TURX Bank Sync - Tek Seferlik Senkronizasyon Scripti
-# Windows Gorev Zamanlayici tarafindan saatlik calistirilir, degisiklik varsa gonderir ve hemen kapanir.
+# Windows Gorev Zamanlayici tarafindan gunde 1 kez calistirilir, degisiklik varsa gonderir ve hemen kapanir.
 # Desteklenen dosyalar: TURXBankSync.lua (stok + log + ilk 3 katki) ve Syndicator.lua / Baganator.lua (stok + altin).
 
 param(
@@ -892,7 +892,7 @@ export function buildCleanInstallerPs1(params: { apiUrl: string; syncToken: stri
   return `# TURX Guild Bank - Temiz & Seffaf Otomatik Kurulum (PowerShell)
 # Bu dosya tamamen acik metindir (sifreleme / base64 / VBS / gizli servis icermez).
 # 1) WoW klasorune sessiz TURXBankSync log toplayicisini kurar (Baganator ile tam uyumlu).
-# 2) Resmi Windows Gorev Zamanlayici'ya saatlik 'TURXBankAutoSync' gorevini ekler.
+# 2) Resmi Windows Gorev Zamanlayici'ya gunluk 'TURXBankAutoSync' gorevini ekler (her gun 20:30).
 # 3) Mevcut Baganator (Syndicator.lua) veriniz varsa ilk senkronizasyonu hemen yapar.
 
 $ErrorActionPreference = 'Stop'
@@ -993,7 +993,7 @@ foreach ($dir in $wowDirs) {
   Write-Host "  + Addon kuruldu: $addonDir" -ForegroundColor Green
 }
 
-Write-Host "[2/3] Resmi Windows Gorev Zamanlayici kaydediliyor (saatlik otomatik kontrol)..." -ForegroundColor Cyan
+Write-Host "[2/3] Resmi Windows Gorev Zamanlayici kaydediliyor (gunde 1 kez, 20:30)..." -ForegroundColor Cyan
 $AppDir = Join-Path $env:LOCALAPPDATA 'TURXBankSync'
 New-Item -ItemType Directory -Path $AppDir -Force | Out-Null
 
@@ -1010,10 +1010,10 @@ $ConfigObj = [ordered]@{
 
 $TaskName = 'TURXBankAutoSync'
 $Action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy RemoteSigned -File \`"$SyncScriptPath\`""
-$Trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Hours 1)
+$Trigger = New-ScheduledTaskTrigger -Daily -At '20:30'
 $Settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable
-Register-ScheduledTask -TaskName $TaskName -Action $Action -Trigger $Trigger -Settings $Settings -Description 'TURX Guild Bank (Baganator / TURXBankSync) otomatik senkronizasyonu' -Force | Out-Null
-Write-Host "  + Gorev kaydedildi: $TaskName (Her saat basi degisiklik varsa gonderir)" -ForegroundColor Green
+Register-ScheduledTask -TaskName $TaskName -Action $Action -Trigger $Trigger -Settings $Settings -Description 'TURX Guild Bank (Baganator / TURXBankSync) gunluk otomatik senkronizasyonu' -Force | Out-Null
+Write-Host "  + Gorev kaydedildi: $TaskName (Her gun saat 20:30 - PC kapaliysa acilinca telafi eder)" -ForegroundColor Green
 
 Write-Host "[3/3] Ilk senkronizasyon simdi calistiriliyor..." -ForegroundColor Cyan
 & $SyncScriptPath -Force
@@ -1024,7 +1024,7 @@ Write-Host "  KURULUM TAMAMLANDI! ARTIK HICBIR SEY YAPMANA GEREK YOK! " -Foregro
 Write-Host "==========================================================" -ForegroundColor Green
 Write-Host ""
 Write-Host "Her gun normal sekilde oyuna girip Guild Bank'i acman yeterli;" -ForegroundColor White
-Write-Host "Windows Gorev Zamanlayici saatlik olarak yeni veriyi siteye otomatik yukler." -ForegroundColor Yellow
+Write-Host "Windows Gorev Zamanlayici gunde 1 kez (20:30) yeni veriyi siteye otomatik yukler." -ForegroundColor Yellow
 Write-Host "Log dosyasi: $AppDir\\sync.log" -ForegroundColor DarkGray
 Write-Host ""
 Read-Host "Pencereyi kapatmak icin Enter'a basin"

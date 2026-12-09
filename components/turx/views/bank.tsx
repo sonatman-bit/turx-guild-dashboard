@@ -25,6 +25,7 @@ import {
   X,
 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
+import type { BankItemTooltipMeta } from '@/app/api/wow-item/route'
 import {
   formatCopperText,
   splitCopper,
@@ -36,6 +37,7 @@ import { authHeaders } from '@/lib/client-session'
 import { BANK_ITEMS } from '@/lib/guild-data'
 import { cn } from '@/lib/utils'
 import { useAuth } from '../auth-provider'
+import { BankItemIcon, BankItemTooltipTrigger, getBankQualityMeta } from '../bank-item-tooltip'
 import { useSiteCopy } from '../site-copy-provider'
 import { useToast } from '../toast'
 import { Badge, Field, GhostButton, GoldButton, Modal, Panel, PanelTitle, SectionHeader, inputClass } from '../ui'
@@ -48,16 +50,6 @@ const CATEGORIES = [
 ] as const
 
 const TARGET_MAX_BY_NAME = new Map(BANK_ITEMS.map((i) => [i.name.toLowerCase(), i.max]))
-
-const QUALITY_TEXT_CLASS: Record<number, string> = {
-  0: 'text-[#9d9d9d]',
-  1: 'text-foreground',
-  2: 'text-[#1eff00]',
-  3: 'text-[#38bdf8]',
-  4: 'text-[#c084fc]',
-  5: 'text-[#ff8000]',
-  6: 'text-[#e6cc80]',
-}
 
 const PODIUM_STYLES = [
   {
@@ -166,28 +158,6 @@ interface BankLedgerDto {
   time: string
 }
 
-function WowItemIcon({ slug, name }: { slug?: string; name: string }) {
-  const [failed, setFailed] = useState(false)
-  if (!slug || failed) {
-    return (
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-md border border-border bg-[#0b1c30] text-gold/70">
-        <Package className="size-4" />
-      </span>
-    )
-  }
-  return (
-    <img
-      src={`/api/wow-icon/${encodeURIComponent(slug)}`}
-      alt={name}
-      width={32}
-      height={32}
-      loading="lazy"
-      onError={() => setFailed(true)}
-      className="size-8 shrink-0 rounded-md border border-border/80 bg-[#0b1c30] object-cover"
-    />
-  )
-}
-
 export function BankView() {
   const toast = useToast()
   const { user } = useAuth()
@@ -200,6 +170,7 @@ export function BankView() {
   const [snapshot, setSnapshot] = useState<StoredBankSnapshot | null>(null)
   const [history, setHistory] = useState<StoredBankLogEntry[]>([])
   const [contributors, setContributors] = useState<BankContributorSummary[]>([])
+  const [itemMetaMap, setItemMetaMap] = useState<Record<string, BankItemTooltipMeta>>({})
   const [syncToken, setSyncToken] = useState('')
 
   // Inventory & History filter state
@@ -249,6 +220,41 @@ export function BankView() {
   useEffect(() => {
     loadBankData()
   }, [])
+
+  // Fetch cached WoW icons + Forever/Wowhead hover tooltips for all synced bank items
+  useEffect(() => {
+    if (!snapshot?.items?.length) return
+    const missingIds = [
+      ...new Set(
+        snapshot.items
+          .map((i) => i.itemId)
+          .filter((id) => id > 0 && !itemMetaMap[String(id)]),
+      ),
+    ]
+    if (missingIds.length === 0) return
+
+    let cancelled = false
+    const chunkSize = 80
+    const fetchChunks = async () => {
+      for (let offset = 0; offset < missingIds.length; offset += chunkSize) {
+        const chunk = missingIds.slice(offset, offset + chunkSize)
+        try {
+          const res = await fetch(`/api/wow-item?ids=${chunk.join(',')}`)
+          if (!res.ok) continue
+          const data = (await res.json().catch(() => ({}))) as { items?: Record<string, BankItemTooltipMeta> }
+          if (!cancelled && data.items && Object.keys(data.items).length > 0) {
+            setItemMetaMap((prev) => ({ ...prev, ...data.items }))
+          }
+        } catch {
+          // Ignore transient metadata failures
+        }
+      }
+    }
+    void fetchChunks()
+    return () => {
+      cancelled = true
+    }
+  }, [snapshot])
 
   const openRequest = (item = '') => {
     setPreset(item)
@@ -948,22 +954,34 @@ export function BankView() {
                   activeTabIndex === 'all'
                     ? item.qty
                     : item.tabs.find((t) => t.tabIndex === activeTabIndex)?.qty || item.qty
+                const meta = item.itemId > 0 ? itemMetaMap[String(item.itemId)] : undefined
+                const effectiveIcon = item.icon || meta?.icon
+                const effectiveQuality = item.quality ?? meta?.quality ?? 1
+                const qMeta = getBankQualityMeta(effectiveQuality)
                 return (
                   <div
                     key={`${item.itemId}-${item.name}`}
-                    className="flex items-center justify-between gap-3 rounded-lg border border-border bg-[#071422] p-3"
+                    className="flex items-center justify-between gap-3 rounded-lg border border-border bg-[#071422] p-3 transition hover:border-gold/35"
                   >
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <WowItemIcon slug={item.icon} name={item.name} />
-                      <div className="min-w-0">
-                        <p className={cn('truncate text-sm font-medium', QUALITY_TEXT_CLASS[item.quality] || 'text-foreground')}>
+                    <BankItemTooltipTrigger item={item} meta={meta} displayQty={tabQty}>
+                      <BankItemIcon
+                        slug={effectiveIcon}
+                        quality={effectiveQuality}
+                        name={item.name}
+                        size={38}
+                        qty={tabQty}
+                        itemId={item.itemId}
+                        clickable
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold" style={{ color: qMeta.text }}>
                           {item.name}
                         </p>
                         <p className="truncate text-[11px] text-muted-foreground">
                           {item.tabs.map((t) => `${t.tabName} (${t.qty})`).join(' · ')}
                         </p>
                       </div>
-                    </div>
+                    </BankItemTooltipTrigger>
                     <div className="flex shrink-0 items-center gap-2">
                       <span className="rounded bg-muted/60 px-2 py-0.5 text-xs font-semibold tabular-nums text-silver">
                         x{tabQty}
@@ -1002,20 +1020,35 @@ export function BankView() {
                       const targetMax = TARGET_MAX_BY_NAME.get(item.name.toLowerCase())
                       const pct = targetMax ? Math.min(100, Math.round((item.qty / targetMax) * 100)) : null
                       const low = pct !== null && pct < 35
+                      const meta = item.itemId > 0 ? itemMetaMap[String(item.itemId)] : undefined
+                      const effectiveIcon = item.icon || meta?.icon
+                      const effectiveQuality = item.quality ?? meta?.quality ?? 1
+                      const qMeta = getBankQualityMeta(effectiveQuality)
                       return (
-                        <li key={`${item.itemId}-${item.name}`} className="rounded-lg border border-border bg-[#071422] p-3">
+                        <li
+                          key={`${item.itemId}-${item.name}`}
+                          className="rounded-lg border border-border bg-[#071422] p-3 transition hover:border-gold/35"
+                        >
                           <div className="flex items-center justify-between gap-2">
-                            <div className="flex min-w-0 items-center gap-2.5">
-                              <WowItemIcon slug={item.icon} name={item.name} />
-                              <div className="min-w-0">
-                                <p className={cn('truncate text-sm font-medium', QUALITY_TEXT_CLASS[item.quality] || 'text-foreground')}>
+                            <BankItemTooltipTrigger item={item} meta={meta}>
+                              <BankItemIcon
+                                slug={effectiveIcon}
+                                quality={effectiveQuality}
+                                name={item.name}
+                                size={36}
+                                qty={item.qty}
+                                itemId={item.itemId}
+                                clickable
+                              />
+                              <div className="min-w-0 flex-1">
+                                <p className="truncate text-sm font-semibold" style={{ color: qMeta.text }}>
                                   {item.name}
                                 </p>
                                 <p className="truncate text-[11px] text-muted-foreground">
                                   {item.tabs.map((t) => t.tabName).join(', ')}
                                 </p>
                               </div>
-                            </div>
+                            </BankItemTooltipTrigger>
                             <div className="flex shrink-0 items-center gap-2">
                               <span className="text-xs font-semibold tabular-nums text-gold">
                                 {targetMax ? `${item.qty}/${targetMax}` : `x${item.qty}`}
@@ -1207,7 +1240,7 @@ export function BankView() {
                     <span className="font-bold text-gold">1.</span> İndirilen <code className="text-foreground">TURXBankSync-Kurulum.ps1</code> dosyasına <strong>sağ tıklayın → PowerShell ile Çalıştır</strong> (tamamen açık metin, şifreleme/VBS içermez).
                   </li>
                   <li>
-                    <span className="font-bold text-gold">2.</span> Mevcut Baganator (<code className="text-foreground">Syndicator.lua</code>) veriniz anında siteye aktarılır; sessiz <code className="text-foreground">TURXBankSync</code> log toplayıcı kurulur ve resmi Windows Görev Zamanlayıcı&apos;ya saatlik görev eklenir.
+                    <span className="font-bold text-gold">2.</span> Mevcut Baganator (<code className="text-foreground">Syndicator.lua</code>) veriniz anında siteye aktarılır; sessiz <code className="text-foreground">TURXBankSync</code> log toplayıcı kurulur ve resmi Windows Görev Zamanlayıcı&apos;ya günlük görev (20:30) eklenir.
                   </li>
                   <li>
                     <span className="font-bold text-gold">3.</span> Artık ekstra hiçbir şey yapmanıza gerek yok! Her gün normal şekilde <strong>Guild Bank</strong>&apos;ı açıp oyundan çıktığınızda stok, log geçmişi ve İlk 3 Katkı Podyumu <strong>otomatik güncellenir</strong>.

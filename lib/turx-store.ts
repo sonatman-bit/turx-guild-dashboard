@@ -227,6 +227,46 @@ export type StoredTacticalPoint = {
 
 export type StoredTacticalPositionsMap = Record<string, Record<string, StoredTacticalPoint>>
 
+export type StoredTacticalMarker = {
+  id: string
+  icon: string
+  x: number
+  y: number
+  note: string
+}
+
+export type StoredTacticalMarkersMap = Record<string, StoredTacticalMarker[]>
+
+function normalizeTacticalMarkers(raw: unknown): StoredTacticalMarkersMap {
+  if (!raw || typeof raw !== 'object') return {}
+  const out: StoredTacticalMarkersMap = {}
+  for (const [layoutKey, listRaw] of Object.entries(raw as Record<string, unknown>)) {
+    const cleanKey = layoutKey.trim().slice(0, 120)
+    if (!cleanKey || !Array.isArray(listRaw)) continue
+    const cleanList: StoredTacticalMarker[] = []
+    for (const item of listRaw.slice(0, 24)) {
+      if (!item || typeof item !== 'object') continue
+      const m = item as Record<string, unknown>
+      const id = typeof m.id === 'string' && m.id.trim() ? m.id.trim().slice(0, 48) : ''
+      const icon = typeof m.icon === 'string' && m.icon.trim() ? m.icon.trim().slice(0, 24) : ''
+      const x = Number(m.x)
+      const y = Number(m.y)
+      if (!id || !icon || !Number.isFinite(x) || !Number.isFinite(y)) continue
+      cleanList.push({
+        id,
+        icon,
+        x: Math.max(4, Math.min(96, Math.round(x * 10) / 10)),
+        y: Math.max(6, Math.min(94, Math.round(y * 10) / 10)),
+        note: typeof m.note === 'string' ? m.note.trim().slice(0, 140) : '',
+      })
+    }
+    if (cleanList.length > 0) {
+      out[cleanKey] = cleanList
+    }
+  }
+  return out
+}
+
 function normalizeTacticalPositions(raw: unknown): StoredTacticalPositionsMap {
   if (!raw || typeof raw !== 'object') return {}
   const out: StoredTacticalPositionsMap = {}
@@ -268,6 +308,7 @@ export type GuildStore = {
   attuneSnapshot?: StoredAttuneSnapshot | null
   attuneSyncToken?: string
   tacticalPositions?: StoredTacticalPositionsMap
+  tacticalMarkers?: StoredTacticalMarkersMap
   messages?: StoredGuildMessage[]
   anonymousMessages?: StoredAnonymousMessage[]
   deletedAnonymousMessageIds?: Record<string, string>
@@ -321,6 +362,7 @@ export function emptyStore(): GuildStore {
     attuneSnapshot: null,
     attuneSyncToken: '',
     tacticalPositions: {},
+    tacticalMarkers: {},
     messages: [],
     anonymousMessages: [],
     deletedAnonymousMessageIds: {},
@@ -423,6 +465,7 @@ function normalizeStore(data: Partial<GuildStore> | null | undefined): GuildStor
     attuneSnapshot: normalizeStoredAttuneSnapshot(data.attuneSnapshot),
     attuneSyncToken: typeof data.attuneSyncToken === 'string' ? data.attuneSyncToken.trim() : '',
     tacticalPositions: normalizeTacticalPositions(data.tacticalPositions),
+    tacticalMarkers: normalizeTacticalMarkers(data.tacticalMarkers),
     messages: Array.isArray(data.messages) ? data.messages : [],
     anonymousMessages: Array.isArray(data.anonymousMessages)
       ? data.anonymousMessages
@@ -879,6 +922,10 @@ export function mergeGuildStores(current: GuildStore, incoming: Partial<GuildSto
     tacticalPositions: {
       ...normalizeTacticalPositions(base.tacticalPositions),
       ...normalizeTacticalPositions(target.tacticalPositions),
+    },
+    tacticalMarkers: {
+      ...normalizeTacticalMarkers(base.tacticalMarkers),
+      ...normalizeTacticalMarkers(target.tacticalMarkers),
     },
     messages: mergedMessages,
     anonymousMessages: mergedAnonymousMessages,

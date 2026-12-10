@@ -20,6 +20,7 @@ import {
   Skull,
   Sparkles,
   Swords,
+  Trash2,
   Users,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -39,7 +40,31 @@ import type { RaidEvent, RaidRoleType, RaidSubRoster } from '@/lib/raid-loot-sys
 import { useRaidSystem } from '@/lib/use-raid-system'
 import { cn } from '@/lib/utils'
 import { useToast } from './toast'
-import { Badge, Modal } from './ui'
+import { Badge, Modal, inputClass } from './ui'
+
+type CustomTacticalMarker = {
+  id: string
+  icon: string
+  x: number
+  y: number
+  note: string
+}
+
+const CUSTOM_MARKER_PRESETS = [
+  { id: 'skull', symbol: '💀', label: 'Kurukafa', defaultNote: '1. Öncelik Hedef', color: '#f8fafc', ring: '#ef4444' },
+  { id: 'cross', symbol: '❌', label: 'Çarpı', defaultNote: '2. Hedef / Switch', color: '#fca5a5', ring: '#f97316' },
+  { id: 'star', symbol: '⭐', label: 'Yıldız', defaultNote: 'Toplanma / Lider Noktası', color: '#fde047', ring: '#eab308' },
+  { id: 'triangle', symbol: '🔺', label: 'Üçgen', defaultNote: 'Totem / Güvenli Nokta', color: '#86efac', ring: '#22c55e' },
+  { id: 'diamond', symbol: '💎', label: 'Elmas', defaultNote: 'Kite / Özel Nokta', color: '#e879f9', ring: '#a855f7' },
+  { id: 'square', symbol: '🟦', label: 'Kare', defaultNote: 'Tank / Trap Noktası', color: '#7dd3fc', ring: '#38bdf8' },
+  { id: 'moon', symbol: '🌙', label: 'Ay', defaultNote: 'CC / Kontrol', color: '#cbd5e1', ring: '#94a3b8' },
+  { id: 'circle', symbol: '🟠', label: 'Daire', defaultNote: 'Soak / Stack Alanı', color: '#fdba74', ring: '#f97316' },
+  { id: 'hazard', symbol: '⚠️', label: 'Tehlike', defaultNote: 'Kaçış / Dikkat', color: '#fde047', ring: '#ef4444' },
+] as const
+
+function getMarkerPreset(iconId: string) {
+  return CUSTOM_MARKER_PRESETS.find((p) => p.id === iconId) || CUSTOM_MARKER_PRESETS[0]
+}
 
 type BarrowRosterOption = {
   key: string
@@ -154,6 +179,11 @@ function TacticalArenaBoard({
   customPositions,
   onMoveSlot,
   onDragEnd,
+  customMarkers,
+  selectedMarkerId,
+  onSelectMarker,
+  onMoveMarker,
+  onMarkerDragEnd,
   highlightedSlotId,
   onHighlightSlot,
   showOverlays,
@@ -164,31 +194,47 @@ function TacticalArenaBoard({
   customPositions: Record<string, { x: number; y: number }>
   onMoveSlot: (slotId: string, x: number, y: number) => void
   onDragEnd?: () => void
+  customMarkers: CustomTacticalMarker[]
+  selectedMarkerId: string | null
+  onSelectMarker: (markerId: string | null) => void
+  onMoveMarker: (markerId: string, x: number, y: number) => void
+  onMarkerDragEnd?: () => void
   highlightedSlotId: string | null
   onHighlightSlot: (slotId: string | null) => void
   showOverlays: boolean
   interactiveDrag?: boolean
 }) {
   const containerRef = useRef<HTMLDivElement>(null)
-  const [draggingSlot, setDraggingSlot] = useState<string | null>(null)
+  const [draggingTarget, setDraggingTarget] = useState<{ kind: 'slot' | 'marker'; id: string } | null>(null)
   const didMoveRef = useRef(false)
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!draggingSlot || !interactiveDrag || !containerRef.current) return
+    if (!draggingTarget || !interactiveDrag || !containerRef.current) return
     const rect = containerRef.current.getBoundingClientRect()
     if (rect.width <= 0 || rect.height <= 0) return
-    const x = Math.max(5, Math.min(95, ((e.clientX - rect.left) / rect.width) * 100))
-    const y = Math.max(7, Math.min(93, ((e.clientY - rect.top) / rect.height) * 100))
+    const x = Math.max(4, Math.min(96, ((e.clientX - rect.left) / rect.width) * 100))
+    const y = Math.max(6, Math.min(94, ((e.clientY - rect.top) / rect.height) * 100))
+    const rx = Math.round(x * 10) / 10
+    const ry = Math.round(y * 10) / 10
     didMoveRef.current = true
-    onMoveSlot(draggingSlot, Math.round(x * 10) / 10, Math.round(y * 10) / 10)
+    if (draggingTarget.kind === 'slot') {
+      onMoveSlot(draggingTarget.id, rx, ry)
+    } else {
+      onMoveMarker(draggingTarget.id, rx, ry)
+    }
   }
 
   const finishDrag = () => {
-    if (draggingSlot) {
-      setDraggingSlot(null)
+    if (draggingTarget) {
+      const finishedKind = draggingTarget.kind
+      setDraggingTarget(null)
       if (didMoveRef.current) {
         didMoveRef.current = false
-        onDragEnd?.()
+        if (finishedKind === 'slot') {
+          onDragEnd?.()
+        } else {
+          onMarkerDragEnd?.()
+        }
       }
     }
   }
@@ -387,11 +433,13 @@ function TacticalArenaBoard({
             onPointerDown={(e) => {
               if (!interactiveDrag) return
               e.stopPropagation()
-              setDraggingSlot(slot.slotId)
+              setDraggingTarget({ kind: 'slot', id: slot.slotId })
+              onSelectMarker(null)
               onHighlightSlot(slot.slotId)
             }}
             onClick={(e) => {
               e.stopPropagation()
+              onSelectMarker(null)
               onHighlightSlot(isHighlighted ? null : slot.slotId)
             }}
             className={cn(
@@ -439,6 +487,89 @@ function TacticalArenaBoard({
         )
       })}
 
+      {/* Custom Draggable Raid Target / Tactical Markers */}
+      {customMarkers.map((marker) => {
+        const preset = getMarkerPreset(marker.icon)
+        const isSel = selectedMarkerId === marker.id
+        return (
+          <div
+            key={marker.id}
+            style={{ left: `${marker.x}%`, top: `${marker.y}%` }}
+            onPointerDown={(e) => {
+              if (!interactiveDrag) return
+              e.stopPropagation()
+              setDraggingTarget({ kind: 'marker', id: marker.id })
+              onHighlightSlot(null)
+              onSelectMarker(marker.id)
+            }}
+            onClick={(e) => {
+              e.stopPropagation()
+              onHighlightSlot(null)
+              onSelectMarker(isSel ? null : marker.id)
+            }}
+            title={`${preset.label}${marker.note ? `: ${marker.note}` : ''}`}
+            className={cn(
+              'absolute -translate-x-1/2 -translate-y-1/2 transition-transform',
+              interactiveDrag ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer',
+              isSel ? 'z-30 scale-125' : 'z-25 hover:z-30 hover:scale-115',
+            )}
+          >
+            <div
+              style={{
+                borderColor: preset.ring,
+                boxShadow: isSel
+                  ? `0 0 0 2.5px rgba(0,242,254,0.6), 0 0 14px ${preset.ring}`
+                  : '0 0 10px rgba(0,0,0,0.9)',
+              }}
+              className="flex size-6 items-center justify-center rounded-full border-2 bg-[#050d17]/95 text-xs leading-none sm:size-7 sm:text-sm"
+            >
+              <span aria-hidden>{preset.symbol}</span>
+            </div>
+          </div>
+        )
+      })}
+
+      {/* Floating Corner Legend for Placed Custom Markers */}
+      {customMarkers.length > 0 && (
+        <div
+          onPointerDown={(e) => e.stopPropagation()}
+          className="absolute top-2.5 right-2.5 z-30 max-w-[210px] rounded-xl border border-gold/40 bg-[#050d17]/88 p-2.5 shadow-[0_8px_28px_rgb(0_0_0/0.75)] backdrop-blur-md sm:max-w-[255px]"
+        >
+          <div className="mb-1.5 flex items-center justify-between gap-2 border-b border-white/10 pb-1">
+            <span className="font-display text-[10px] font-bold tracking-wider text-gold uppercase">
+              Harita İşaretleri
+            </span>
+            <span className="font-mono text-[9px] text-muted-foreground">{customMarkers.length}</span>
+          </div>
+          <ul className="space-y-1">
+            {customMarkers.map((m) => {
+              const preset = getMarkerPreset(m.icon)
+              const isSel = selectedMarkerId === m.id
+              return (
+                <li key={m.id}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onHighlightSlot(null)
+                      onSelectMarker(isSel ? null : m.id)
+                    }}
+                    className={cn(
+                      'flex w-full items-start gap-1.5 rounded-md px-1.5 py-0.5 text-left text-[10px] leading-snug transition sm:text-[11px]',
+                      isSel ? 'bg-neon/15 text-neon' : 'text-silver hover:bg-white/5',
+                    )}
+                  >
+                    <span className="shrink-0 text-xs leading-tight">{preset.symbol}</span>
+                    <span className="min-w-0 break-words">
+                      {m.note || <em className="text-muted-foreground">{preset.label} (açıklama yok)</em>}
+                    </span>
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      )}
+
       {/* Bottom Legend Bar */}
       <div className="pointer-events-none absolute right-2.5 bottom-2.5 left-2.5 flex flex-wrap items-center justify-between gap-2">
         <span className="rounded-lg border border-white/15 bg-[#050d17]/85 px-2.5 py-1 text-[10px] font-medium text-silver backdrop-blur-sm sm:text-xs">
@@ -446,7 +577,7 @@ function TacticalArenaBoard({
         </span>
         {interactiveDrag && (
           <span className="hidden rounded-lg border border-neon/30 bg-[#050d17]/85 px-2 py-1 text-[10px] text-neon backdrop-blur-sm sm:inline-flex">
-            Oyuncu tokenlarını sürükleyerek yerini değiştirebilirsiniz
+            Oyuncu & işaret ikonlarını sürükleyerek yerleştirebilirsiniz
           </span>
         )}
       </div>
@@ -469,9 +600,13 @@ export function BarrowDeepsTacticsPanel() {
   const [customPositionsByKey, setCustomPositionsByKey] = useState<
     Record<string, Record<string, { x: number; y: number }>>
   >({})
+  const [customMarkersByKey, setCustomMarkersByKey] = useState<Record<string, CustomTacticalMarker[]>>({})
+  const [selectedMarkerId, setSelectedMarkerId] = useState<string | null>(null)
+  const [markerNoteDraft, setMarkerNoteDraft] = useState('')
   const latestPositionsRef = useRef<Record<string, Record<string, { x: number; y: number }>>>({})
+  const latestMarkersRef = useRef<Record<string, CustomTacticalMarker[]>>({})
 
-  // Load persisted tactical positions from server (synced across all users & refreshes)
+  // Load persisted tactical positions & custom markers from server (synced across all users & refreshes)
   useEffect(() => {
     let cancelled = false
     fetch('/api/strategy/positions', {
@@ -483,12 +618,16 @@ export function BarrowDeepsTacticsPanel() {
         const json = (await res.json().catch(() => ({}))) as {
           ok?: boolean
           positions?: Record<string, Record<string, { x: number; y: number }>>
+          markers?: Record<string, CustomTacticalMarker[]>
           canEdit?: boolean
         }
         if (cancelled || !res.ok || !json.ok) return
         const serverPositions = json.positions || {}
+        const serverMarkers = json.markers || {}
         latestPositionsRef.current = serverPositions
+        latestMarkersRef.current = serverMarkers
         setCustomPositionsByKey(serverPositions)
+        setCustomMarkersByKey(serverMarkers)
         setCanEditPositions(Boolean(json.canEdit))
       })
       .catch(() => undefined)
@@ -583,11 +722,30 @@ export function BarrowDeepsTacticsPanel() {
 
   const layoutKey = `${boss.id}::${slugifyTeamKey(activeRoster?.rosterName)}`
   const customPositions = customPositionsByKey[layoutKey] || customPositionsByKey[boss.id] || {}
+  const customMarkers = useMemo(
+    () => customMarkersByKey[layoutKey] || customMarkersByKey[boss.id] || [],
+    [customMarkersByKey, layoutKey, boss.id],
+  )
   const hasCustomPositions = Object.keys(customPositions).length > 0
   const allowDrag = canEditPositions || Boolean(raidData?.isOfficer || raidData?.isGm)
 
+  const selectedMarker = useMemo(
+    () => customMarkers.find((m) => m.id === selectedMarkerId) || null,
+    [customMarkers, selectedMarkerId],
+  )
+
+  useEffect(() => {
+    setMarkerNoteDraft(selectedMarker?.note ?? '')
+  }, [selectedMarker?.id, selectedMarker?.note])
+
   const persistLayout = useCallback(
-    async (targetKey: string, nextPositions: Record<string, { x: number; y: number }> | null) => {
+    async (
+      targetKey: string,
+      payload: {
+        positions?: Record<string, { x: number; y: number }> | null
+        markers?: CustomTacticalMarker[] | null
+      },
+    ) => {
       if (!allowDrag) return
       setSaveState('saving')
       try {
@@ -595,19 +753,24 @@ export function BarrowDeepsTacticsPanel() {
           method: 'POST',
           credentials: 'same-origin',
           headers: authHeaders({ 'Content-Type': 'application/json' }),
-          body: JSON.stringify({ layoutKey: targetKey, positions: nextPositions }),
+          body: JSON.stringify({ layoutKey: targetKey, ...payload }),
         })
         const json = (await res.json().catch(() => ({}))) as {
           ok?: boolean
           error?: string
           positions?: Record<string, Record<string, { x: number; y: number }>>
+          markers?: Record<string, CustomTacticalMarker[]>
         }
         if (!res.ok || !json.ok) {
-          throw new Error(json.error || 'Pozisyonlar kaydedilemedi.')
+          throw new Error(json.error || 'Değişiklikler kaydedilemedi.')
         }
         if (json.positions) {
           latestPositionsRef.current = json.positions
           setCustomPositionsByKey(json.positions)
+        }
+        if (json.markers) {
+          latestMarkersRef.current = json.markers
+          setCustomMarkersByKey(json.markers)
         }
         setSaveState('saved')
         setTimeout(() => setSaveState((s) => (s === 'saved' ? 'idle' : s)), 2500)
@@ -638,7 +801,7 @@ export function BarrowDeepsTacticsPanel() {
   const handleDragEnd = () => {
     const currentLayout = latestPositionsRef.current[layoutKey]
     if (currentLayout && Object.keys(currentLayout).length > 0) {
-      void persistLayout(layoutKey, currentLayout)
+      void persistLayout(layoutKey, { positions: currentLayout })
     }
   }
 
@@ -650,7 +813,65 @@ export function BarrowDeepsTacticsPanel() {
       latestPositionsRef.current = next
       return next
     })
-    void persistLayout(layoutKey, null)
+    void persistLayout(layoutKey, { positions: null })
+  }
+
+  const handleAddMarker = (iconId: string) => {
+    if (!allowDrag) return
+    const preset = getMarkerPreset(iconId)
+    const existing = latestMarkersRef.current[layoutKey] || latestMarkersRef.current[boss.id] || []
+    const offset = existing.length % 6
+    const newMarker: CustomTacticalMarker = {
+      id: `m-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      icon: preset.id,
+      x: Math.min(82, 22 + offset * 6),
+      y: Math.min(78, 22 + (existing.length % 4) * 7),
+      note: preset.defaultNote,
+    }
+    const nextList = [...existing, newMarker]
+    latestMarkersRef.current = { ...latestMarkersRef.current, [layoutKey]: nextList }
+    setCustomMarkersByKey((prev) => ({ ...prev, [layoutKey]: nextList }))
+    setHighlightedSlotId(null)
+    setSelectedMarkerId(newMarker.id)
+    setMarkerNoteDraft(newMarker.note)
+    void persistLayout(layoutKey, { markers: nextList })
+  }
+
+  const handleMoveMarker = (markerId: string, x: number, y: number) => {
+    setCustomMarkersByKey((prev) => {
+      const curr = prev[layoutKey] || prev[boss.id] || []
+      const nextList = curr.map((m) => (m.id === markerId ? { ...m, x, y } : m))
+      const nextAll = { ...prev, [layoutKey]: nextList }
+      latestMarkersRef.current = nextAll
+      return nextAll
+    })
+  }
+
+  const handleMarkerDragEnd = () => {
+    const nextList = latestMarkersRef.current[layoutKey]
+    if (Array.isArray(nextList)) {
+      void persistLayout(layoutKey, { markers: nextList })
+    }
+  }
+
+  const handleSaveMarkerNote = () => {
+    if (!selectedMarkerId) return
+    const curr = latestMarkersRef.current[layoutKey] || latestMarkersRef.current[boss.id] || []
+    const nextList = curr.map((m) =>
+      m.id === selectedMarkerId ? { ...m, note: markerNoteDraft.trim().slice(0, 140) } : m,
+    )
+    latestMarkersRef.current = { ...latestMarkersRef.current, [layoutKey]: nextList }
+    setCustomMarkersByKey((prev) => ({ ...prev, [layoutKey]: nextList }))
+    void persistLayout(layoutKey, { markers: nextList })
+  }
+
+  const handleDeleteMarker = (markerId: string) => {
+    const curr = latestMarkersRef.current[layoutKey] || latestMarkersRef.current[boss.id] || []
+    const nextList = curr.filter((m) => m.id !== markerId)
+    latestMarkersRef.current = { ...latestMarkersRef.current, [layoutKey]: nextList }
+    setCustomMarkersByKey((prev) => ({ ...prev, [layoutKey]: nextList }))
+    if (selectedMarkerId === markerId) setSelectedMarkerId(null)
+    void persistLayout(layoutKey, { markers: nextList })
   }
 
   const highlightedEntry = placedPlayers.find((p) => p.slot.slotId === highlightedSlotId) || null
@@ -686,7 +907,7 @@ export function BarrowDeepsTacticsPanel() {
               )}
             >
               <Swords className="size-3.5" />
-              Boss Taktikleri & Yerleşim (Pilot: Chillhowl)
+              Boss Taktikleri & Yerleşim (Aktif: {BARROW_BOSS_GUIDES.filter((b) => b.published).length}/8)
             </button>
             <button
               type="button"
@@ -1187,17 +1408,81 @@ export function BarrowDeepsTacticsPanel() {
                 </div>
               </div>
 
+              {/* GM / Officer Quick Raid Marker Palette */}
+              {allowDrag && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/80 bg-[#071422] px-3 py-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="mr-1 text-[11px] font-semibold text-gold">İkon Ekle:</span>
+                    {CUSTOM_MARKER_PRESETS.map((preset) => (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() => handleAddMarker(preset.id)}
+                        title={`${preset.label} ekle (${preset.defaultNote})`}
+                        className="inline-flex items-center gap-1 rounded-lg border border-border/80 bg-[#0b1b2d] px-2 py-1 text-xs transition hover:border-gold/60 hover:bg-gold/10"
+                      >
+                        <span className="text-sm leading-none">{preset.symbol}</span>
+                        <span className="hidden text-[10px] text-silver sm:inline">{preset.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                  <span className="text-[10px] text-muted-foreground">
+                    Tıkla → ekle, sürükle → köşede açıklama yaz
+                  </span>
+                </div>
+              )}
+
               <TacticalArenaBoard
                 boss={boss}
                 placedPlayers={placedPlayers}
                 customPositions={customPositions}
                 onMoveSlot={handleMoveSlot}
                 onDragEnd={handleDragEnd}
+                customMarkers={customMarkers}
+                selectedMarkerId={selectedMarkerId}
+                onSelectMarker={setSelectedMarkerId}
+                onMoveMarker={handleMoveMarker}
+                onMarkerDragEnd={handleMarkerDragEnd}
                 highlightedSlotId={highlightedSlotId}
                 onHighlightSlot={setHighlightedSlotId}
                 showOverlays={showOverlays}
                 interactiveDrag={allowDrag}
               />
+
+              {/* Selected Custom Marker Note Editor (GM / Officer) */}
+              {selectedMarker && allowDrag && (
+                <div className="flex flex-wrap items-center gap-2 rounded-xl border border-gold/45 bg-gold/10 px-3 py-2.5 text-xs">
+                  <span className="text-base leading-none">{getMarkerPreset(selectedMarker.icon).symbol}</span>
+                  <span className="font-semibold text-gold">{getMarkerPreset(selectedMarker.icon).label}:</span>
+                  <input
+                    type="text"
+                    value={markerNoteDraft}
+                    onChange={(e) => setMarkerNoteDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') handleSaveMarkerNote()
+                    }}
+                    placeholder="Köşede görünecek ikon açıklamasını yazın..."
+                    maxLength={140}
+                    className={cn(inputClass, 'min-w-[200px] flex-1 py-1.5 text-xs')}
+                  />
+                  <button
+                    type="button"
+                    onClick={handleSaveMarkerNote}
+                    className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-b from-[#e8c65a] to-[#b8922a] px-3 py-1.5 text-xs font-semibold text-[#1a1305] transition hover:brightness-110"
+                  >
+                    <Save className="size-3.5" />
+                    Açıklamayı Kaydet
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteMarker(selectedMarker.id)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-rose-500/45 bg-rose-500/15 px-2.5 py-1.5 text-xs font-medium text-rose-300 transition hover:bg-rose-500/25"
+                  >
+                    <Trash2 className="size-3.5" />
+                    Sil
+                  </button>
+                </div>
+              )}
 
               {highlightedEntry && (
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-neon/40 bg-neon/10 px-3 py-2 text-xs">
@@ -1369,13 +1654,66 @@ export function BarrowDeepsTacticsPanel() {
         description="Oyuncu tokenlarını sürükleyerek Discord yayını / toplantı sırasında canlı pozisyon planlayabilirsiniz."
         className="max-h-[96dvh] w-[96vw] max-w-[96vw] sm:max-w-[94vw] xl:max-w-[1600px]"
       >
-        <div className="mx-auto w-full max-w-[min(90vw,calc(80dvh*16/9))]">
+        <div className="mx-auto w-full max-w-[min(90vw,calc(80dvh*16/9))] space-y-2.5">
+          {allowDrag && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/80 bg-[#071422] px-3 py-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="mr-1 text-[11px] font-semibold text-gold">İkon Ekle:</span>
+                {CUSTOM_MARKER_PRESETS.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => handleAddMarker(preset.id)}
+                    title={`${preset.label} ekle`}
+                    className="inline-flex items-center gap-1 rounded-lg border border-border/80 bg-[#0b1b2d] px-2 py-1 text-xs transition hover:border-gold/60 hover:bg-gold/10"
+                  >
+                    <span className="text-sm leading-none">{preset.symbol}</span>
+                    <span className="text-[10px] text-silver">{preset.label}</span>
+                  </button>
+                ))}
+              </div>
+              {selectedMarker && (
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    value={markerNoteDraft}
+                    onChange={(e) => setMarkerNoteDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') handleSaveMarkerNote()
+                    }}
+                    placeholder="İkon açıklaması..."
+                    maxLength={140}
+                    className={cn(inputClass, 'w-56 py-1 text-xs')}
+                  />
+                  <button
+                    type="button"
+                    onClick={handleSaveMarkerNote}
+                    className="rounded-lg bg-gold px-2.5 py-1 text-xs font-semibold text-[#1a1305]"
+                  >
+                    Kaydet
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteMarker(selectedMarker.id)}
+                    className="rounded-lg border border-rose-500/45 bg-rose-500/15 px-2 py-1 text-xs text-rose-300"
+                  >
+                    Sil
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
           <TacticalArenaBoard
             boss={boss}
             placedPlayers={placedPlayers}
             customPositions={customPositions}
             onMoveSlot={handleMoveSlot}
             onDragEnd={handleDragEnd}
+            customMarkers={customMarkers}
+            selectedMarkerId={selectedMarkerId}
+            onSelectMarker={setSelectedMarkerId}
+            onMoveMarker={handleMoveMarker}
+            onMarkerDragEnd={handleMarkerDragEnd}
             highlightedSlotId={highlightedSlotId}
             onHighlightSlot={setHighlightedSlotId}
             showOverlays={showOverlays}

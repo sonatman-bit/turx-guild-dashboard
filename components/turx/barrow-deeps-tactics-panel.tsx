@@ -13,6 +13,8 @@ import {
   Lock,
   Map as MapIcon,
   Maximize2,
+  Pencil,
+  Plus,
   RotateCcw,
   Save,
   Shield,
@@ -22,6 +24,7 @@ import {
   Swords,
   Trash2,
   Users,
+  X,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
@@ -37,6 +40,12 @@ import {
 import { authHeaders } from '@/lib/client-session'
 import { CLASS_COLORS } from '@/lib/guild-data'
 import type { RaidEvent, RaidRoleType, RaidSubRoster } from '@/lib/raid-loot-system'
+import type {
+  StoredBossAbilityOverride,
+  StoredBossTacticOverride,
+  StoredBossTacticsMap,
+  StoredBossTotemBreakdownOverride,
+} from '@/lib/turx-store'
 import { useRaidSystem } from '@/lib/use-raid-system'
 import { cn } from '@/lib/utils'
 import { useToast } from './toast'
@@ -601,12 +610,27 @@ export function BarrowDeepsTacticsPanel() {
     Record<string, Record<string, { x: number; y: number }>>
   >({})
   const [customMarkersByKey, setCustomMarkersByKey] = useState<Record<string, CustomTacticalMarker[]>>({})
+  const [tacticsByBossId, setTacticsByBossId] = useState<StoredBossTacticsMap>({})
+  const [editingSection, setEditingSection] = useState<
+    null | 'summary' | 'totems' | 'abilities' | 'role:tank' | 'role:healer' | 'role:melee' | 'role:ranged'
+  >(null)
+  const [tacticSaving, setTacticSaving] = useState(false)
+
+  // Draft states for inline tactic editors
+  const [summaryDraft, setSummaryDraft] = useState('')
+  const [ptrNoteDraft, setPtrNoteDraft] = useState('')
+  const [potionsDraft, setPotionsDraft] = useState<string[]>([])
+  const [newPotionInput, setNewPotionInput] = useState('')
+  const [totemDraft, setTotemDraft] = useState<StoredBossTotemBreakdownOverride | null>(null)
+  const [abilitiesDraft, setAbilitiesDraft] = useState<StoredBossAbilityOverride[]>([])
+  const [roleLinesDraft, setRoleLinesDraft] = useState<string[]>([])
+
   const [selectedMarkerId, setSelectedMarkerId] = useState<string | null>(null)
   const [markerNoteDraft, setMarkerNoteDraft] = useState('')
   const latestPositionsRef = useRef<Record<string, Record<string, { x: number; y: number }>>>({})
   const latestMarkersRef = useRef<Record<string, CustomTacticalMarker[]>>({})
 
-  // Load persisted tactical positions & custom markers from server (synced across all users & refreshes)
+  // Load persisted tactical positions, custom markers & boss tactic overrides from server
   useEffect(() => {
     let cancelled = false
     fetch('/api/strategy/positions', {
@@ -619,6 +643,7 @@ export function BarrowDeepsTacticsPanel() {
           ok?: boolean
           positions?: Record<string, Record<string, { x: number; y: number }>>
           markers?: Record<string, CustomTacticalMarker[]>
+          tactics?: StoredBossTacticsMap
           canEdit?: boolean
         }
         if (cancelled || !res.ok || !json.ok) return
@@ -628,6 +653,7 @@ export function BarrowDeepsTacticsPanel() {
         latestMarkersRef.current = serverMarkers
         setCustomPositionsByKey(serverPositions)
         setCustomMarkersByKey(serverMarkers)
+        setTacticsByBossId(json.tactics || {})
         setCanEditPositions(Boolean(json.canEdit))
       })
       .catch(() => undefined)
@@ -873,6 +899,120 @@ export function BarrowDeepsTacticsPanel() {
     if (selectedMarkerId === markerId) setSelectedMarkerId(null)
     void persistLayout(layoutKey, { markers: nextList })
   }
+
+  // Close inline tactic editor when switching bosses
+  useEffect(() => {
+    setEditingSection(null)
+  }, [boss.id])
+
+  const bossOverride: StoredBossTacticOverride | undefined = tacticsByBossId[boss.id]
+  const effectiveSummary = bossOverride?.summary ?? boss.summary
+  const effectivePtrNote =
+    bossOverride && 'ptrNote' in bossOverride ? bossOverride.ptrNote : boss.ptrNote
+  const effectivePotions = bossOverride?.recommendedPotions ?? boss.recommendedPotions
+  const effectiveTotemBreakdown: StoredBossTotemBreakdownOverride | undefined =
+    bossOverride?.totemBreakdown ?? boss.totemBreakdown
+  const effectiveAbilities: StoredBossAbilityOverride[] =
+    bossOverride?.abilities ?? boss.abilities
+  const effectiveRoleDirectives = {
+    tank: bossOverride?.roleDirectives?.tank ?? boss.roleDirectives.tank,
+    healer: bossOverride?.roleDirectives?.healer ?? boss.roleDirectives.healer,
+    melee: bossOverride?.roleDirectives?.melee ?? boss.roleDirectives.melee,
+    ranged: bossOverride?.roleDirectives?.ranged ?? boss.roleDirectives.ranged,
+  }
+
+  const persistBossTacticPatch = useCallback(
+    async (
+      bossId: string,
+      patch: {
+        summary?: string | null
+        ptrNote?: string | null
+        recommendedPotions?: string[] | null
+        totemBreakdown?: StoredBossTotemBreakdownOverride | null
+        abilities?: StoredBossAbilityOverride[] | null
+        roleDirectives?: {
+          tank?: string[] | null
+          healer?: string[] | null
+          melee?: string[] | null
+          ranged?: string[] | null
+        } | null
+      },
+      successMsg = 'Taktik notları kaydedildi.',
+    ) => {
+      if (!allowDrag) return false
+      setTacticSaving(true)
+      try {
+        const res = await fetch('/api/strategy/tactics', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: authHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({ bossId, patch }),
+        })
+        const json = (await res.json().catch(() => ({}))) as {
+          ok?: boolean
+          error?: string
+          tactics?: StoredBossTacticsMap
+        }
+        if (!res.ok || !json.ok) {
+          throw new Error(json.error || 'Taktik kaydedilemedi.')
+        }
+        if (json.tactics) {
+          setTacticsByBossId(json.tactics)
+        }
+        setEditingSection(null)
+        toast({ title: 'Kaydedildi', description: successMsg, variant: 'success' })
+        return true
+      } catch (err) {
+        toast({
+          title: 'Kaydedilemedi',
+          description: err instanceof Error ? err.message : 'Taktik kaydedilirken hata oluştu.',
+          variant: 'error',
+        })
+        return false
+      } finally {
+        setTacticSaving(false)
+      }
+    },
+    [allowDrag, toast],
+  )
+
+  const openSummaryEditor = () => {
+    setSummaryDraft(effectiveSummary)
+    setPtrNoteDraft(effectivePtrNote || '')
+    setPotionsDraft([...effectivePotions])
+    setNewPotionInput('')
+    setEditingSection('summary')
+  }
+
+  const openTotemEditor = () => {
+    if (!effectiveTotemBreakdown) return
+    setTotemDraft({
+      title: effectiveTotemBreakdown.title,
+      ruleNote: effectiveTotemBreakdown.ruleNote,
+      resurgenceNote: effectiveTotemBreakdown.resurgenceNote,
+      totems: effectiveTotemBreakdown.totems.map((t) => ({ ...t })),
+    })
+    setEditingSection('totems')
+  }
+
+  const openAbilitiesEditor = () => {
+    setAbilitiesDraft(effectiveAbilities.map((ab) => ({ ...ab })))
+    setEditingSection('abilities')
+  }
+
+  const openRoleEditor = (roleKey: 'tank' | 'healer' | 'melee' | 'ranged') => {
+    setRoleLinesDraft([...effectiveRoleDirectives[roleKey]])
+    setEditingSection(`role:${roleKey}`)
+  }
+
+  const hasSummaryOverride = Boolean(
+    bossOverride &&
+      (bossOverride.summary !== undefined ||
+        bossOverride.ptrNote !== undefined ||
+        bossOverride.recommendedPotions !== undefined),
+  )
+  const hasTotemOverride = Boolean(bossOverride?.totemBreakdown !== undefined)
+  const hasAbilitiesOverride = Boolean(bossOverride?.abilities !== undefined)
 
   const highlightedEntry = placedPlayers.find((p) => p.slot.slotId === highlightedSlotId) || null
   const week1Bosses = BARROW_BOSS_GUIDES.filter((b) => b.wing === 'week1')
@@ -1342,27 +1482,181 @@ export function BarrowDeepsTacticsPanel() {
                     {sc}
                   </Badge>
                 ))}
+                {allowDrag && editingSection !== 'summary' && (
+                  <button
+                    type="button"
+                    onClick={openSummaryEditor}
+                    className="inline-flex items-center gap-1 rounded-lg border border-gold/40 bg-gold/10 px-2.5 py-1 text-[11px] font-semibold text-gold transition hover:bg-gold/20"
+                  >
+                    <Pencil className="size-3" />
+                    Düzenle
+                  </button>
+                )}
               </div>
             </div>
 
-            <p className="mt-3 text-sm leading-relaxed text-silver">{boss.summary}</p>
+            {editingSection === 'summary' ? (
+              <div className="mt-3 space-y-3 rounded-xl border border-gold/35 bg-[#0b1b2d]/85 p-3.5">
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-gold uppercase">
+                    Boss Özeti / Genel Taktik
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={summaryDraft}
+                    onChange={(e) => setSummaryDraft(e.target.value)}
+                    maxLength={1200}
+                    className={cn(inputClass, 'w-full resize-y text-xs leading-relaxed')}
+                  />
+                </div>
 
-            {boss.ptrNote && (
-              <p className="mt-3 flex items-start gap-2 rounded-lg border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
-                <Info className="mt-0.5 size-3.5 shrink-0 text-amber-400" />
-                <span>{boss.ptrNote}</span>
-              </p>
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-amber-300 uppercase">
+                    Önemli / PTR / Raid Lideri Uyarı Notu (boş bırakılırsa gizlenir)
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={ptrNoteDraft}
+                    onChange={(e) => setPtrNoteDraft(e.target.value)}
+                    maxLength={800}
+                    placeholder="Örn: Faz geçişi, özel ekip notu veya PTR farkı..."
+                    className={cn(inputClass, 'w-full resize-y text-xs leading-relaxed')}
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1.5 block text-[11px] font-semibold text-emerald-300 uppercase">
+                    Önerilen İksirler & Consumable Listesi
+                  </label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {potionsDraft.map((pot, idx) => (
+                      <span
+                        key={`${pot}-${idx}`}
+                        className="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1 text-[11px] text-emerald-200"
+                      >
+                        {pot}
+                        <button
+                          type="button"
+                          onClick={() => setPotionsDraft((prev) => prev.filter((_, i) => i !== idx))}
+                          aria-label={`${pot} kaldır`}
+                          className="rounded-full p-0.5 text-emerald-300 transition hover:bg-rose-500/30 hover:text-rose-200"
+                        >
+                          <X className="size-3" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <input
+                      type="text"
+                      value={newPotionInput}
+                      onChange={(e) => setNewPotionInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault()
+                          const clean = newPotionInput.trim()
+                          if (clean && potionsDraft.length < 16) {
+                            setPotionsDraft((prev) => [...prev, clean])
+                            setNewPotionInput('')
+                          }
+                        }
+                      }}
+                      placeholder="Yeni iksir veya eşya ekle..."
+                      maxLength={100}
+                      className={cn(inputClass, 'min-w-[200px] flex-1 py-1.5 text-xs')}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const clean = newPotionInput.trim()
+                        if (clean && potionsDraft.length < 16) {
+                          setPotionsDraft((prev) => [...prev, clean])
+                          setNewPotionInput('')
+                        }
+                      }}
+                      className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/45 bg-emerald-500/15 px-2.5 py-1.5 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/25"
+                    >
+                      <Plus className="size-3.5" />
+                      Ekle
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-2.5">
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={tacticSaving}
+                      onClick={() =>
+                        void persistBossTacticPatch(
+                          boss.id,
+                          {
+                            summary: summaryDraft.trim() || boss.summary,
+                            ptrNote: ptrNoteDraft.trim(),
+                            recommendedPotions: potionsDraft,
+                          },
+                          'Boss özeti ve iksir listesi güncellendi.',
+                        )
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-b from-[#e8c65a] to-[#b8922a] px-3 py-1.5 text-xs font-semibold text-[#1a1305] transition hover:brightness-110 disabled:opacity-60"
+                    >
+                      <Save className="size-3.5" />
+                      {tacticSaving ? 'Kaydediliyor...' : 'Kaydet'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={tacticSaving}
+                      onClick={() => setEditingSection(null)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-border bg-[#071422] px-3 py-1.5 text-xs text-silver transition hover:border-white/30"
+                    >
+                      <X className="size-3.5" />
+                      İptal
+                    </button>
+                  </div>
+                  {hasSummaryOverride && (
+                    <button
+                      type="button"
+                      disabled={tacticSaving}
+                      onClick={() =>
+                        void persistBossTacticPatch(
+                          boss.id,
+                          { summary: null, ptrNote: null, recommendedPotions: null },
+                          'Boss özeti varsayılan haline döndürüldü.',
+                        )
+                      }
+                      className="inline-flex items-center gap-1 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-xs text-amber-300 transition hover:bg-amber-500/20"
+                    >
+                      <RotateCcw className="size-3" />
+                      Varsayılana Dön
+                    </button>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <>
+                <p className="mt-3 text-sm leading-relaxed text-silver">{effectiveSummary}</p>
+
+                {effectivePtrNote && (
+                  <p className="mt-3 flex items-start gap-2 rounded-lg border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+                    <Info className="mt-0.5 size-3.5 shrink-0 text-amber-400" />
+                    <span>{effectivePtrNote}</span>
+                  </p>
+                )}
+
+                {/* Recommended Potions */}
+                <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-border/60 pt-3">
+                  <span className="text-[11px] font-semibold text-muted-foreground uppercase">Önerilen İksirler:</span>
+                  {effectivePotions.map((pot) => (
+                    <Badge key={pot} className="border-emerald-500/35 bg-emerald-500/10 text-[11px] text-emerald-300">
+                      {pot}
+                    </Badge>
+                  ))}
+                  {hasSummaryOverride && (
+                    <Badge className="ml-auto border-neon/35 bg-neon/10 text-[10px] text-neon">Özel Not</Badge>
+                  )}
+                </div>
+              </>
             )}
-
-            {/* Recommended Potions */}
-            <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-border/60 pt-3">
-              <span className="text-[11px] font-semibold text-muted-foreground uppercase">Önerilen İksirler:</span>
-              {boss.recommendedPotions.map((pot) => (
-                <Badge key={pot} className="border-emerald-500/35 bg-emerald-500/10 text-[11px] text-emerald-300">
-                  {pot}
-                </Badge>
-              ))}
-            </div>
           </div>
 
           {/* FULL-WIDTH TACTICAL ARENA VISUAL + BELOW SLOT ASSIGNMENT & UTILITY GRID */}
@@ -1580,102 +1874,583 @@ export function BarrowDeepsTacticsPanel() {
           </div>
 
           {/* Dedicated Elemental Totem Breakdown & Priority Matrix (Elder Tangleclaw) */}
-          {boss.totemBreakdown && (
+          {effectiveTotemBreakdown && (
             <div className="rounded-xl border border-gold/35 bg-gradient-to-br from-[#0d1f33] via-[#081626] to-[#071422] p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h5 className="flex items-center gap-2 font-display text-xs font-bold tracking-wider text-gold uppercase">
                   <Flame className="size-4 text-amber-400" />
-                  {boss.totemBreakdown.title}
+                  {effectiveTotemBreakdown.title}
                 </h5>
-                <Badge className="border-rose-500/45 bg-rose-500/15 text-[10px] text-rose-200">
-                  DoT / Bleed Dirençli → Direkt Hasar Şart!
-                </Badge>
-              </div>
-
-              <p className="mt-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs leading-relaxed text-amber-100">
-                {boss.totemBreakdown.ruleNote}
-              </p>
-
-              <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                {boss.totemBreakdown.totems.map((t) => {
-                  const styleByEl = {
-                    Water: 'border-sky-400/45 bg-sky-950/25 text-sky-300',
-                    Fire: 'border-orange-400/45 bg-orange-950/25 text-orange-300',
-                    Air: 'border-teal-400/45 bg-teal-950/25 text-teal-300',
-                    Earth: 'border-amber-500/40 bg-amber-950/20 text-amber-300',
-                  }[t.element]
-                  return (
-                    <div
-                      key={t.element}
-                      className={cn('flex flex-col rounded-xl border p-3.5', styleByEl.split(' ').slice(0, 2).join(' '))}
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge className="border-rose-500/45 bg-rose-500/15 text-[10px] text-rose-200">
+                    DoT / Bleed Dirençli → Direkt Hasar Şart!
+                  </Badge>
+                  {hasTotemOverride && editingSection !== 'totems' && (
+                    <Badge className="border-neon/35 bg-neon/10 text-[10px] text-neon">Özel</Badge>
+                  )}
+                  {allowDrag && editingSection !== 'totems' && (
+                    <button
+                      type="button"
+                      onClick={openTotemEditor}
+                      className="inline-flex items-center gap-1 rounded-lg border border-gold/40 bg-gold/10 px-2.5 py-1 text-[11px] font-semibold text-gold transition hover:bg-gold/20"
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1.5 font-mono text-xs font-bold text-white">
-                          <span className="text-base leading-none">{t.marker}</span>
-                          #{t.priority}
-                        </span>
-                        <Badge className={cn('border-current/35 bg-black/30 text-[10px]', styleByEl.split(' ')[2])}>
-                          {t.badge}
-                        </Badge>
-                      </div>
-                      <h6 className={cn('mt-2 font-display text-sm font-bold', styleByEl.split(' ')[2])}>
-                        {t.name}
-                      </h6>
-                      <p className="mt-1.5 text-xs leading-relaxed text-silver/90">{t.effect}</p>
-                      <p className="mt-auto pt-2.5 text-[11px] leading-snug text-emerald-200">
-                        <strong>Aksiyon:</strong> {t.howToKill}
-                      </p>
-                    </div>
-                  )
-                })}
+                      <Pencil className="size-3" />
+                      Düzenle
+                    </button>
+                  )}
+                </div>
               </div>
 
-              <div className="mt-3 flex items-start gap-2 rounded-lg border border-rose-500/35 bg-rose-950/25 px-3 py-2 text-xs text-rose-200">
-                <AlertTriangle className="mt-0.5 size-4 shrink-0 text-rose-400" />
-                <span>{boss.totemBreakdown.resurgenceNote}</span>
-              </div>
+              {editingSection === 'totems' && totemDraft ? (
+                <div className="mt-3 space-y-3 rounded-xl border border-gold/35 bg-[#071422]/90 p-3.5">
+                  <div className="grid gap-3 md:grid-cols-2">
+                    <div>
+                      <label className="mb-1 block text-[11px] font-semibold text-gold uppercase">Bölüm Başlığı</label>
+                      <input
+                        type="text"
+                        value={totemDraft.title}
+                        onChange={(e) => setTotemDraft({ ...totemDraft, title: e.target.value })}
+                        maxLength={140}
+                        className={cn(inputClass, 'w-full py-1.5 text-xs')}
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-[11px] font-semibold text-amber-300 uppercase">
+                        Üst Kural Notu
+                      </label>
+                      <input
+                        type="text"
+                        value={totemDraft.ruleNote}
+                        onChange={(e) => setTotemDraft({ ...totemDraft, ruleNote: e.target.value })}
+                        maxLength={600}
+                        className={cn(inputClass, 'w-full py-1.5 text-xs')}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    {totemDraft.totems.map((t, idx) => (
+                      <div
+                        key={idx}
+                        className="rounded-xl border border-border/80 bg-[#0b1b2d]/85 p-3 space-y-2"
+                      >
+                        <div className="flex flex-wrap items-center gap-2">
+                          <label className="text-[10px] font-semibold text-muted-foreground">Sıra:</label>
+                          <input
+                            type="number"
+                            min={1}
+                            max={8}
+                            value={t.priority}
+                            onChange={(e) =>
+                              setTotemDraft({
+                                ...totemDraft,
+                                totems: totemDraft.totems.map((item, i) =>
+                                  i === idx ? { ...item, priority: Number(e.target.value) || 1 } : item,
+                                ),
+                              })
+                            }
+                            className={cn(inputClass, 'w-14 py-1 text-center font-mono text-xs')}
+                          />
+                          <select
+                            value={t.marker}
+                            onChange={(e) =>
+                              setTotemDraft({
+                                ...totemDraft,
+                                totems: totemDraft.totems.map((item, i) =>
+                                  i === idx ? { ...item, marker: e.target.value } : item,
+                                ),
+                              })
+                            }
+                            aria-label="Totem işareti"
+                            className="rounded-lg border border-border bg-[#071422] px-2 py-1 text-xs text-foreground"
+                          >
+                            {['💀', '❌', '🔺', '🟦', '⭐', '💎', '🌙', '🟠', '⚠️'].map((sym) => (
+                              <option key={sym} value={sym}>
+                                {sym}
+                              </option>
+                            ))}
+                          </select>
+                          <select
+                            value={t.element}
+                            onChange={(e) =>
+                              setTotemDraft({
+                                ...totemDraft,
+                                totems: totemDraft.totems.map((item, i) =>
+                                  i === idx
+                                    ? { ...item, element: e.target.value as 'Water' | 'Fire' | 'Air' | 'Earth' }
+                                    : item,
+                                ),
+                              })
+                            }
+                            aria-label="Totem rengi"
+                            className="rounded-lg border border-border bg-[#071422] px-2 py-1 text-xs text-foreground"
+                          >
+                            <option value="Water">Su (Mavi)</option>
+                            <option value="Fire">Ateş (Turuncu)</option>
+                            <option value="Air">Hava (Turkuaz)</option>
+                            <option value="Earth">Toprak (Kehribar)</option>
+                          </select>
+                          <input
+                            type="text"
+                            value={t.name}
+                            onChange={(e) =>
+                              setTotemDraft({
+                                ...totemDraft,
+                                totems: totemDraft.totems.map((item, i) =>
+                                  i === idx ? { ...item, name: e.target.value } : item,
+                                ),
+                              })
+                            }
+                            placeholder="Totem adı..."
+                            maxLength={120}
+                            className={cn(inputClass, 'min-w-[160px] flex-1 py-1 text-xs font-semibold')}
+                          />
+                          <input
+                            type="text"
+                            value={t.badge}
+                            onChange={(e) =>
+                              setTotemDraft({
+                                ...totemDraft,
+                                totems: totemDraft.totems.map((item, i) =>
+                                  i === idx ? { ...item, badge: e.target.value } : item,
+                                ),
+                              })
+                            }
+                            placeholder="Öncelik etiketi..."
+                            maxLength={60}
+                            className={cn(inputClass, 'w-36 py-1 text-xs')}
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setTotemDraft({
+                                ...totemDraft,
+                                totems: totemDraft.totems.filter((_, i) => i !== idx),
+                              })
+                            }
+                            className="inline-flex items-center gap-1 rounded-lg border border-rose-500/40 bg-rose-500/15 px-2 py-1 text-[11px] text-rose-300 hover:bg-rose-500/25"
+                          >
+                            <Trash2 className="size-3" />
+                            Sil
+                          </button>
+                        </div>
+
+                        <div className="grid gap-2 md:grid-cols-2">
+                          <textarea
+                            rows={2}
+                            value={t.effect}
+                            onChange={(e) =>
+                              setTotemDraft({
+                                ...totemDraft,
+                                totems: totemDraft.totems.map((item, i) =>
+                                  i === idx ? { ...item, effect: e.target.value } : item,
+                                ),
+                              })
+                            }
+                            placeholder="Totemin özelliği / etkisi..."
+                            maxLength={500}
+                            className={cn(inputClass, 'w-full resize-y text-xs')}
+                          />
+                          <textarea
+                            rows={2}
+                            value={t.howToKill}
+                            onChange={(e) =>
+                              setTotemDraft({
+                                ...totemDraft,
+                                totems: totemDraft.totems.map((item, i) =>
+                                  i === idx ? { ...item, howToKill: e.target.value } : item,
+                                ),
+                              })
+                            }
+                            placeholder="Aksiyon / nasıl kesilir..."
+                            maxLength={400}
+                            className={cn(inputClass, 'w-full resize-y text-xs')}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div>
+                    <button
+                      type="button"
+                      disabled={totemDraft.totems.length >= 8}
+                      onClick={() =>
+                        setTotemDraft({
+                          ...totemDraft,
+                          totems: [
+                            ...totemDraft.totems,
+                            {
+                              priority: totemDraft.totems.length + 1,
+                              element: 'Fire',
+                              marker: '⭐',
+                              name: 'Yeni Totem / Hedef',
+                              badge: `${totemDraft.totems.length + 1}. Öncelik`,
+                              effect: '',
+                              howToKill: '',
+                            },
+                          ],
+                        })
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-neon/45 bg-neon/10 px-3 py-1.5 text-xs font-semibold text-neon transition hover:bg-neon/20 disabled:opacity-50"
+                    >
+                      <Plus className="size-3.5" />
+                      Yeni Totem Kartı Ekle
+                    </button>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold text-rose-300 uppercase">
+                      Alt Faz / Uyarı Notu (%30 Totemic Resurgence vb.)
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={totemDraft.resurgenceNote}
+                      onChange={(e) => setTotemDraft({ ...totemDraft, resurgenceNote: e.target.value })}
+                      maxLength={600}
+                      className={cn(inputClass, 'w-full resize-y text-xs')}
+                    />
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-2.5">
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={tacticSaving}
+                        onClick={() =>
+                          void persistBossTacticPatch(
+                            boss.id,
+                            { totemBreakdown: totemDraft },
+                            'Totem özellikleri ve kesim önceliği güncellendi.',
+                          )
+                        }
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-b from-[#e8c65a] to-[#b8922a] px-3 py-1.5 text-xs font-semibold text-[#1a1305] transition hover:brightness-110 disabled:opacity-60"
+                      >
+                        <Save className="size-3.5" />
+                        {tacticSaving ? 'Kaydediliyor...' : 'Kaydet'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={tacticSaving}
+                        onClick={() => setEditingSection(null)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-border bg-[#071422] px-3 py-1.5 text-xs text-silver transition hover:border-white/30"
+                      >
+                        <X className="size-3.5" />
+                        İptal
+                      </button>
+                    </div>
+                    {hasTotemOverride && (
+                      <button
+                        type="button"
+                        disabled={tacticSaving}
+                        onClick={() =>
+                          void persistBossTacticPatch(
+                            boss.id,
+                            { totemBreakdown: null },
+                            'Totem kartları varsayılan haline döndürüldü.',
+                          )
+                        }
+                        className="inline-flex items-center gap-1 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-xs text-amber-300 transition hover:bg-amber-500/20"
+                      >
+                        <RotateCcw className="size-3" />
+                        Varsayılana Dön
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <>
+                  {effectiveTotemBreakdown.ruleNote && (
+                    <p className="mt-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs leading-relaxed text-amber-100">
+                      {effectiveTotemBreakdown.ruleNote}
+                    </p>
+                  )}
+
+                  <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                    {effectiveTotemBreakdown.totems.map((t, idx) => {
+                      const styleByEl = {
+                        Water: 'border-sky-400/45 bg-sky-950/25 text-sky-300',
+                        Fire: 'border-orange-400/45 bg-orange-950/25 text-orange-300',
+                        Air: 'border-teal-400/45 bg-teal-950/25 text-teal-300',
+                        Earth: 'border-amber-500/40 bg-amber-950/20 text-amber-300',
+                      }[t.element]
+                      return (
+                        <div
+                          key={`${t.element}-${t.name}-${idx}`}
+                          className={cn(
+                            'flex flex-col rounded-xl border p-3.5',
+                            styleByEl.split(' ').slice(0, 2).join(' '),
+                          )}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 font-mono text-xs font-bold text-white">
+                              <span className="text-base leading-none">{t.marker}</span>
+                              #{t.priority}
+                            </span>
+                            {t.badge && (
+                              <Badge className={cn('border-current/35 bg-black/30 text-[10px]', styleByEl.split(' ')[2])}>
+                                {t.badge}
+                              </Badge>
+                            )}
+                          </div>
+                          <h6 className={cn('mt-2 font-display text-sm font-bold', styleByEl.split(' ')[2])}>
+                            {t.name}
+                          </h6>
+                          {t.effect && <p className="mt-1.5 text-xs leading-relaxed text-silver/90">{t.effect}</p>}
+                          {t.howToKill && (
+                            <p className="mt-auto pt-2.5 text-[11px] leading-snug text-emerald-200">
+                              <strong>Aksiyon:</strong> {t.howToKill}
+                            </p>
+                          )}
+                        </div>
+                      )
+                    })}
+                  </div>
+
+                  {effectiveTotemBreakdown.resurgenceNote && (
+                    <div className="mt-3 flex items-start gap-2 rounded-lg border border-rose-500/35 bg-rose-950/25 px-3 py-2 text-xs text-rose-200">
+                      <AlertTriangle className="mt-0.5 size-4 shrink-0 text-rose-400" />
+                      <span>{effectiveTotemBreakdown.resurgenceNote}</span>
+                    </div>
+                  )}
+                </>
+              )}
             </div>
           )}
 
           {/* Boss Abilities & Counters */}
           <div className="rounded-xl border border-border bg-[#071422] p-4">
-            <h5 className="mb-3 flex items-center gap-2 font-display text-xs font-bold tracking-wider text-rose-300 uppercase">
-              <ShieldAlert className="size-4" />
-              Boss Yetenekleri & Optimum Karşı Hamleler
-            </h5>
-            <div className="grid gap-3 md:grid-cols-2">
-              {boss.abilities.map((ab) => (
-                <div
-                  key={ab.name}
-                  className={cn(
-                    'rounded-xl border p-3.5',
-                    ab.severity === 'critical'
-                      ? 'border-rose-500/35 bg-rose-950/15'
-                      : 'border-border/80 bg-[#0b1b2d]/60',
-                  )}
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-display text-sm font-bold text-foreground">{ab.name}</span>
-                    <div className="flex items-center gap-1.5">
-                      <Badge className="border-border bg-[#071422] text-[10px] text-silver">{ab.school}</Badge>
-                      <Badge
-                        className={
-                          ab.severity === 'critical'
-                            ? 'border-rose-500/50 bg-rose-500/15 text-[10px] text-rose-300'
-                            : 'border-amber-500/50 bg-amber-500/15 text-[10px] text-amber-300'
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h5 className="flex items-center gap-2 font-display text-xs font-bold tracking-wider text-rose-300 uppercase">
+                <ShieldAlert className="size-4" />
+                Boss Yetenekleri & Optimum Karşı Hamleler
+              </h5>
+              <div className="flex items-center gap-2">
+                {hasAbilitiesOverride && editingSection !== 'abilities' && (
+                  <Badge className="border-neon/35 bg-neon/10 text-[10px] text-neon">Özel</Badge>
+                )}
+                {allowDrag && editingSection !== 'abilities' && (
+                  <button
+                    type="button"
+                    onClick={openAbilitiesEditor}
+                    className="inline-flex items-center gap-1 rounded-lg border border-gold/40 bg-gold/10 px-2.5 py-1 text-[11px] font-semibold text-gold transition hover:bg-gold/20"
+                  >
+                    <Pencil className="size-3" />
+                    Düzenle
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {editingSection === 'abilities' ? (
+              <div className="space-y-3">
+                {abilitiesDraft.map((ab, idx) => (
+                  <div
+                    key={idx}
+                    className="space-y-2 rounded-xl border border-gold/30 bg-[#0b1b2d]/80 p-3"
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        type="text"
+                        value={ab.name}
+                        onChange={(e) =>
+                          setAbilitiesDraft((prev) =>
+                            prev.map((item, i) => (i === idx ? { ...item, name: e.target.value } : item)),
+                          )
                         }
+                        placeholder="Yetenek veya not başlığı..."
+                        maxLength={140}
+                        className={cn(inputClass, 'min-w-[180px] flex-1 py-1.5 text-xs font-semibold')}
+                      />
+                      <input
+                        type="text"
+                        value={ab.school}
+                        onChange={(e) =>
+                          setAbilitiesDraft((prev) =>
+                            prev.map((item, i) => (i === idx ? { ...item, school: e.target.value } : item)),
+                          )
+                        }
+                        placeholder="Okul / Tür (Frost, Fiziksel...)"
+                        maxLength={60}
+                        className={cn(inputClass, 'w-40 py-1.5 text-xs')}
+                      />
+                      <select
+                        value={ab.severity}
+                        onChange={(e) =>
+                          setAbilitiesDraft((prev) =>
+                            prev.map((item, i) =>
+                              i === idx
+                                ? {
+                                    ...item,
+                                    severity:
+                                      e.target.value === 'critical'
+                                        ? 'critical'
+                                        : e.target.value === 'medium'
+                                          ? 'medium'
+                                          : 'high',
+                                  }
+                                : item,
+                            ),
+                          )
+                        }
+                        aria-label="Önem seviyesi"
+                        className="rounded-lg border border-border bg-[#071422] px-2.5 py-1.5 text-xs text-foreground"
                       >
-                        {ab.severity === 'critical' ? 'Kritik' : 'Yüksek'}
-                      </Badge>
+                        <option value="critical">Kritik</option>
+                        <option value="high">Yüksek</option>
+                        <option value="medium">Orta</option>
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => setAbilitiesDraft((prev) => prev.filter((_, i) => i !== idx))}
+                        className="inline-flex items-center gap-1 rounded-lg border border-rose-500/45 bg-rose-500/15 px-2.5 py-1.5 text-xs text-rose-300 transition hover:bg-rose-500/25"
+                      >
+                        <Trash2 className="size-3.5" />
+                        Sil
+                      </button>
+                    </div>
+                    <div className="grid gap-2 md:grid-cols-2">
+                      <div>
+                        <label className="mb-1 block text-[10px] font-semibold text-muted-foreground uppercase">
+                          Yetenek / Mekanik Açıklaması
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={ab.description}
+                          onChange={(e) =>
+                            setAbilitiesDraft((prev) =>
+                              prev.map((item, i) => (i === idx ? { ...item, description: e.target.value } : item)),
+                            )
+                          }
+                          maxLength={700}
+                          className={cn(inputClass, 'w-full resize-y text-xs')}
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[10px] font-semibold text-emerald-300 uppercase">
+                          Çözüm / Karşı Hamle
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={ab.counter}
+                          onChange={(e) =>
+                            setAbilitiesDraft((prev) =>
+                              prev.map((item, i) => (i === idx ? { ...item, counter: e.target.value } : item)),
+                            )
+                          }
+                          maxLength={700}
+                          className={cn(inputClass, 'w-full resize-y text-xs')}
+                        />
+                      </div>
                     </div>
                   </div>
-                  <p className="mt-2 text-xs leading-relaxed text-silver/90">{ab.description}</p>
-                  <p className="mt-2 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1.5 text-xs text-emerald-200">
-                    <strong>Çözüm:</strong> {ab.counter}
-                  </p>
+                ))}
+
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-2.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={abilitiesDraft.length >= 20}
+                      onClick={() =>
+                        setAbilitiesDraft((prev) => [
+                          ...prev,
+                          {
+                            name: '',
+                            school: 'Taktik Notu',
+                            severity: 'high',
+                            description: '',
+                            counter: '',
+                          },
+                        ])
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-neon/45 bg-neon/10 px-3 py-1.5 text-xs font-semibold text-neon transition hover:bg-neon/20 disabled:opacity-50"
+                    >
+                      <Plus className="size-3.5" />
+                      Yeni Yetenek / Not Ekle
+                    </button>
+                    <button
+                      type="button"
+                      disabled={tacticSaving}
+                      onClick={() =>
+                        void persistBossTacticPatch(
+                          boss.id,
+                          { abilities: abilitiesDraft.filter((a) => a.name.trim()) },
+                          'Boss yetenekleri ve karşı hamleler güncellendi.',
+                        )
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-b from-[#e8c65a] to-[#b8922a] px-3 py-1.5 text-xs font-semibold text-[#1a1305] transition hover:brightness-110 disabled:opacity-60"
+                    >
+                      <Save className="size-3.5" />
+                      {tacticSaving ? 'Kaydediliyor...' : 'Kaydet'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={tacticSaving}
+                      onClick={() => setEditingSection(null)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-border bg-[#071422] px-3 py-1.5 text-xs text-silver transition hover:border-white/30"
+                    >
+                      <X className="size-3.5" />
+                      İptal
+                    </button>
+                  </div>
+                  {hasAbilitiesOverride && (
+                    <button
+                      type="button"
+                      disabled={tacticSaving}
+                      onClick={() =>
+                        void persistBossTacticPatch(
+                          boss.id,
+                          { abilities: null },
+                          'Boss yetenekleri varsayılan haline döndürüldü.',
+                        )
+                      }
+                      className="inline-flex items-center gap-1 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-xs text-amber-300 transition hover:bg-amber-500/20"
+                    >
+                      <RotateCcw className="size-3" />
+                      Varsayılana Dön
+                    </button>
+                  )}
                 </div>
-              ))}
-            </div>
+              </div>
+            ) : (
+              <div className="grid gap-3 md:grid-cols-2">
+                {effectiveAbilities.map((ab, idx) => (
+                  <div
+                    key={`${ab.name}-${idx}`}
+                    className={cn(
+                      'rounded-xl border p-3.5',
+                      ab.severity === 'critical'
+                        ? 'border-rose-500/35 bg-rose-950/15'
+                        : 'border-border/80 bg-[#0b1b2d]/60',
+                    )}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-display text-sm font-bold text-foreground">{ab.name}</span>
+                      <div className="flex items-center gap-1.5">
+                        <Badge className="border-border bg-[#071422] text-[10px] text-silver">{ab.school}</Badge>
+                        <Badge
+                          className={
+                            ab.severity === 'critical'
+                              ? 'border-rose-500/50 bg-rose-500/15 text-[10px] text-rose-300'
+                              : ab.severity === 'medium'
+                                ? 'border-sky-500/45 bg-sky-500/15 text-[10px] text-sky-300'
+                                : 'border-amber-500/50 bg-amber-500/15 text-[10px] text-amber-300'
+                          }
+                        >
+                          {ab.severity === 'critical' ? 'Kritik' : ab.severity === 'medium' ? 'Orta' : 'Yüksek'}
+                        </Badge>
+                      </div>
+                    </div>
+                    {ab.description && <p className="mt-2 text-xs leading-relaxed text-silver/90">{ab.description}</p>}
+                    {ab.counter && (
+                      <p className="mt-2 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1.5 text-xs text-emerald-200">
+                        <strong>Çözüm:</strong> {ab.counter}
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Role Directives (4 Cards) */}
@@ -1689,20 +2464,129 @@ export function BarrowDeepsTacticsPanel() {
               ] as const
             ).map((r) => {
               const Icon = r.icon
-              const lines = boss.roleDirectives[r.key]
+              const lines = effectiveRoleDirectives[r.key]
+              const isEditingRole = editingSection === `role:${r.key}`
+              const hasRoleOverride = Boolean(bossOverride?.roleDirectives?.[r.key] !== undefined)
+
               return (
                 <div key={r.key} className={cn('rounded-xl border bg-[#071422] p-3.5', r.tone.split(' ')[1])}>
-                  <h6 className={cn('flex items-center gap-1.5 font-display text-xs font-bold uppercase', r.tone.split(' ')[0])}>
-                    <Icon className="size-3.5" />
-                    {r.label}
-                  </h6>
-                  <ul className="mt-2 space-y-2">
-                    {lines.map((line) => (
-                      <li key={line} className="text-xs leading-relaxed text-silver/90">
-                        • {line}
-                      </li>
-                    ))}
-                  </ul>
+                  <div className="flex items-center justify-between gap-2">
+                    <h6 className={cn('flex items-center gap-1.5 font-display text-xs font-bold uppercase', r.tone.split(' ')[0])}>
+                      <Icon className="size-3.5" />
+                      {r.label}
+                    </h6>
+                    <div className="flex items-center gap-1">
+                      {hasRoleOverride && !isEditingRole && (
+                        <span className="rounded bg-neon/15 px-1.5 py-0.5 text-[9px] font-bold text-neon">Özel</span>
+                      )}
+                      {allowDrag && !isEditingRole && (
+                        <button
+                          type="button"
+                          onClick={() => openRoleEditor(r.key)}
+                          title={`${r.label} notlarını düzenle`}
+                          className="inline-flex items-center gap-1 rounded-md border border-gold/35 bg-gold/10 px-1.5 py-0.5 text-[10px] font-semibold text-gold transition hover:bg-gold/20"
+                        >
+                          <Pencil className="size-2.5" />
+                          Düzenle
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {isEditingRole ? (
+                    <div className="mt-2.5 space-y-2">
+                      {roleLinesDraft.map((line, idx) => (
+                        <div key={idx} className="flex items-start gap-1.5">
+                          <textarea
+                            rows={2}
+                            value={line}
+                            onChange={(e) =>
+                              setRoleLinesDraft((prev) =>
+                                prev.map((item, i) => (i === idx ? e.target.value : item)),
+                              )
+                            }
+                            placeholder="Rol görevi / notu yazın..."
+                            maxLength={400}
+                            className={cn(inputClass, 'min-w-0 flex-1 resize-y px-2 py-1 text-[11px] leading-snug')}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setRoleLinesDraft((prev) => prev.filter((_, i) => i !== idx))}
+                            aria-label="Maddeyi sil"
+                            className="mt-0.5 rounded-md border border-rose-500/40 bg-rose-500/15 p-1 text-rose-300 hover:bg-rose-500/25"
+                          >
+                            <Trash2 className="size-3" />
+                          </button>
+                        </div>
+                      ))}
+
+                      <button
+                        type="button"
+                        disabled={roleLinesDraft.length >= 16}
+                        onClick={() => setRoleLinesDraft((prev) => [...prev, ''])}
+                        className="inline-flex w-full items-center justify-center gap-1 rounded-lg border border-dashed border-neon/45 bg-neon/5 py-1 text-[11px] font-semibold text-neon transition hover:bg-neon/15 disabled:opacity-50"
+                      >
+                        <Plus className="size-3" />
+                        Madde Ekle
+                      </button>
+
+                      <div className="flex flex-wrap items-center gap-1.5 border-t border-border/60 pt-2">
+                        <button
+                          type="button"
+                          disabled={tacticSaving}
+                          onClick={() =>
+                            void persistBossTacticPatch(
+                              boss.id,
+                              {
+                                roleDirectives: {
+                                  [r.key]: roleLinesDraft.map((s) => s.trim()).filter(Boolean),
+                                },
+                              },
+                              `${r.label} notları güncellendi.`,
+                            )
+                          }
+                          className="inline-flex items-center gap-1 rounded-md bg-gradient-to-b from-[#e8c65a] to-[#b8922a] px-2.5 py-1 text-[11px] font-semibold text-[#1a1305] hover:brightness-110 disabled:opacity-60"
+                        >
+                          <Save className="size-3" />
+                          Kaydet
+                        </button>
+                        <button
+                          type="button"
+                          disabled={tacticSaving}
+                          onClick={() => setEditingSection(null)}
+                          className="inline-flex items-center gap-1 rounded-md border border-border bg-[#0b1b2d] px-2 py-1 text-[11px] text-silver"
+                        >
+                          İptal
+                        </button>
+                        {hasRoleOverride && (
+                          <button
+                            type="button"
+                            disabled={tacticSaving}
+                            onClick={() =>
+                              void persistBossTacticPatch(
+                                boss.id,
+                                { roleDirectives: { [r.key]: null } },
+                                `${r.label} notları varsayılana döndürüldü.`,
+                              )
+                            }
+                            title="Varsayılana Dön"
+                            className="ml-auto inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-[10px] text-amber-300"
+                          >
+                            <RotateCcw className="size-2.5" />
+                            Sıfırla
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ) : (
+                    <ul className="mt-2 space-y-2">
+                      {lines.map((line, idx) => (
+                        <li key={`${idx}-${line}`} className="text-xs leading-relaxed text-silver/90">
+                          • {line}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
               )
             })}

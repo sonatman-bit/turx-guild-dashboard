@@ -237,6 +237,170 @@ export type StoredTacticalMarker = {
 
 export type StoredTacticalMarkersMap = Record<string, StoredTacticalMarker[]>
 
+export type StoredBossAbilityOverride = {
+  name: string
+  school: string
+  severity: 'critical' | 'high' | 'medium'
+  description: string
+  counter: string
+}
+
+export type StoredBossTotemItemOverride = {
+  priority: number
+  element: 'Water' | 'Fire' | 'Air' | 'Earth'
+  marker: string
+  name: string
+  badge: string
+  effect: string
+  howToKill: string
+}
+
+export type StoredBossTotemBreakdownOverride = {
+  title: string
+  ruleNote: string
+  resurgenceNote: string
+  totems: StoredBossTotemItemOverride[]
+}
+
+export type StoredBossTacticOverride = {
+  summary?: string
+  ptrNote?: string
+  recommendedPotions?: string[]
+  totemBreakdown?: StoredBossTotemBreakdownOverride
+  abilities?: StoredBossAbilityOverride[]
+  roleDirectives?: {
+    tank?: string[]
+    healer?: string[]
+    melee?: string[]
+    ranged?: string[]
+  }
+  updatedAt?: string
+  updatedBy?: string
+}
+
+export type StoredBossTacticsMap = Record<string, StoredBossTacticOverride>
+
+const VALID_TOTEM_ELEMENTS = new Set(['Water', 'Fire', 'Air', 'Earth'])
+
+function normalizeStringList(raw: unknown, maxItems: number, maxLen: number): string[] | undefined {
+  if (!Array.isArray(raw)) return undefined
+  const out: string[] = []
+  for (const item of raw.slice(0, maxItems)) {
+    if (typeof item !== 'string') continue
+    const trimmed = item.trim().slice(0, maxLen)
+    if (trimmed) out.push(trimmed)
+  }
+  return out
+}
+
+export function normalizeBossTacticOverride(raw: unknown): StoredBossTacticOverride | null {
+  if (!raw || typeof raw !== 'object') return null
+  const o = raw as Record<string, unknown>
+  const out: StoredBossTacticOverride = {}
+
+  if (typeof o.summary === 'string') {
+    const s = o.summary.trim().slice(0, 1200)
+    if (s) out.summary = s
+  }
+  if (typeof o.ptrNote === 'string') {
+    out.ptrNote = o.ptrNote.trim().slice(0, 800)
+  }
+  if (Array.isArray(o.recommendedPotions)) {
+    const pots = normalizeStringList(o.recommendedPotions, 16, 100)
+    if (pots) out.recommendedPotions = pots
+  }
+
+  if (o.totemBreakdown && typeof o.totemBreakdown === 'object') {
+    const tb = o.totemBreakdown as Record<string, unknown>
+    const totemsRaw = Array.isArray(tb.totems) ? tb.totems : []
+    const cleanTotems: StoredBossTotemItemOverride[] = []
+    for (const item of totemsRaw.slice(0, 8)) {
+      if (!item || typeof item !== 'object') continue
+      const t = item as Record<string, unknown>
+      const name = typeof t.name === 'string' ? t.name.trim().slice(0, 120) : ''
+      if (!name) continue
+      const el =
+        typeof t.element === 'string' && VALID_TOTEM_ELEMENTS.has(t.element)
+          ? (t.element as 'Water' | 'Fire' | 'Air' | 'Earth')
+          : 'Fire'
+      const prioNum = Number(t.priority)
+      cleanTotems.push({
+        priority: Number.isFinite(prioNum) && prioNum >= 1 && prioNum <= 8 ? Math.round(prioNum) : cleanTotems.length + 1,
+        element: el,
+        marker: typeof t.marker === 'string' && t.marker.trim() ? t.marker.trim().slice(0, 8) : '💀',
+        name,
+        badge: typeof t.badge === 'string' ? t.badge.trim().slice(0, 60) : '',
+        effect: typeof t.effect === 'string' ? t.effect.trim().slice(0, 500) : '',
+        howToKill: typeof t.howToKill === 'string' ? t.howToKill.trim().slice(0, 400) : '',
+      })
+    }
+    const title = typeof tb.title === 'string' ? tb.title.trim().slice(0, 140) : ''
+    const ruleNote = typeof tb.ruleNote === 'string' ? tb.ruleNote.trim().slice(0, 600) : ''
+    const resurgenceNote = typeof tb.resurgenceNote === 'string' ? tb.resurgenceNote.trim().slice(0, 600) : ''
+    if (title || ruleNote || resurgenceNote || cleanTotems.length > 0) {
+      out.totemBreakdown = { title, ruleNote, resurgenceNote, totems: cleanTotems }
+    }
+  }
+
+  if (Array.isArray(o.abilities)) {
+    const cleanAbilities: StoredBossAbilityOverride[] = []
+    for (const item of o.abilities.slice(0, 20)) {
+      if (!item || typeof item !== 'object') continue
+      const ab = item as Record<string, unknown>
+      const name = typeof ab.name === 'string' ? ab.name.trim().slice(0, 140) : ''
+      if (!name) continue
+      cleanAbilities.push({
+        name,
+        school: typeof ab.school === 'string' && ab.school.trim() ? ab.school.trim().slice(0, 60) : 'Genel',
+        severity:
+          ab.severity === 'critical' ? 'critical' : ab.severity === 'medium' ? 'medium' : 'high',
+        description: typeof ab.description === 'string' ? ab.description.trim().slice(0, 700) : '',
+        counter: typeof ab.counter === 'string' ? ab.counter.trim().slice(0, 700) : '',
+      })
+    }
+    out.abilities = cleanAbilities
+  }
+
+  if (o.roleDirectives && typeof o.roleDirectives === 'object') {
+    const rd = o.roleDirectives as Record<string, unknown>
+    const cleanRd: NonNullable<StoredBossTacticOverride['roleDirectives']> = {}
+    for (const key of ['tank', 'healer', 'melee', 'ranged'] as const) {
+      if (Array.isArray(rd[key])) {
+        const list = normalizeStringList(rd[key], 16, 400)
+        if (list) cleanRd[key] = list
+      }
+    }
+    if (Object.keys(cleanRd).length > 0) {
+      out.roleDirectives = cleanRd
+    }
+  }
+
+  if (typeof o.updatedAt === 'string' && o.updatedAt.trim()) out.updatedAt = o.updatedAt.trim().slice(0, 48)
+  if (typeof o.updatedBy === 'string' && o.updatedBy.trim()) out.updatedBy = o.updatedBy.trim().slice(0, 64)
+
+  const hasContent =
+    out.summary !== undefined ||
+    out.ptrNote !== undefined ||
+    out.recommendedPotions !== undefined ||
+    out.totemBreakdown !== undefined ||
+    out.abilities !== undefined ||
+    out.roleDirectives !== undefined
+
+  return hasContent ? out : null
+}
+
+function normalizeTacticalBossOverrides(raw: unknown): StoredBossTacticsMap {
+  if (!raw || typeof raw !== 'object') return {}
+  const out: StoredBossTacticsMap = {}
+  for (const [bossId, entryRaw] of Object.entries(raw as Record<string, unknown>)) {
+    const cleanId = bossId.trim().slice(0, 64)
+    if (!cleanId) continue
+    const clean = normalizeBossTacticOverride(entryRaw)
+    if (clean) out[cleanId] = clean
+  }
+  return out
+}
+
 function normalizeTacticalMarkers(raw: unknown): StoredTacticalMarkersMap {
   if (!raw || typeof raw !== 'object') return {}
   const out: StoredTacticalMarkersMap = {}
@@ -309,6 +473,7 @@ export type GuildStore = {
   attuneSyncToken?: string
   tacticalPositions?: StoredTacticalPositionsMap
   tacticalMarkers?: StoredTacticalMarkersMap
+  tacticalBossOverrides?: StoredBossTacticsMap
   messages?: StoredGuildMessage[]
   anonymousMessages?: StoredAnonymousMessage[]
   deletedAnonymousMessageIds?: Record<string, string>
@@ -363,6 +528,7 @@ export function emptyStore(): GuildStore {
     attuneSyncToken: '',
     tacticalPositions: {},
     tacticalMarkers: {},
+    tacticalBossOverrides: {},
     messages: [],
     anonymousMessages: [],
     deletedAnonymousMessageIds: {},
@@ -466,6 +632,7 @@ function normalizeStore(data: Partial<GuildStore> | null | undefined): GuildStor
     attuneSyncToken: typeof data.attuneSyncToken === 'string' ? data.attuneSyncToken.trim() : '',
     tacticalPositions: normalizeTacticalPositions(data.tacticalPositions),
     tacticalMarkers: normalizeTacticalMarkers(data.tacticalMarkers),
+    tacticalBossOverrides: normalizeTacticalBossOverrides(data.tacticalBossOverrides),
     messages: Array.isArray(data.messages) ? data.messages : [],
     anonymousMessages: Array.isArray(data.anonymousMessages)
       ? data.anonymousMessages
@@ -926,6 +1093,10 @@ export function mergeGuildStores(current: GuildStore, incoming: Partial<GuildSto
     tacticalMarkers: {
       ...normalizeTacticalMarkers(base.tacticalMarkers),
       ...normalizeTacticalMarkers(target.tacticalMarkers),
+    },
+    tacticalBossOverrides: {
+      ...normalizeTacticalBossOverrides(base.tacticalBossOverrides),
+      ...normalizeTacticalBossOverrides(target.tacticalBossOverrides),
     },
     messages: mergedMessages,
     anonymousMessages: mergedAnonymousMessages,

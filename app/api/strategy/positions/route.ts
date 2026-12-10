@@ -26,7 +26,7 @@ export async function GET(request: Request) {
   try {
     if (!blobConfigured()) {
       return NextResponse.json(
-        { ok: true, positions: {}, markers: {}, canEdit: false },
+        { ok: true, positions: {}, markers: {}, tactics: {}, canEdit: false },
         { headers: { 'Cache-Control': 'no-store' } },
       )
     }
@@ -40,6 +40,7 @@ export async function GET(request: Request) {
         ok: true,
         positions: store.tacticalPositions || {},
         markers: store.tacticalMarkers || {},
+        tactics: store.tacticalBossOverrides || {},
         canEdit,
       },
       { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate' } },

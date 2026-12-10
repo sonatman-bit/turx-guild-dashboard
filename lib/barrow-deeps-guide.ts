@@ -232,16 +232,16 @@ export const BARROW_BOSS_GUIDES: BarrowBossGuide[] = [
       { fromX: 73, fromY: 50, toX: 58, toY: 75, curveX: 73, curveY: 68, tone: 'neon' },
     ],
     slots: [
-      { slotId: 't1', preferredRole: 'TANK', shortLabel: 'MT', duty: 'Ana Tank (Saat yönü kite)', x: 50, y: 14 },
-      { slotId: 't2', preferredRole: 'TANK', shortLabel: 'OT', duty: 'Off-Tank (Yedek / Cleave dışı)', x: 42, y: 28 },
-      { slotId: 'm1', preferredRole: 'MELEE', shortLabel: 'M1', duty: 'Arka ayak DPS', x: 47, y: 35 },
-      { slotId: 'm2', preferredRole: 'MELEE', shortLabel: 'M2', duty: 'Arka ayak DPS', x: 55, y: 34 },
-      { slotId: 'h1', preferredRole: 'HEALER', shortLabel: 'H1', duty: 'Tank Heal + Ön-HoT', x: 43, y: 52 },
-      { slotId: 'h2', preferredRole: 'HEALER', shortLabel: 'H2', duty: 'Raid Heal / Frost Aura', x: 57, y: 54 },
-      { slotId: 'h3', preferredRole: 'HEALER', shortLabel: 'H3', duty: 'Destek Heal / Dispel', x: 50, y: 63 },
-      { slotId: 'r1', preferredRole: 'RANGED', shortLabel: 'R1', duty: 'Ranged Spread (Sol)', x: 32, y: 56 },
-      { slotId: 'r2', preferredRole: 'RANGED', shortLabel: 'R2', duty: 'Ranged Spread (Alt)', x: 50, y: 76 },
-      { slotId: 'r3', preferredRole: 'RANGED', shortLabel: 'R3', duty: 'Ranged Spread (Sağ)', x: 68, y: 62 },
+      { slotId: 't1', preferredRole: 'TANK', shortLabel: 'MT', duty: 'Ana Tank (Saat yönü kite)', x: 50, y: 12 },
+      { slotId: 't2', preferredRole: 'TANK', shortLabel: 'OT', duty: 'Off-Tank (Yedek / Cleave dışı)', x: 40, y: 26 },
+      { slotId: 'm1', preferredRole: 'MELEE', shortLabel: 'M1', duty: 'Arka ayak DPS', x: 45, y: 39 },
+      { slotId: 'm2', preferredRole: 'MELEE', shortLabel: 'M2', duty: 'Arka ayak DPS', x: 55, y: 39 },
+      { slotId: 'h1', preferredRole: 'HEALER', shortLabel: 'H1', duty: 'Tank Heal + Ön-HoT', x: 42, y: 55 },
+      { slotId: 'h2', preferredRole: 'HEALER', shortLabel: 'H2', duty: 'Raid Heal / Frost Aura', x: 58, y: 55 },
+      { slotId: 'h3', preferredRole: 'HEALER', shortLabel: 'H3', duty: 'Destek Heal / Dispel', x: 50, y: 65 },
+      { slotId: 'r1', preferredRole: 'RANGED', shortLabel: 'R1', duty: 'Ranged Spread (Sol)', x: 28, y: 57 },
+      { slotId: 'r2', preferredRole: 'RANGED', shortLabel: 'R2', duty: 'Ranged Spread (Alt)', x: 50, y: 81 },
+      { slotId: 'r3', preferredRole: 'RANGED', shortLabel: 'R3', duty: 'Ranged Spread (Sağ)', x: 70, y: 63 },
     ],
   },
   {
@@ -864,10 +864,38 @@ export function placeRosterOnBoss(
     }
   }
 
-  return slots.map((slot) => ({
-    slot,
-    player: assigned.get(slot.slotId) ?? null,
-  }))
+  // Pass 3: adjust display label/duty when a player fills an overflow slot of another role (e.g. 4th Ranged in H3 slot on 2-Healer comp)
+  const roleCounter: Record<RaidRoleType, number> = { TANK: 0, HEALER: 0, MELEE: 0, RANGED: 0 }
+  const rolePrefix: Record<RaidRoleType, string> = { TANK: 'T', HEALER: 'H', MELEE: 'M', RANGED: 'R' }
+  const overflowDuty: Record<RaidRoleType, string> = {
+    TANK: 'Yedek Tank / Add',
+    HEALER: 'Destek Healer',
+    MELEE: 'Melee DPS',
+    RANGED: 'Ranged DPS (Spread)',
+  }
+
+  return slots.map((slot) => {
+    const player = assigned.get(slot.slotId) ?? null
+    if (!player) return { slot, player: null }
+    roleCounter[player.role] += 1
+    if (player.role === slot.preferredRole) {
+      return { slot, player }
+    }
+    const shortLabel =
+      player.role === 'TANK'
+        ? roleCounter.TANK === 1
+          ? 'MT'
+          : 'OT'
+        : `${rolePrefix[player.role]}${roleCounter[player.role]}`
+    return {
+      slot: {
+        ...slot,
+        shortLabel,
+        duty: overflowDuty[player.role],
+      },
+      player,
+    }
+  })
 }
 
 /**

@@ -1138,8 +1138,8 @@ export function BarrowDeepsTacticsPanel() {
             </div>
           </div>
 
-          {/* TACTICAL ARENA VISUAL + SIDE SLOT ASSIGNMENT TABLE */}
-          <div className="grid gap-4 xl:grid-cols-[1.55fr_1fr]">
+          {/* FULL-WIDTH TACTICAL ARENA VISUAL + BELOW SLOT ASSIGNMENT & UTILITY GRID */}
+          <div className="space-y-4">
             <div className="space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h5 className="flex items-center gap-2 font-display text-xs font-bold tracking-wider text-neon uppercase">
@@ -1227,14 +1227,14 @@ export function BarrowDeepsTacticsPanel() {
               )}
             </div>
 
-            {/* Right Column: Placed Players Assignment List + Class Utility Callouts */}
-            <div className="flex flex-col gap-3">
-              <div className="rounded-xl border border-border bg-[#071422] p-3.5">
-                <h5 className="mb-2.5 flex items-center justify-between font-display text-xs font-bold tracking-wider text-gold uppercase">
+            {/* Below Arena: Placed Players Assignment List + Class Utility Callouts Side-by-Side */}
+            <div className="grid gap-4 lg:grid-cols-[1.2fr_1fr]">
+              <div className="rounded-xl border border-border bg-[#071422] p-4">
+                <h5 className="mb-3 flex items-center justify-between font-display text-xs font-bold tracking-wider text-gold uppercase">
                   <span>Pozisyon Görev Listesi ({activeRoster?.rosterName || 'Kırmızı Takım'})</span>
                   <span className="font-mono text-[10px] text-muted-foreground">{activePlayers.length}/10</span>
                 </h5>
-                <ul className="space-y-1.5">
+                <ul className="grid gap-1.5 sm:grid-cols-2">
                   {placedPlayers.map(({ slot, player }) => {
                     const color = player ? CLASS_COLORS[player.wowClass] || '#c0c8d4' : '#64748b'
                     const isHi = highlightedSlotId === slot.slotId

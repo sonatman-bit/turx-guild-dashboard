@@ -104,9 +104,9 @@ export const BARROW_DEEPS_OVERVIEW = {
     { label: 'Önerilen Kadro', value: '2 Tank · 2–3 Healer · 5–6 DPS' },
   ],
   entrances: [
-    { name: 'Mount Hyjal (Ana Giriş)', coords: '~(70, 62)', note: 'Moon Well / Well of Sorrow rotasına en yakın giriş.' },
-    { name: 'Winterspring Girişi', coords: 'Güneybatı geçit', note: 'The Watchers Quartermaster (Nelanna Keeneye) Winterspring’dedir.' },
-    { name: 'Blackmaw Hold (Azshara)', coords: 'Zindan bağlantısı', note: 'Azshara üzerinden alternatif tünel girişi.' },
+    { name: 'Mount Hyjal (Ana Giriş)', coords: '~(70, 62)', mapPin: { x: 30, y: 17 }, note: 'Kuzey geçidi — Moon Well / Well of Sorrow rotasına en yakın giriş.' },
+    { name: 'Winterspring Girişi', coords: 'Güneybatı geçit', mapPin: { x: 28, y: 85 }, note: 'Güneybatı geçidi — The Watchers Quartermaster (Nelanna Keeneye) Winterspring’dedir.' },
+    { name: 'Blackmaw Hold (Azshara)', coords: 'Güney tüneli', mapPin: { x: 50, y: 86 }, note: 'Azshara üzerinden alternatif güney merdiven girişi.' },
   ],
   watchersGate: {
     title: "Vord'anaar Prison Kapısı & Brooch of the Wardens",
@@ -169,10 +169,10 @@ export const BARROW_BOSS_GUIDES: BarrowBossGuide[] = [
     damageSchools: ['Physical', 'Frost'],
     recommendedPotions: ['Greater Frost Protection Potion', 'Major Healing Potion', 'Free Action Potion (Opsiyonel)'],
     summary:
-      'Barrow Deeps’in ilk hafta açılış bossu. Yüksek Frost alan hasarı (Blizzard), ani spike vuran Stalagmite Upheaval ve kaçılması gereken Snowball fırlatmalarıyla hareket disiplini ister. En optimum yöntem bossu oda çevresinde saat yönünün tersine (counter-clockwise) çekerek tanklamaktır.',
+      'Barrow Deeps’in ilk hafta açılış bossu. Yüksek Frost alan hasarı (Blizzard), ani spike vuran Stalagmite Upheaval ve kaçılması gereken Snowball fırlatmalarıyla hareket disiplini ister. En optimum yöntem bossu oda çevresinde saat yönünde (clockwise) çekerek tanklamaktır.',
     mapPin: { x: 14, y: 58 },
     arenaImage: '/images/raids/barrow-deeps/boss-chillhowl.jpg',
-    arenaLegend: 'Saat yönünün tersine kiting rotası · Frost/Blizzard alanından çık · Snowball için yan adım',
+    arenaLegend: 'Saat yönünde kiting rotası · Blizzard alanından çık · Snowball için yan adım',
     abilities: [
       {
         name: 'Stalagmite Upheaval',
@@ -185,8 +185,8 @@ export const BARROW_BOSS_GUIDES: BarrowBossGuide[] = [
         name: 'Blizzard',
         school: 'Frost',
         severity: 'critical',
-        description: 'Geniş bir alana sürekli ağır Frost AoE yağdırır; içeride kalanları saniyeler içinde eritir.',
-        counter: 'MT bossu saat yönünün tersine bir sonraki temiz noktaya çeker. Healerlar Blizzard öncesinde gruba ön-HoT (Renew/Rejuvenation) dağıtır.',
+        description: 'Belirli bir alana sürekli ağır Frost AoE yağdırır; içeride kalanları saniyeler içinde eritir.',
+        counter: 'MT bossu saat yönünde bir sonraki temiz noktaya çeker. Healerlar Blizzard öncesinde gruba ön-HoT (Renew/Rejuvenation) dağıtır.',
       },
       {
         name: 'Snowball / Targeted Projectile',
@@ -205,15 +205,15 @@ export const BARROW_BOSS_GUIDES: BarrowBossGuide[] = [
     ],
     roleDirectives: {
       tank: [
-        'MT bossu dış halkanın kenarında, yüzü duvara dönük tutar ve Blizzard çıktıkça saat yönünün tersine (gruba yaklaşacak yönde) taşır.',
+        'MT bossu dış halkanın kenarında, yüzü duvara dönük tutar ve Blizzard çıktıkça saat yönünde bir sonraki temiz alana taşır.',
         'OT ikinci threat pozisyonunda bekler; ani Stalagmite/Blizzard spike’ında taunt veya defensive CD ile destek verir.',
       ],
       healer: [
-        'Merkez-iç halkada 30 yard menzil içinde kalın; boss saat yönünün tersine dönerken sizin açınız hep temiz kalır.',
+        'Merkez-iç halkada 30 yard menzil içinde kalın; boss saat yönünde dönerken sizin açınız hep temiz kalır.',
         'Blizzard öncesi gruba ön-HoT (Rejuvenation / Renew) açın; Frost Resistance Aura/Totem kesintisiz aktif olsun.',
       ],
       melee: [
-        'Sadece boss’un arka bacağında durun; MT bossu saat yönünün tersine çekerken onunla birlikte akın.',
+        'Sadece boss’un arka bacağında durun; MT bossu saat yönünde çekerken onunla birlikte akın.',
         'Blizzard’ın kenarında bile beklemeyin; gerekirse 2 saniye DPS bırakıp temiz alana çıkın.',
       ],
       ranged: [
@@ -223,16 +223,16 @@ export const BARROW_BOSS_GUIDES: BarrowBossGuide[] = [
     },
     bossMarkers: [{ label: 'Chillhowl', sublabel: 'MT Yüzü Duvara', x: 50, y: 24, tone: 'boss' }],
     zones: [
-      { kind: 'cone', x: 50, y: 24, angleDeg: -90, spreadDeg: 75, length: 16, tone: 'danger', label: 'Cleave' },
-      { kind: 'circle', x: 68, y: 36, r: 12, tone: 'frost', label: 'Blizzard Alanı', dashed: true },
-      { kind: 'circle', x: 50, y: 54, r: 18, tone: 'safe', label: 'Merkez Heal / Ranged Halkası', dashed: true },
+      { kind: 'cone', x: 50, y: 24, angleDeg: -90, spreadDeg: 75, length: 14, tone: 'danger', label: 'Cleave' },
+      { kind: 'circle', x: 35, y: 36, r: 8.5, tone: 'frost', label: 'Blizzard', dashed: true },
+      { kind: 'circle', x: 50, y: 54, r: 17, tone: 'safe', label: 'Merkez Heal / Ranged Halkası', dashed: true },
     ],
     arrows: [
-      { fromX: 44, fromY: 24, toX: 25, toY: 42, curveX: 30, curveY: 25, tone: 'neon', label: 'Saat Yönü Tersi Kite' },
-      { fromX: 25, fromY: 48, toX: 38, toY: 74, curveX: 24, curveY: 66, tone: 'neon' },
+      { fromX: 55, fromY: 24, toX: 73, toY: 44, curveX: 69, curveY: 26, tone: 'neon', label: 'Saat Yönü Kite' },
+      { fromX: 73, fromY: 50, toX: 58, toY: 75, curveX: 73, curveY: 68, tone: 'neon' },
     ],
     slots: [
-      { slotId: 't1', preferredRole: 'TANK', shortLabel: 'MT', duty: 'Ana Tank (Saat yönü tersi kite)', x: 50, y: 14 },
+      { slotId: 't1', preferredRole: 'TANK', shortLabel: 'MT', duty: 'Ana Tank (Saat yönü kite)', x: 50, y: 14 },
       { slotId: 't2', preferredRole: 'TANK', shortLabel: 'OT', duty: 'Off-Tank (Yedek / Cleave dışı)', x: 42, y: 28 },
       { slotId: 'm1', preferredRole: 'MELEE', shortLabel: 'M1', duty: 'Arka ayak DPS', x: 47, y: 35 },
       { slotId: 'm2', preferredRole: 'MELEE', shortLabel: 'M2', duty: 'Arka ayak DPS', x: 55, y: 34 },

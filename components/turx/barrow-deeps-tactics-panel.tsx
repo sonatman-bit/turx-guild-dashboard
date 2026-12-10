@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   Compass,
   Crosshair,
+  DoorOpen,
   Flame,
   Heart,
   Info,
@@ -110,6 +111,12 @@ function arrowStroke(tone: 'gold' | 'neon' | 'danger' | 'emerald'): string {
   return '#00f2fe'
 }
 
+function shortPlayerTag(name: string): string {
+  const clean = (name || '').trim()
+  if (!clean) return '---'
+  return Array.from(clean).slice(0, 3).join('')
+}
+
 function buildConePath(x: number, y: number, angleDeg: number, spreadDeg: number, length: number): string {
   const half = spreadDeg / 2
   const a1 = ((angleDeg - half) * Math.PI) / 180
@@ -119,7 +126,7 @@ function buildConePath(x: number, y: number, angleDeg: number, spreadDeg: number
   const x2 = x + Math.cos(a2) * length
   const y2 = y + Math.sin(a2) * length
   const largeArc = spreadDeg > 180 ? 1 : 0
-  return `M ${x} ${y} L ${x1.toFixed(2)} ${y1.toFixed(2)} A ${length} ${length} 0 ${largeArc} 1 ${x2.toFixed(2)} ${y2.toFixed(2)} Z`
+  return `M ${x.toFixed(2)} ${y.toFixed(2)} L ${x1.toFixed(2)} ${y1.toFixed(2)} A ${length} ${length} 0 ${largeArc} 1 ${x2.toFixed(2)} ${y2.toFixed(2)} Z`
 }
 
 function TacticalArenaBoard({
@@ -170,11 +177,11 @@ function TacticalArenaBoard({
       />
       <div className="pointer-events-none absolute inset-0 bg-[#050d17]/25" />
 
-      {/* Tactical SVG Overlay: Cones, Hazard Zones, Kiting & Switch Arrows */}
+      {/* Tactical SVG Overlay (True 16:9 160x90 viewBox so circles are mathematically round) */}
       {showOverlays && (
         <svg
-          viewBox="0 0 100 100"
-          preserveAspectRatio="none"
+          viewBox="0 0 160 90"
+          preserveAspectRatio="xMidYMid meet"
           className="pointer-events-none absolute inset-0 size-full"
         >
           <defs>
@@ -182,40 +189,42 @@ function TacticalArenaBoard({
               <marker
                 key={tone}
                 id={`arrow-${boss.id}-${tone}`}
-                markerWidth="5"
-                markerHeight="5"
-                refX="3.6"
-                refY="2.5"
+                markerWidth="5.5"
+                markerHeight="5.5"
+                refX="3.8"
+                refY="2.75"
                 orient="auto"
               >
-                <path d="M 0 0 L 5 2.5 L 0 5 z" fill={arrowStroke(tone)} />
+                <path d="M 0 0 L 5.5 2.75 L 0 5.5 z" fill={arrowStroke(tone)} />
               </marker>
             ))}
           </defs>
 
           {boss.zones.map((z, idx) => {
             const c = zoneColors(z.tone)
+            const sx = z.x * 1.6
+            const sy = z.y * 0.9
             if (z.kind === 'circle') {
               return (
                 <g key={`z-${idx}`}>
                   <circle
-                    cx={z.x}
-                    cy={z.y}
+                    cx={sx}
+                    cy={sy}
                     r={z.r}
                     fill={c.fill}
                     stroke={c.stroke}
-                    strokeWidth="0.45"
-                    strokeDasharray={z.dashed ? '1.6 1.2' : undefined}
+                    strokeWidth="0.55"
+                    strokeDasharray={z.dashed ? '2 1.4' : undefined}
                   />
                   {z.label && (
                     <text
-                      x={z.x}
-                      y={z.y + z.r + 2.4}
+                      x={sx}
+                      y={sy + z.r + 3.2}
                       textAnchor="middle"
                       fill={c.text}
-                      fontSize="2.1"
+                      fontSize="2.7"
                       fontWeight="700"
-                      style={{ paintOrder: 'stroke', stroke: '#050d17', strokeWidth: '0.6px' }}
+                      style={{ paintOrder: 'stroke', stroke: '#050d17', strokeWidth: '0.8px' }}
                     >
                       {z.label}
                     </text>
@@ -223,22 +232,22 @@ function TacticalArenaBoard({
                 </g>
               )
             }
-            const d = buildConePath(z.x, z.y, z.angleDeg, z.spreadDeg, z.length)
+            const d = buildConePath(sx, sy, z.angleDeg, z.spreadDeg, z.length)
             const rad = (z.angleDeg * Math.PI) / 180
-            const lx = z.x + Math.cos(rad) * (z.length * 0.65)
-            const ly = z.y + Math.sin(rad) * (z.length * 0.65)
+            const lx = sx + Math.cos(rad) * (z.length * 0.62)
+            const ly = sy + Math.sin(rad) * (z.length * 0.62)
             return (
               <g key={`z-${idx}`}>
-                <path d={d} fill={c.fill} stroke={c.stroke} strokeWidth="0.45" />
+                <path d={d} fill={c.fill} stroke={c.stroke} strokeWidth="0.55" />
                 {z.label && (
                   <text
                     x={lx}
                     y={ly}
                     textAnchor="middle"
                     fill={c.text}
-                    fontSize="2.1"
+                    fontSize="2.6"
                     fontWeight="700"
-                    style={{ paintOrder: 'stroke', stroke: '#050d17', strokeWidth: '0.6px' }}
+                    style={{ paintOrder: 'stroke', stroke: '#050d17', strokeWidth: '0.8px' }}
                   >
                     {z.label}
                   </text>
@@ -249,31 +258,37 @@ function TacticalArenaBoard({
 
           {boss.arrows.map((a, idx) => {
             const stroke = arrowStroke(a.tone)
+            const fx = a.fromX * 1.6
+            const fy = a.fromY * 0.9
+            const tx = a.toX * 1.6
+            const ty = a.toY * 0.9
+            const cx = a.curveX !== undefined ? a.curveX * 1.6 : undefined
+            const cy = a.curveY !== undefined ? a.curveY * 0.9 : undefined
             const d =
-              a.curveX !== undefined && a.curveY !== undefined
-                ? `M ${a.fromX} ${a.fromY} Q ${a.curveX} ${a.curveY} ${a.toX} ${a.toY}`
-                : `M ${a.fromX} ${a.fromY} L ${a.toX} ${a.toY}`
-            const mx = a.curveX ?? (a.fromX + a.toX) / 2
-            const my = a.curveY ?? (a.fromY + a.toY) / 2
+              cx !== undefined && cy !== undefined
+                ? `M ${fx} ${fy} Q ${cx} ${cy} ${tx} ${ty}`
+                : `M ${fx} ${fy} L ${tx} ${ty}`
+            const mx = cx ?? (fx + tx) / 2
+            const my = cy ?? (fy + ty) / 2
             return (
               <g key={`a-${idx}`}>
                 <path
                   d={d}
                   fill="none"
                   stroke={stroke}
-                  strokeWidth="0.65"
-                  strokeDasharray="1.8 1.1"
+                  strokeWidth="0.8"
+                  strokeDasharray="2.2 1.4"
                   markerEnd={`url(#arrow-${boss.id}-${a.tone})`}
                 />
                 {a.label && (
                   <text
                     x={mx}
-                    y={my - 1.5}
+                    y={my - 2}
                     textAnchor="middle"
                     fill={stroke}
-                    fontSize="2.1"
+                    fontSize="2.7"
                     fontWeight="700"
-                    style={{ paintOrder: 'stroke', stroke: '#050d17', strokeWidth: '0.6px' }}
+                    style={{ paintOrder: 'stroke', stroke: '#050d17', strokeWidth: '0.8px' }}
                   >
                     {a.label}
                   </text>
@@ -362,17 +377,17 @@ function TacticalArenaBoard({
                 style={{
                   borderColor: color,
                   boxShadow: isHighlighted
-                    ? `0 0 0 3px rgba(0,242,254,0.45), 0 0 18px ${color}`
-                    : `0 0 12px rgba(0,0,0,0.85)`,
+                    ? `0 0 0 2.5px rgba(0,242,254,0.5), 0 0 14px ${color}`
+                    : `0 0 8px rgba(0,0,0,0.85)`,
                 }}
                 className={cn(
-                  'relative flex size-7 items-center justify-center rounded-full border-2 bg-[#071422]/95 sm:size-8',
+                  'relative flex size-5 items-center justify-center rounded-full border-[1.5px] bg-[#071422]/95 sm:size-6',
                   !player && 'border-dashed opacity-75',
                 )}
               >
-                <Icon className="size-3.5 sm:size-4" style={{ color }} />
+                <Icon className="size-2.5 sm:size-3" style={{ color }} />
                 <span
-                  className="absolute -top-1.5 -right-2 rounded border border-white/20 bg-[#050d17] px-1 font-mono text-[8px] leading-tight font-bold text-white"
+                  className="absolute -top-1.5 -right-2 rounded border border-white/20 bg-[#050d17] px-0.5 font-mono text-[7px] leading-tight font-bold text-white"
                 >
                   {slot.shortLabel}
                 </span>
@@ -380,11 +395,11 @@ function TacticalArenaBoard({
               <span
                 style={{ color: player ? color : '#94a3b8' }}
                 className={cn(
-                  'mt-0.5 max-w-[92px] truncate rounded border bg-[#050d17]/92 px-1.5 py-0.5 text-[9px] leading-none font-bold shadow sm:max-w-[116px] sm:text-[10px]',
-                  isHighlighted ? 'border-neon/70' : 'border-white/15',
+                  'mt-0.5 rounded border bg-[#050d17]/92 px-1 py-0.5 font-mono text-[9px] leading-none font-bold tracking-tight shadow',
+                  isHighlighted ? 'border-neon/75' : 'border-white/15',
                 )}
               >
-                {player ? player.characterName : `Boş ${slot.shortLabel}`}
+                {player ? shortPlayerTag(player.characterName) : slot.shortLabel}
               </span>
             </div>
           </div>
@@ -688,6 +703,24 @@ export function BarrowDeepsTacticsPanel() {
                 className="size-full object-cover"
               />
               <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#050d17]/75 via-transparent to-[#050d17]/25" />
+
+              {/* 3 External Raid Entrance Gate Pins */}
+              {BARROW_DEEPS_OVERVIEW.entrances.map((ent) => (
+                <div
+                  key={ent.name}
+                  style={{ left: `${ent.mapPin.x}%`, top: `${ent.mapPin.y}%` }}
+                  className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-1/2"
+                >
+                  <div className="flex flex-col items-center">
+                    <div className="flex size-7 items-center justify-center rounded-full border-2 border-emerald-400 bg-emerald-950/95 text-emerald-300 shadow-[0_0_16px_rgb(52_211_153/0.65)]">
+                      <DoorOpen className="size-3.5" />
+                    </div>
+                    <span className="mt-0.5 rounded border border-emerald-400/60 bg-[#050d17]/95 px-1.5 py-0.5 text-[9px] font-bold whitespace-nowrap text-emerald-300 shadow sm:text-[10px]">
+                      GİRİŞ · {ent.name.replace(' (Ana Giriş)', '').replace(' Girişi', '')}
+                    </span>
+                  </div>
+                </div>
+              ))}
 
               {/* Vord'anaar Sealed Door Pin */}
               <div

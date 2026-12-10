@@ -20,6 +20,7 @@ import { useState } from 'react'
 import { ADDONS, BOSS_TACTICS, CURSEFORGE_GUIDE, type GuildAddon } from '@/lib/guild-data'
 import { cn } from '@/lib/utils'
 import { AttunementTrackerPanel } from '../attunement-tracker-panel'
+import { BarrowDeepsTacticsPanel } from '../barrow-deeps-tactics-panel'
 import { useSiteCopy } from '../site-copy-provider'
 import { useToast } from '../toast'
 import { Badge, Modal, Panel, PanelTitle, SectionHeader } from '../ui'
@@ -188,19 +189,25 @@ export function StrategyView() {
             </button>
           ))}
         </div>
-        <div role="tabpanel" className="mt-4 grid gap-4 md:grid-cols-[2fr_1fr]">
-          <div>
-            <h3 className="font-display text-lg font-bold text-neon">{boss.boss}</h3>
-            <p className="mt-2 text-sm leading-relaxed text-pretty text-silver">{boss.summary}</p>
-          </div>
-          <ul className="flex flex-col gap-2">
-            {boss.tips.map((t) => (
-              <li key={t} className="flex items-start gap-2 rounded-lg border border-border bg-[#071422] px-3 py-2 text-sm">
-                <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-gold" aria-hidden />
-                {t}
-              </li>
-            ))}
-          </ul>
+        <div role="tabpanel" className="mt-4">
+          {active === 0 ? (
+            <BarrowDeepsTacticsPanel />
+          ) : (
+            <div className="grid gap-4 md:grid-cols-[2fr_1fr]">
+              <div>
+                <h3 className="font-display text-lg font-bold text-neon">{boss.boss}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-pretty text-silver">{boss.summary}</p>
+              </div>
+              <ul className="flex flex-col gap-2">
+                {boss.tips.map((t) => (
+                  <li key={t} className="flex items-start gap-2 rounded-lg border border-border bg-[#071422] px-3 py-2 text-sm">
+                    <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-gold" aria-hidden />
+                    {t}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
       </Panel>
 

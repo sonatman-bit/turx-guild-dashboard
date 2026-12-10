@@ -1,0 +1,1223 @@
+'use client'
+
+import {
+  AlertTriangle,
+  Compass,
+  Crosshair,
+  Flame,
+  Heart,
+  Info,
+  KeyRound,
+  Lock,
+  Map as MapIcon,
+  Maximize2,
+  RotateCcw,
+  Shield,
+  ShieldAlert,
+  Skull,
+  Sparkles,
+  Swords,
+  Users,
+} from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import {
+  BARROW_BOSS_GUIDES,
+  BARROW_DEEPS_OVERVIEW,
+  buildTeamUtilityCallouts,
+  placeRosterOnBoss,
+  type BarrowBossGuide,
+  type LiveRosterPlayer,
+  type PlacedPlayer,
+  type TacticalZone,
+} from '@/lib/barrow-deeps-guide'
+import { CLASS_COLORS } from '@/lib/guild-data'
+import type { RaidEvent, RaidRoleType, RaidSubRoster } from '@/lib/raid-loot-system'
+import { useRaidSystem } from '@/lib/use-raid-system'
+import { cn } from '@/lib/utils'
+import { Badge, Modal } from './ui'
+
+type BarrowRosterOption = {
+  key: string
+  eventId: string
+  eventDate: string
+  rosterId: string
+  rosterName: string
+  color?: string
+  leader?: string
+  players: LiveRosterPlayer[]
+  isRedTeam: boolean
+}
+
+function isRedTeamRoster(roster: RaidSubRoster): boolean {
+  const n = (roster.name || '').toLocaleLowerCase('tr-TR')
+  const c = (roster.color || '').toLowerCase()
+  return (
+    n.includes('kırmızı') ||
+    n.includes('kirmizi') ||
+    n.includes('red') ||
+    c === 'rose' ||
+    c === 'red'
+  )
+}
+
+function formatEventShortDate(iso: string): string {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  return new Intl.DateTimeFormat('tr-TR', {
+    day: '2-digit',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(d)
+}
+
+function roleIcon(role: RaidRoleType) {
+  if (role === 'TANK') return Shield
+  if (role === 'HEALER') return Heart
+  if (role === 'MELEE') return Swords
+  return Crosshair
+}
+
+function roleLabel(role: RaidRoleType): string {
+  if (role === 'TANK') return 'Tank'
+  if (role === 'HEALER') return 'Healer'
+  if (role === 'MELEE') return 'Melee DPS'
+  return 'Ranged DPS'
+}
+
+function zoneColors(tone: TacticalZone['tone']): { fill: string; stroke: string; text: string } {
+  switch (tone) {
+    case 'danger':
+      return { fill: 'rgba(239, 68, 68, 0.22)', stroke: 'rgba(248, 113, 113, 0.85)', text: '#fca5a5' }
+    case 'frost':
+      return { fill: 'rgba(56, 189, 248, 0.22)', stroke: 'rgba(56, 189, 248, 0.85)', text: '#7dd3fc' }
+    case 'poison':
+      return { fill: 'rgba(34, 197, 94, 0.22)', stroke: 'rgba(74, 222, 128, 0.85)', text: '#86efac' }
+    case 'arcane':
+      return { fill: 'rgba(168, 85, 247, 0.22)', stroke: 'rgba(192, 132, 252, 0.85)', text: '#d8b4fe' }
+    case 'gold':
+      return { fill: 'rgba(212, 175, 55, 0.14)', stroke: 'rgba(212, 175, 55, 0.8)', text: '#fde68a' }
+    case 'safe':
+    default:
+      return { fill: 'rgba(0, 242, 254, 0.08)', stroke: 'rgba(0, 242, 254, 0.5)', text: '#67e8f9' }
+  }
+}
+
+function arrowStroke(tone: 'gold' | 'neon' | 'danger' | 'emerald'): string {
+  if (tone === 'gold') return '#f5c842'
+  if (tone === 'danger') return '#f87171'
+  if (tone === 'emerald') return '#34d399'
+  return '#00f2fe'
+}
+
+function buildConePath(x: number, y: number, angleDeg: number, spreadDeg: number, length: number): string {
+  const half = spreadDeg / 2
+  const a1 = ((angleDeg - half) * Math.PI) / 180
+  const a2 = ((angleDeg + half) * Math.PI) / 180
+  const x1 = x + Math.cos(a1) * length
+  const y1 = y + Math.sin(a1) * length
+  const x2 = x + Math.cos(a2) * length
+  const y2 = y + Math.sin(a2) * length
+  const largeArc = spreadDeg > 180 ? 1 : 0
+  return `M ${x} ${y} L ${x1.toFixed(2)} ${y1.toFixed(2)} A ${length} ${length} 0 ${largeArc} 1 ${x2.toFixed(2)} ${y2.toFixed(2)} Z`
+}
+
+function TacticalArenaBoard({
+  boss,
+  placedPlayers,
+  customPositions,
+  onMoveSlot,
+  highlightedSlotId,
+  onHighlightSlot,
+  showOverlays,
+  interactiveDrag = true,
+}: {
+  boss: BarrowBossGuide
+  placedPlayers: PlacedPlayer[]
+  customPositions: Record<string, { x: number; y: number }>
+  onMoveSlot: (slotId: string, x: number, y: number) => void
+  highlightedSlotId: string | null
+  onHighlightSlot: (slotId: string | null) => void
+  showOverlays: boolean
+  interactiveDrag?: boolean
+}) {
+  const containerRef = useRef<HTMLDivElement>(null)
+  const [draggingSlot, setDraggingSlot] = useState<string | null>(null)
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!draggingSlot || !interactiveDrag || !containerRef.current) return
+    const rect = containerRef.current.getBoundingClientRect()
+    if (rect.width <= 0 || rect.height <= 0) return
+    const x = Math.max(5, Math.min(95, ((e.clientX - rect.left) / rect.width) * 100))
+    const y = Math.max(7, Math.min(93, ((e.clientY - rect.top) / rect.height) * 100))
+    onMoveSlot(draggingSlot, Math.round(x * 10) / 10, Math.round(y * 10) / 10)
+  }
+
+  return (
+    <div
+      ref={containerRef}
+      onPointerMove={handlePointerMove}
+      onPointerUp={() => setDraggingSlot(null)}
+      onPointerLeave={() => setDraggingSlot(null)}
+      className="relative aspect-video w-full select-none overflow-hidden rounded-xl border border-gold/30 bg-[#050d17] shadow-[0_0_32px_rgb(0_0_0/0.6)]"
+    >
+      {/* Top-down Boss Arena Artwork */}
+      <img
+        src={boss.arenaImage}
+        alt={`${boss.name} taktik haritası`}
+        draggable={false}
+        className="pointer-events-none size-full object-cover"
+      />
+      <div className="pointer-events-none absolute inset-0 bg-[#050d17]/25" />
+
+      {/* Tactical SVG Overlay: Cones, Hazard Zones, Kiting & Switch Arrows */}
+      {showOverlays && (
+        <svg
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+          className="pointer-events-none absolute inset-0 size-full"
+        >
+          <defs>
+            {(['gold', 'neon', 'danger', 'emerald'] as const).map((tone) => (
+              <marker
+                key={tone}
+                id={`arrow-${boss.id}-${tone}`}
+                markerWidth="5"
+                markerHeight="5"
+                refX="3.6"
+                refY="2.5"
+                orient="auto"
+              >
+                <path d="M 0 0 L 5 2.5 L 0 5 z" fill={arrowStroke(tone)} />
+              </marker>
+            ))}
+          </defs>
+
+          {boss.zones.map((z, idx) => {
+            const c = zoneColors(z.tone)
+            if (z.kind === 'circle') {
+              return (
+                <g key={`z-${idx}`}>
+                  <circle
+                    cx={z.x}
+                    cy={z.y}
+                    r={z.r}
+                    fill={c.fill}
+                    stroke={c.stroke}
+                    strokeWidth="0.45"
+                    strokeDasharray={z.dashed ? '1.6 1.2' : undefined}
+                  />
+                  {z.label && (
+                    <text
+                      x={z.x}
+                      y={z.y + z.r + 2.4}
+                      textAnchor="middle"
+                      fill={c.text}
+                      fontSize="2.1"
+                      fontWeight="700"
+                      style={{ paintOrder: 'stroke', stroke: '#050d17', strokeWidth: '0.6px' }}
+                    >
+                      {z.label}
+                    </text>
+                  )}
+                </g>
+              )
+            }
+            const d = buildConePath(z.x, z.y, z.angleDeg, z.spreadDeg, z.length)
+            const rad = (z.angleDeg * Math.PI) / 180
+            const lx = z.x + Math.cos(rad) * (z.length * 0.65)
+            const ly = z.y + Math.sin(rad) * (z.length * 0.65)
+            return (
+              <g key={`z-${idx}`}>
+                <path d={d} fill={c.fill} stroke={c.stroke} strokeWidth="0.45" />
+                {z.label && (
+                  <text
+                    x={lx}
+                    y={ly}
+                    textAnchor="middle"
+                    fill={c.text}
+                    fontSize="2.1"
+                    fontWeight="700"
+                    style={{ paintOrder: 'stroke', stroke: '#050d17', strokeWidth: '0.6px' }}
+                  >
+                    {z.label}
+                  </text>
+                )}
+              </g>
+            )
+          })}
+
+          {boss.arrows.map((a, idx) => {
+            const stroke = arrowStroke(a.tone)
+            const d =
+              a.curveX !== undefined && a.curveY !== undefined
+                ? `M ${a.fromX} ${a.fromY} Q ${a.curveX} ${a.curveY} ${a.toX} ${a.toY}`
+                : `M ${a.fromX} ${a.fromY} L ${a.toX} ${a.toY}`
+            const mx = a.curveX ?? (a.fromX + a.toX) / 2
+            const my = a.curveY ?? (a.fromY + a.toY) / 2
+            return (
+              <g key={`a-${idx}`}>
+                <path
+                  d={d}
+                  fill="none"
+                  stroke={stroke}
+                  strokeWidth="0.65"
+                  strokeDasharray="1.8 1.1"
+                  markerEnd={`url(#arrow-${boss.id}-${a.tone})`}
+                />
+                {a.label && (
+                  <text
+                    x={mx}
+                    y={my - 1.5}
+                    textAnchor="middle"
+                    fill={stroke}
+                    fontSize="2.1"
+                    fontWeight="700"
+                    style={{ paintOrder: 'stroke', stroke: '#050d17', strokeWidth: '0.6px' }}
+                  >
+                    {a.label}
+                  </text>
+                )}
+              </g>
+            )
+          })}
+        </svg>
+      )}
+
+      {/* Boss / Add / Totem Markers */}
+      {boss.bossMarkers.map((bm, idx) => (
+        <div
+          key={`bm-${idx}`}
+          style={{ left: `${bm.x}%`, top: `${bm.y}%` }}
+          className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2"
+        >
+          <div className="flex flex-col items-center">
+            <div
+              className={cn(
+                'flex items-center justify-center rounded-full border-2 shadow-[0_0_20px_rgb(0_0_0/0.8)]',
+                bm.tone === 'boss'
+                  ? 'size-10 border-rose-400 bg-rose-950/90 text-rose-200 sm:size-12'
+                  : bm.tone === 'totem'
+                    ? 'size-8 border-amber-400 bg-amber-950/90 text-amber-200 sm:size-9'
+                    : bm.tone === 'object'
+                      ? 'size-10 border-purple-400 bg-purple-950/90 text-purple-200 sm:size-11'
+                      : 'size-9 border-orange-400 bg-orange-950/90 text-orange-200 sm:size-10',
+              )}
+            >
+              {bm.tone === 'totem' ? (
+                <Flame className="size-4 sm:size-5" />
+              ) : bm.tone === 'object' ? (
+                <Sparkles className="size-4 sm:size-5" />
+              ) : (
+                <Skull className="size-5 sm:size-6" />
+              )}
+            </div>
+            <span className="mt-1 rounded-md border border-white/15 bg-[#050d17]/90 px-2 py-0.5 text-[10px] font-bold whitespace-nowrap text-white shadow sm:text-[11px]">
+              {bm.label}
+            </span>
+            {bm.sublabel && (
+              <span className="rounded bg-black/75 px-1.5 text-[9px] font-medium whitespace-nowrap text-gold">
+                {bm.sublabel}
+              </span>
+            )}
+          </div>
+        </div>
+      ))}
+
+      {/* Live Raid Player Tokens */}
+      {placedPlayers.map(({ slot, player }) => {
+        const pos = customPositions[slot.slotId] || { x: slot.x, y: slot.y }
+        const isHighlighted = highlightedSlotId === slot.slotId
+        const effectiveRole = player?.role || slot.preferredRole
+        const Icon = roleIcon(effectiveRole)
+        const color = player ? CLASS_COLORS[player.wowClass] || '#c0c8d4' : '#8ea1b8'
+
+        return (
+          <div
+            key={slot.slotId}
+            style={{ left: `${pos.x}%`, top: `${pos.y}%` }}
+            onPointerDown={(e) => {
+              if (!interactiveDrag) return
+              e.stopPropagation()
+              setDraggingSlot(slot.slotId)
+              onHighlightSlot(slot.slotId)
+            }}
+            onClick={(e) => {
+              e.stopPropagation()
+              onHighlightSlot(isHighlighted ? null : slot.slotId)
+            }}
+            className={cn(
+              'group absolute -translate-x-1/2 -translate-y-1/2 transition-transform',
+              interactiveDrag ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer',
+              isHighlighted ? 'z-30 scale-110' : 'z-20 hover:z-30 hover:scale-105',
+            )}
+            title={
+              player
+                ? `${player.characterName} (${player.wowClass} · ${player.spec}) — ${slot.duty}`
+                : `${slot.shortLabel} (${roleLabel(slot.preferredRole)}) — ${slot.duty}`
+            }
+          >
+            <div className="flex flex-col items-center">
+              <div
+                style={{
+                  borderColor: color,
+                  boxShadow: isHighlighted
+                    ? `0 0 0 3px rgba(0,242,254,0.45), 0 0 18px ${color}`
+                    : `0 0 12px rgba(0,0,0,0.85)`,
+                }}
+                className={cn(
+                  'relative flex size-7 items-center justify-center rounded-full border-2 bg-[#071422]/95 sm:size-8',
+                  !player && 'border-dashed opacity-75',
+                )}
+              >
+                <Icon className="size-3.5 sm:size-4" style={{ color }} />
+                <span
+                  className="absolute -top-1.5 -right-2 rounded border border-white/20 bg-[#050d17] px-1 font-mono text-[8px] leading-tight font-bold text-white"
+                >
+                  {slot.shortLabel}
+                </span>
+              </div>
+              <span
+                style={{ color: player ? color : '#94a3b8' }}
+                className={cn(
+                  'mt-0.5 max-w-[92px] truncate rounded border bg-[#050d17]/92 px-1.5 py-0.5 text-[9px] leading-none font-bold shadow sm:max-w-[116px] sm:text-[10px]',
+                  isHighlighted ? 'border-neon/70' : 'border-white/15',
+                )}
+              >
+                {player ? player.characterName : `Boş ${slot.shortLabel}`}
+              </span>
+            </div>
+          </div>
+        )
+      })}
+
+      {/* Bottom Legend Bar */}
+      <div className="pointer-events-none absolute right-2.5 bottom-2.5 left-2.5 flex flex-wrap items-center justify-between gap-2">
+        <span className="rounded-lg border border-white/15 bg-[#050d17]/85 px-2.5 py-1 text-[10px] font-medium text-silver backdrop-blur-sm sm:text-xs">
+          {boss.arenaLegend}
+        </span>
+        {interactiveDrag && (
+          <span className="hidden rounded-lg border border-neon/30 bg-[#050d17]/85 px-2 py-1 text-[10px] text-neon backdrop-blur-sm sm:inline-flex">
+            Oyuncu tokenlarını sürükleyerek yerini değiştirebilirsiniz
+          </span>
+        )}
+      </div>
+    </div>
+  )
+}
+
+export function BarrowDeepsTacticsPanel() {
+  const { data: raidData, loading: rosterLoading } = useRaidSystem()
+
+  const [subView, setSubView] = useState<'tactics' | 'roadmap'>('tactics')
+  const [selectedBossId, setSelectedBossId] = useState<string>(BARROW_BOSS_GUIDES[0].id)
+  const [selectedRosterKey, setSelectedRosterKey] = useState<string>('')
+  const [highlightedSlotId, setHighlightedSlotId] = useState<string | null>(null)
+  const [showOverlays, setShowOverlays] = useState(true)
+  const [fullscreenOpen, setFullscreenOpen] = useState(false)
+  const [customPositionsByBoss, setCustomPositionsByBoss] = useState<
+    Record<string, Record<string, { x: number; y: number }>>
+  >({})
+
+  // Extract all Barrow Deeps sub-rosters from live /api/raid-system events (auto-prioritizing Kırmızı Takım)
+  const rosterOptions = useMemo<BarrowRosterOption[]>(() => {
+    const events: RaidEvent[] = raidData?.raidSystem?.events || []
+    const barrowEvents = events
+      .filter((ev) => ev.raidId === 'barrow' || ev.raidName.toLowerCase().includes('barrow'))
+      .sort((a, b) => {
+        // Active / non-archived first, then closest/newest scheduledAt
+        const archDiff = (a.status === 'ARCHIVED' ? 1 : 0) - (b.status === 'ARCHIVED' ? 1 : 0)
+        if (archDiff !== 0) return archDiff
+        return new Date(b.scheduledAt).getTime() - new Date(a.scheduledAt).getTime()
+      })
+
+    const options: BarrowRosterOption[] = []
+    for (const ev of barrowEvents) {
+      for (const r of ev.rosters || []) {
+        const assignedPlayers: LiveRosterPlayer[] = (ev.signups || [])
+          .filter((s) => s.assignment === r.id)
+          .map((s) => ({
+            id: s.id,
+            characterName: s.characterName,
+            wowClass: s.wowClass,
+            spec: s.spec,
+            role: s.role,
+            level: s.level,
+          }))
+        options.push({
+          key: `${ev.id}::${r.id}`,
+          eventId: ev.id,
+          eventDate: formatEventShortDate(ev.scheduledAt),
+          rosterId: r.id,
+          rosterName: r.name,
+          color: r.color,
+          leader: r.leader,
+          players: assignedPlayers,
+          isRedTeam: isRedTeamRoster(r),
+        })
+      }
+    }
+
+    // Sort: Kırmızı Takım with players first, then any roster with players
+    options.sort((a, b) => {
+      const aScore = (a.isRedTeam ? 10 : 0) + (a.players.length > 0 ? 5 : 0)
+      const bScore = (b.isRedTeam ? 10 : 0) + (b.players.length > 0 ? 5 : 0)
+      return bScore - aScore
+    })
+
+    return options
+  }, [raidData])
+
+  useEffect(() => {
+    if (rosterOptions.length === 0) return
+    if (!selectedRosterKey || !rosterOptions.some((o) => o.key === selectedRosterKey)) {
+      setSelectedRosterKey(rosterOptions[0].key)
+    }
+  }, [rosterOptions, selectedRosterKey])
+
+  const activeRoster = useMemo(
+    () => rosterOptions.find((o) => o.key === selectedRosterKey) || rosterOptions[0] || null,
+    [rosterOptions, selectedRosterKey],
+  )
+
+  const activePlayers = useMemo(() => activeRoster?.players ?? [], [activeRoster])
+
+  const boss = useMemo(
+    () => BARROW_BOSS_GUIDES.find((b) => b.id === selectedBossId) || BARROW_BOSS_GUIDES[0],
+    [selectedBossId],
+  )
+
+  const placedPlayers = useMemo(
+    () => placeRosterOnBoss(boss.slots, activePlayers),
+    [boss.slots, activePlayers],
+  )
+
+  const utilityCallouts = useMemo(
+    () => buildTeamUtilityCallouts(boss.id, activePlayers),
+    [boss.id, activePlayers],
+  )
+
+  const roleCounts = useMemo(() => {
+    const counts: Record<RaidRoleType, number> = { TANK: 0, HEALER: 0, MELEE: 0, RANGED: 0 }
+    for (const p of activePlayers) counts[p.role] = (counts[p.role] || 0) + 1
+    return counts
+  }, [activePlayers])
+
+  const customPositions = customPositionsByBoss[boss.id] || {}
+  const hasCustomPositions = Object.keys(customPositions).length > 0
+
+  const handleMoveSlot = (slotId: string, x: number, y: number) => {
+    setCustomPositionsByBoss((prev) => ({
+      ...prev,
+      [boss.id]: {
+        ...(prev[boss.id] || {}),
+        [slotId]: { x, y },
+      },
+    }))
+  }
+
+  const handleResetPositions = () => {
+    setCustomPositionsByBoss((prev) => {
+      const next = { ...prev }
+      delete next[boss.id]
+      return next
+    })
+  }
+
+  const highlightedEntry = placedPlayers.find((p) => p.slot.slotId === highlightedSlotId) || null
+  const week1Bosses = BARROW_BOSS_GUIDES.filter((b) => b.wing === 'week1')
+  const vordanaarBosses = BARROW_BOSS_GUIDES.filter((b) => b.wing === 'vordanaar')
+
+  return (
+    <div className="space-y-5">
+      {/* Top Sub-Navigation & Live Red Team Bar */}
+      <div className="rounded-xl border border-gold/25 bg-gradient-to-br from-[#0b1f35] via-[#081626] to-[#071422] p-4">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge className="border-gold/50 bg-gold/15 text-gold">10-Man · Phase 1</Badge>
+              <Badge className="border-rose-500/45 bg-rose-500/15 text-rose-300">World Buff Çalışmaz</Badge>
+              <Badge className="border-emerald-500/45 bg-emerald-500/10 text-emerald-300">Attunement Yok</Badge>
+            </div>
+            <h3 className="mt-2 font-display text-lg font-bold text-foreground">
+              {BARROW_DEEPS_OVERVIEW.title}
+            </h3>
+            <p className="mt-0.5 text-xs text-muted-foreground">{BARROW_DEEPS_OVERVIEW.subtitle}</p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setSubView('tactics')}
+              className={cn(
+                'inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition',
+                subView === 'tactics'
+                  ? 'border-gold bg-gold/15 text-gold'
+                  : 'border-border bg-[#071422] text-silver hover:border-neon/40',
+              )}
+            >
+              <Swords className="size-3.5" />
+              Boss Taktikleri & Yerleşim (Pilot: Chillhowl)
+            </button>
+            <button
+              type="button"
+              onClick={() => setSubView('roadmap')}
+              className={cn(
+                'inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition',
+                subView === 'roadmap'
+                  ? 'border-neon bg-neon/15 text-neon'
+                  : 'border-border bg-[#071422] text-silver hover:border-neon/40',
+              )}
+            >
+              <MapIcon className="size-3.5" />
+              Yol Haritası, Kapı & Hazırlık
+            </button>
+          </div>
+        </div>
+
+        {/* Live Team Strip (Auto-binds Kırmızı Takım from /api/raid-system) */}
+        <div className="mt-4 rounded-xl border border-border/80 bg-[#071422]/90 p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Users className="size-4 text-rose-400" />
+              <span className="text-xs font-bold text-foreground">Aktif Raid Kadrosu:</span>
+              {rosterOptions.length > 0 ? (
+                <select
+                  value={selectedRosterKey}
+                  onChange={(e) => {
+                    setSelectedRosterKey(e.target.value)
+                    setHighlightedSlotId(null)
+                  }}
+                  aria-label="Barrow Deeps takım seçimi"
+                  className="rounded-lg border border-rose-500/45 bg-rose-500/10 px-2.5 py-1 text-xs font-semibold text-rose-200 focus:border-neon focus:outline-none"
+                >
+                  {rosterOptions.map((opt) => (
+                    <option key={opt.key} value={opt.key} className="bg-[#08121e] text-foreground">
+                      {opt.rosterName} ({opt.players.length} Oyuncu{opt.eventDate ? ` · ${opt.eventDate}` : ''})
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <Badge className="border-amber-500/40 bg-amber-500/10 text-amber-300">
+                  {rosterLoading ? 'Kırmızı Takım yükleniyor...' : 'Giriş yapınca Kırmızı Takım otomatik yerleşir'}
+                </Badge>
+              )}
+              {activeRoster?.leader && (
+                <span className="text-[11px] text-muted-foreground">
+                  Lider: <strong className="text-gold">{activeRoster.leader}</strong>
+                </span>
+              )}
+            </div>
+
+            {activePlayers.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                <Badge className="border-sky-500/40 bg-sky-500/10 text-sky-300">
+                  {roleCounts.TANK} Tank
+                </Badge>
+                <Badge className="border-emerald-500/40 bg-emerald-500/10 text-emerald-300">
+                  {roleCounts.HEALER} Healer
+                </Badge>
+                <Badge className="border-amber-500/40 bg-amber-500/10 text-amber-300">
+                  {roleCounts.MELEE} Melee
+                </Badge>
+                <Badge className="border-purple-500/40 bg-purple-500/10 text-purple-300">
+                  {roleCounts.RANGED} Ranged
+                </Badge>
+              </div>
+            )}
+          </div>
+
+          {activePlayers.length > 0 && (
+            <div className="mt-2.5 flex flex-wrap gap-1.5">
+              {placedPlayers
+                .filter((entry) => entry.player)
+                .map(({ slot, player }) => {
+                  if (!player) return null
+                  const color = CLASS_COLORS[player.wowClass] || '#c0c8d4'
+                  const isHi = highlightedSlotId === slot.slotId
+                  return (
+                    <button
+                      key={player.id}
+                      type="button"
+                      onClick={() => {
+                        setSubView('tactics')
+                        setHighlightedSlotId(isHi ? null : slot.slotId)
+                      }}
+                      className={cn(
+                        'inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] transition',
+                        isHi
+                          ? 'border-neon bg-neon/15 shadow-[0_0_12px_rgb(0_242_254/0.25)]'
+                          : 'border-border/80 bg-[#0b1b2d] hover:border-gold/50',
+                      )}
+                      title={`${player.characterName} — ${player.wowClass} (${player.spec}) · Görev: ${slot.duty}`}
+                    >
+                      <span className="rounded bg-[#050d17] px-1 font-mono text-[9px] font-bold text-gold">
+                        {slot.shortLabel}
+                      </span>
+                      <span className="font-semibold" style={{ color }}>
+                        {player.characterName}
+                      </span>
+                      <span className="text-[10px] text-muted-foreground">{player.spec}</span>
+                    </button>
+                  )
+                })}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* VIEW 1: YOL HARİTASI, KAPI & HAZIRLIK */}
+      {subView === 'roadmap' ? (
+        <div className="space-y-5">
+          {/* Interactive Dungeon Map */}
+          <div className="rounded-xl border border-border bg-[#071422] p-4">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h4 className="flex items-center gap-2 font-display text-sm font-bold text-gold uppercase">
+                <Compass className="size-4 text-neon" />
+                The Barrow Deeps — İnteraktif Zindan Yol Haritası
+              </h4>
+              <span className="text-xs text-muted-foreground">
+                Bir boss pinine tıklayarak doğrudan taktik haritasına ve Kırmızı Takım yerleşimine geçin
+              </span>
+            </div>
+
+            <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-gold/30 bg-[#050d17]">
+              <img
+                src={BARROW_DEEPS_OVERVIEW.roadmapImage}
+                alt="Barrow Deeps Yol Haritası"
+                className="size-full object-cover"
+              />
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#050d17]/75 via-transparent to-[#050d17]/25" />
+
+              {/* Vord'anaar Sealed Door Pin */}
+              <div
+                style={{ left: '77%', top: '50%' }}
+                className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2"
+              >
+                <div className="flex flex-col items-center">
+                  <div className="flex size-8 items-center justify-center rounded-full border-2 border-gold bg-[#08121e]/95 text-gold shadow-[0_0_16px_rgb(212_175_55/0.6)]">
+                    <Lock className="size-4" />
+                  </div>
+                  <span className="mt-1 rounded border border-gold/50 bg-[#050d17]/95 px-1.5 py-0.5 text-[9px] font-bold whitespace-nowrap text-gold sm:text-[10px]">
+                    Vord&apos;anaar Kapısı (5 Shard)
+                  </span>
+                </div>
+              </div>
+
+              {/* 8 Boss Pins (Only published pilot boss is active right now) */}
+              {BARROW_BOSS_GUIDES.map((b) => {
+                const isPublished = Boolean(b.published)
+                return (
+                  <button
+                    key={b.id}
+                    type="button"
+                    disabled={!isPublished}
+                    style={{ left: `${b.mapPin.x}%`, top: `${b.mapPin.y}%` }}
+                    onClick={() => {
+                      if (!isPublished) return
+                      setSelectedBossId(b.id)
+                      setSubView('tactics')
+                    }}
+                    className={cn(
+                      'group absolute -translate-x-1/2 -translate-y-1/2 transition',
+                      isPublished ? 'cursor-pointer hover:z-30 hover:scale-110' : 'cursor-not-allowed opacity-65',
+                    )}
+                    title={isPublished ? `${b.name} — Taktik Panosunu Aç` : `${b.name} — Sıradaki incelemede açılacak`}
+                  >
+                    <div className="flex flex-col items-center">
+                      <span
+                        className={cn(
+                          'flex size-7 items-center justify-center rounded-full border-2 font-mono text-xs font-bold shadow-[0_0_16px_rgb(0_0_0/0.85)] sm:size-8',
+                          isPublished
+                            ? 'border-neon bg-neon/20 text-neon ring-4 ring-neon/25 group-hover:bg-neon group-hover:text-[#050d17]'
+                            : 'border-border bg-[#071422]/90 text-muted-foreground',
+                        )}
+                      >
+                        {b.order}
+                      </span>
+                      <span
+                        className={cn(
+                          'mt-1 rounded border px-1.5 py-0.5 text-[9px] font-bold whitespace-nowrap shadow sm:text-[10px]',
+                          isPublished
+                            ? 'border-neon/60 bg-[#050d17]/95 text-neon'
+                            : 'border-white/10 bg-[#050d17]/85 text-muted-foreground',
+                        )}
+                      >
+                        {b.name} {!isPublished && '· Yakında'}
+                      </span>
+                    </div>
+                  </button>
+                )
+              })}
+            </div>
+
+            {/* Key Facts Grid */}
+            <div className="mt-4 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+              {BARROW_DEEPS_OVERVIEW.facts.map((f) => (
+                <div key={f.label} className="rounded-lg border border-border/80 bg-[#0b1b2d]/70 px-3 py-2">
+                  <div className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">{f.label}</div>
+                  <div className="mt-0.5 text-xs font-bold text-foreground">{f.value}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* 3 Entrances + Vord'anaar Gate (Brooch of the Wardens) */}
+          <div className="grid gap-4 lg:grid-cols-2">
+            <div className="rounded-xl border border-border bg-[#071422] p-4">
+              <h4 className="flex items-center gap-2 font-display text-sm font-bold text-neon uppercase">
+                <Compass className="size-4" />
+                3 Farklı Zindan Girişi
+              </h4>
+              <ul className="mt-3 space-y-2.5">
+                {BARROW_DEEPS_OVERVIEW.entrances.map((e) => (
+                  <li key={e.name} className="rounded-lg border border-border/70 bg-[#0b1b2d]/60 p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-foreground">{e.name}</span>
+                      <Badge className="border-neon/35 text-[10px] text-neon">{e.coords}</Badge>
+                    </div>
+                    <p className="mt-1 text-xs text-muted-foreground">{e.note}</p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="rounded-xl border border-gold/30 bg-[#071422] p-4">
+              <h4 className="flex items-center gap-2 font-display text-sm font-bold text-gold uppercase">
+                <KeyRound className="size-4" />
+                {BARROW_DEEPS_OVERVIEW.watchersGate.title}
+              </h4>
+              <p className="mt-2 text-xs leading-relaxed text-silver">
+                {BARROW_DEEPS_OVERVIEW.watchersGate.summary}
+              </p>
+              <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                {BARROW_DEEPS_OVERVIEW.watchersGate.shards.map((s, idx) => (
+                  <div key={s.shard} className="flex items-center gap-2 rounded-lg border border-border/80 bg-[#0b1b2d]/70 px-2.5 py-2 text-xs">
+                    <span className="flex size-5 shrink-0 items-center justify-center rounded bg-gold/15 font-mono text-[10px] font-bold text-gold">
+                      {idx + 1}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="truncate font-semibold text-foreground">{s.boss}</div>
+                      <div className="truncate text-[10px] text-amber-300/90">{s.shard}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Trash Warnings + Consumable Prep */}
+          <div className="grid gap-4 lg:grid-cols-[1fr_1.4fr]">
+            <div className="rounded-xl border border-rose-500/30 bg-rose-950/15 p-4">
+              <h4 className="flex items-center gap-2 font-display text-sm font-bold text-rose-300 uppercase">
+                <AlertTriangle className="size-4" />
+                Trash & Çevre Tuzakları (Çok Kritik!)
+              </h4>
+              <ul className="mt-3 space-y-2">
+                {BARROW_DEEPS_OVERVIEW.trashWarnings.map((w) => (
+                  <li key={w} className="flex items-start gap-2 text-xs leading-relaxed text-silver">
+                    <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-rose-400" />
+                    <span>{w}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="rounded-xl border border-border bg-[#071422] p-4">
+              <h4 className="flex items-center gap-2 font-display text-sm font-bold text-gold uppercase">
+                <Sparkles className="size-4 text-neon" />
+                Zorunlu Hazırlık & Consumable Paketi (World Buff Yok!)
+              </h4>
+              <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                {BARROW_DEEPS_OVERVIEW.prepChecklist.map((cat) => (
+                  <div key={cat.title} className="rounded-lg border border-border/70 bg-[#0b1b2d]/60 p-3">
+                    <div className="text-xs font-bold text-neon">{cat.title}</div>
+                    <ul className="mt-2 space-y-1.5">
+                      {cat.items.map((it) => (
+                        <li key={it} className="text-[11px] leading-snug text-silver/90">
+                          • {it}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : (
+        /* VIEW 2: BOSS TAKTİKLERİ & KIRMIZI TAKIM YERLEŞİMİ */
+        <div className="space-y-5">
+          {/* 8 Boss Selector Strip (Wing 1 vs Vord'anaar Wing 2) */}
+          <div className="grid gap-3 lg:grid-cols-[1.65fr_1fr]">
+            <div className="rounded-xl border border-border bg-[#071422] p-3">
+              <div className="mb-2 flex items-center justify-between text-[11px] font-semibold tracking-wide text-neon uppercase">
+                <span>1. Kanat — İlk Hafta Açık (5 Boss · 5 Shard)</span>
+              </div>
+              <div className="grid gap-1.5 sm:grid-cols-5">
+                {week1Bosses.map((b) => {
+                  const isPublished = Boolean(b.published)
+                  return (
+                    <button
+                      key={b.id}
+                      type="button"
+                      disabled={!isPublished}
+                      onClick={() => {
+                        if (!isPublished) return
+                        setSelectedBossId(b.id)
+                        setHighlightedSlotId(null)
+                      }}
+                      className={cn(
+                        'flex flex-col rounded-lg border px-2.5 py-2 text-left transition',
+                        !isPublished
+                          ? 'cursor-not-allowed border-border/50 bg-[#071422]/60 text-muted-foreground/70 opacity-65'
+                          : selectedBossId === b.id
+                            ? 'border-gold bg-gold/15 text-gold shadow-[0_0_16px_rgb(212_175_55/0.15)]'
+                            : 'border-border/80 bg-[#0b1b2d]/70 text-silver hover:border-neon/40',
+                      )}
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="font-mono text-[10px] opacity-75">BOSS #{b.order}</span>
+                        {isPublished ? (
+                          <span className="rounded bg-emerald-500/20 px-1 py-0.5 font-mono text-[8px] font-bold text-emerald-300">
+                            AKTİF
+                          </span>
+                        ) : (
+                          <span className="font-mono text-[8px] text-muted-foreground">Yakında</span>
+                        )}
+                      </div>
+                      <span className="mt-0.5 truncate text-xs font-bold">{b.name}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-amber-500/30 bg-[#071422] p-3">
+              <div className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-amber-300 uppercase">
+                <Lock className="size-3" />
+                <span>2. Kanat — Vord&apos;anaar Kapısı (3 Boss)</span>
+              </div>
+              <div className="grid gap-1.5 sm:grid-cols-3">
+                {vordanaarBosses.map((b) => {
+                  const isPublished = Boolean(b.published)
+                  return (
+                    <button
+                      key={b.id}
+                      type="button"
+                      disabled={!isPublished}
+                      onClick={() => {
+                        if (!isPublished) return
+                        setSelectedBossId(b.id)
+                        setHighlightedSlotId(null)
+                      }}
+                      className={cn(
+                        'flex flex-col rounded-lg border px-2.5 py-2 text-left transition',
+                        !isPublished
+                          ? 'cursor-not-allowed border-border/50 bg-[#071422]/60 text-muted-foreground/70 opacity-65'
+                          : selectedBossId === b.id
+                            ? 'border-gold bg-gold/15 text-gold shadow-[0_0_16px_rgb(212_175_55/0.15)]'
+                            : 'border-border/80 bg-[#0b1b2d]/70 text-silver hover:border-amber-400/50',
+                      )}
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="font-mono text-[10px] opacity-75">BOSS #{b.order}</span>
+                        <span className="font-mono text-[8px] text-muted-foreground">Yakında</span>
+                      </div>
+                      <span className="mt-0.5 truncate text-xs font-bold">{b.name}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* Boss Header + Summary */}
+          <div className="rounded-xl border border-border bg-[#071422] p-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge className="border-gold/50 bg-gold/15 text-gold">Boss #{boss.order}</Badge>
+                  <Badge className="border-neon/40 bg-neon/10 text-neon">{boss.wingLabel}</Badge>
+                  <Badge
+                    className={
+                      boss.difficulty === 'Çok Zor' || boss.difficulty === 'Final'
+                        ? 'border-rose-500/50 bg-rose-500/15 text-rose-300'
+                        : boss.difficulty === 'Zor'
+                          ? 'border-amber-500/50 bg-amber-500/15 text-amber-300'
+                          : 'border-emerald-500/45 bg-emerald-500/10 text-emerald-300'
+                    }
+                  >
+                    Zorluk: {boss.difficulty}
+                  </Badge>
+                  {boss.shardDrop && (
+                    <Badge className="border-purple-400/45 bg-purple-500/15 text-purple-200">
+                      Shard: {boss.shardDrop}
+                    </Badge>
+                  )}
+                </div>
+                <h4 className="mt-2 font-display text-xl font-bold text-gold">{boss.name}</h4>
+                <p className="text-xs text-muted-foreground">
+                  {boss.subtitle} · Konum: {boss.locationLabel}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                {boss.damageSchools.map((sc) => (
+                  <Badge key={sc} className="border-border bg-[#0b1b2d] text-silver">
+                    {sc}
+                  </Badge>
+                ))}
+              </div>
+            </div>
+
+            <p className="mt-3 text-sm leading-relaxed text-silver">{boss.summary}</p>
+
+            {boss.ptrNote && (
+              <p className="mt-3 flex items-start gap-2 rounded-lg border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+                <Info className="mt-0.5 size-3.5 shrink-0 text-amber-400" />
+                <span>{boss.ptrNote}</span>
+              </p>
+            )}
+
+            {/* Recommended Potions */}
+            <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-border/60 pt-3">
+              <span className="text-[11px] font-semibold text-muted-foreground uppercase">Önerilen İksirler:</span>
+              {boss.recommendedPotions.map((pot) => (
+                <Badge key={pot} className="border-emerald-500/35 bg-emerald-500/10 text-[11px] text-emerald-300">
+                  {pot}
+                </Badge>
+              ))}
+            </div>
+          </div>
+
+          {/* TACTICAL ARENA VISUAL + SIDE SLOT ASSIGNMENT TABLE */}
+          <div className="grid gap-4 xl:grid-cols-[1.55fr_1fr]">
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h5 className="flex items-center gap-2 font-display text-xs font-bold tracking-wider text-neon uppercase">
+                  <Crosshair className="size-4" />
+                  Taktik Arena Görseli & {activeRoster?.rosterName || 'Kırmızı Takım'} Dizilimi
+                </h5>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setShowOverlays((v) => !v)}
+                    className="rounded-lg border border-border bg-[#071422] px-2.5 py-1 text-[11px] text-silver transition hover:border-neon/40 hover:text-neon"
+                  >
+                    {showOverlays ? 'Ok/Alan Gizle' : 'Ok/Alan Göster'}
+                  </button>
+                  {hasCustomPositions && (
+                    <button
+                      type="button"
+                      onClick={handleResetPositions}
+                      className="inline-flex items-center gap-1 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-1 text-[11px] text-amber-300 transition hover:bg-amber-500/20"
+                    >
+                      <RotateCcw className="size-3" />
+                      Sıfırla
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setFullscreenOpen(true)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-gold/40 bg-gold/10 px-2.5 py-1 text-[11px] font-semibold text-gold transition hover:bg-gold/20"
+                  >
+                    <Maximize2 className="size-3" />
+                    Tam Ekran
+                  </button>
+                </div>
+              </div>
+
+              <TacticalArenaBoard
+                boss={boss}
+                placedPlayers={placedPlayers}
+                customPositions={customPositions}
+                onMoveSlot={handleMoveSlot}
+                highlightedSlotId={highlightedSlotId}
+                onHighlightSlot={setHighlightedSlotId}
+                showOverlays={showOverlays}
+              />
+
+              {highlightedEntry && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-neon/40 bg-neon/10 px-3 py-2 text-xs">
+                  <div>
+                    <span className="font-mono font-bold text-gold">[{highlightedEntry.slot.shortLabel}]</span>{' '}
+                    <strong
+                      style={{
+                        color: highlightedEntry.player
+                          ? CLASS_COLORS[highlightedEntry.player.wowClass]
+                          : '#e6edf5',
+                      }}
+                    >
+                      {highlightedEntry.player
+                        ? `${highlightedEntry.player.characterName} (${highlightedEntry.player.wowClass} · ${highlightedEntry.player.spec})`
+                        : `Boş ${roleLabel(highlightedEntry.slot.preferredRole)} Slotu`}
+                    </strong>
+                    <span className="text-silver"> — {highlightedEntry.slot.duty}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setHighlightedSlotId(null)}
+                    className="text-[11px] text-neon underline"
+                  >
+                    Seçimi Kaldır
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Right Column: Placed Players Assignment List + Class Utility Callouts */}
+            <div className="flex flex-col gap-3">
+              <div className="rounded-xl border border-border bg-[#071422] p-3.5">
+                <h5 className="mb-2.5 flex items-center justify-between font-display text-xs font-bold tracking-wider text-gold uppercase">
+                  <span>Pozisyon Görev Listesi ({activeRoster?.rosterName || 'Kırmızı Takım'})</span>
+                  <span className="font-mono text-[10px] text-muted-foreground">{activePlayers.length}/10</span>
+                </h5>
+                <ul className="space-y-1.5">
+                  {placedPlayers.map(({ slot, player }) => {
+                    const color = player ? CLASS_COLORS[player.wowClass] || '#c0c8d4' : '#64748b'
+                    const isHi = highlightedSlotId === slot.slotId
+                    return (
+                      <li key={slot.slotId}>
+                        <button
+                          type="button"
+                          onClick={() => setHighlightedSlotId(isHi ? null : slot.slotId)}
+                          className={cn(
+                            'flex w-full items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-left text-xs transition',
+                            isHi
+                              ? 'border-neon bg-neon/10'
+                              : 'border-border/60 bg-[#0b1b2d]/60 hover:border-gold/40',
+                          )}
+                        >
+                          <div className="flex min-w-0 items-center gap-2">
+                            <span className="w-7 shrink-0 rounded bg-[#050d17] py-0.5 text-center font-mono text-[10px] font-bold text-gold">
+                              {slot.shortLabel}
+                            </span>
+                            <span className="truncate font-semibold" style={{ color }}>
+                              {player ? player.characterName : `Boş (${roleLabel(slot.preferredRole)})`}
+                            </span>
+                          </div>
+                          <span className="shrink-0 text-[10px] text-muted-foreground">{slot.duty}</span>
+                        </button>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </div>
+
+              {utilityCallouts.length > 0 && (
+                <div className="rounded-xl border border-neon/30 bg-[#071422] p-3.5">
+                  <h5 className="mb-2 flex items-center gap-1.5 font-display text-xs font-bold tracking-wider text-neon uppercase">
+                    <Sparkles className="size-3.5" />
+                    Takım Sınıf Görev Dağılımı
+                  </h5>
+                  <ul className="space-y-2">
+                    {utilityCallouts.map((c) => (
+                      <li key={c.roleTag} className="rounded-lg border border-border/70 bg-[#0b1b2d]/70 p-2.5 text-xs">
+                        <div className="font-bold text-gold">{c.roleTag}</div>
+                        <div className="mt-0.5 text-[11px] font-semibold text-foreground">
+                          {c.players.join(', ')}
+                        </div>
+                        <p className="mt-1 text-[11px] text-muted-foreground">{c.note}</p>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Boss Abilities & Counters */}
+          <div className="rounded-xl border border-border bg-[#071422] p-4">
+            <h5 className="mb-3 flex items-center gap-2 font-display text-xs font-bold tracking-wider text-rose-300 uppercase">
+              <ShieldAlert className="size-4" />
+              Boss Yetenekleri & Optimum Karşı Hamleler
+            </h5>
+            <div className="grid gap-3 md:grid-cols-2">
+              {boss.abilities.map((ab) => (
+                <div
+                  key={ab.name}
+                  className={cn(
+                    'rounded-xl border p-3.5',
+                    ab.severity === 'critical'
+                      ? 'border-rose-500/35 bg-rose-950/15'
+                      : 'border-border/80 bg-[#0b1b2d]/60',
+                  )}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-display text-sm font-bold text-foreground">{ab.name}</span>
+                    <div className="flex items-center gap-1.5">
+                      <Badge className="border-border bg-[#071422] text-[10px] text-silver">{ab.school}</Badge>
+                      <Badge
+                        className={
+                          ab.severity === 'critical'
+                            ? 'border-rose-500/50 bg-rose-500/15 text-[10px] text-rose-300'
+                            : 'border-amber-500/50 bg-amber-500/15 text-[10px] text-amber-300'
+                        }
+                      >
+                        {ab.severity === 'critical' ? 'Kritik' : 'Yüksek'}
+                      </Badge>
+                    </div>
+                  </div>
+                  <p className="mt-2 text-xs leading-relaxed text-silver/90">{ab.description}</p>
+                  <p className="mt-2 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1.5 text-xs text-emerald-200">
+                    <strong>Çözüm:</strong> {ab.counter}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Role Directives (4 Cards) */}
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {(
+              [
+                { key: 'tank', label: 'Tanklar', icon: Shield, tone: 'text-sky-300 border-sky-500/30' },
+                { key: 'healer', label: 'Healerlar', icon: Heart, tone: 'text-emerald-300 border-emerald-500/30' },
+                { key: 'melee', label: 'Melee DPS', icon: Swords, tone: 'text-amber-300 border-amber-500/30' },
+                { key: 'ranged', label: 'Ranged DPS', icon: Crosshair, tone: 'text-purple-300 border-purple-500/30' },
+              ] as const
+            ).map((r) => {
+              const Icon = r.icon
+              const lines = boss.roleDirectives[r.key]
+              return (
+                <div key={r.key} className={cn('rounded-xl border bg-[#071422] p-3.5', r.tone.split(' ')[1])}>
+                  <h6 className={cn('flex items-center gap-1.5 font-display text-xs font-bold uppercase', r.tone.split(' ')[0])}>
+                    <Icon className="size-3.5" />
+                    {r.label}
+                  </h6>
+                  <ul className="mt-2 space-y-2">
+                    {lines.map((line) => (
+                      <li key={line} className="text-xs leading-relaxed text-silver/90">
+                        • {line}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Fullscreen Tactical Map Modal */}
+      <Modal
+        open={fullscreenOpen}
+        onClose={() => setFullscreenOpen(false)}
+        title={`${boss.name} — Taktik Arena (${activeRoster?.rosterName || 'Kırmızı Takım'})`}
+        description="Oyuncu tokenlarını sürükleyerek Discord yayını / toplantı sırasında canlı pozisyon planlayabilirsiniz."
+        className="max-w-5xl"
+      >
+        <TacticalArenaBoard
+          boss={boss}
+          placedPlayers={placedPlayers}
+          customPositions={customPositions}
+          onMoveSlot={handleMoveSlot}
+          highlightedSlotId={highlightedSlotId}
+          onHighlightSlot={setHighlightedSlotId}
+          showOverlays={showOverlays}
+        />
+      </Modal>
+    </div>
+  )
+}

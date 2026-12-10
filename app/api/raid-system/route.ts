@@ -1,3 +1,4 @@
+import { timingSafeEqual } from 'node:crypto'
 import { NextResponse } from 'next/server'
 import { resolveArmoryDisplayRank } from '@/lib/armory-ranks'
 import { sessionFromRequest } from '@/lib/auth-email'
@@ -429,8 +430,17 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Veritabanı bağlantısı yapılandırılmamış.' }, { status: 503 })
     }
 
+    const adminSecretHeader = (request.headers.get('x-admin-secret') || '').trim()
+    const envAuthSecret = (process.env.AUTH_SECRET || '').trim()
+    const isAdminSecretAuthorized = Boolean(
+      adminSecretHeader &&
+        envAuthSecret.length >= 16 &&
+        Buffer.byteLength(adminSecretHeader) === Buffer.byteLength(envAuthSecret) &&
+        timingSafeEqual(Buffer.from(adminSecretHeader), Buffer.from(envAuthSecret)),
+    )
+
     const session = sessionFromRequest(request)
-    if (!session) {
+    if (!session && !isAdminSecretAuthorized) {
       return NextResponse.json({ error: 'Oturum açmanız gerekmektedir.' }, { status: 401 })
     }
 
@@ -438,6 +448,24 @@ export async function POST(request: Request) {
     const action = typeof body.action === 'string' ? body.action : ''
     if (!action) {
       return NextResponse.json({ error: 'Aksiyon zorunludur.' }, { status: 400 })
+    }
+
+    if (isAdminSecretAuthorized && !session && action === 'update_settings') {
+      await mutateGuildStore((draft) => {
+        const rs = normalizeRaidSystemStore(draft.raidSystem)
+        if (body.publicModules && typeof body.publicModules === 'object') {
+          rs.settings.publicModules = {
+            ...rs.settings.publicModules,
+            ...(body.publicModules as Partial<PublicModuleFlags>),
+          }
+        }
+        draft.raidSystem = rs
+      })
+      return NextResponse.json({ ok: true }, { headers: { 'Cache-Control': 'no-store' } })
+    }
+
+    if (!session) {
+      return NextResponse.json({ error: 'Oturum açmanız gerekmektedir.' }, { status: 401 })
     }
 
     let publishedEventSummary: {

@@ -1,0 +1,1017 @@
+import type { WowClass } from './guild-data'
+import type { RaidRoleType } from './raid-loot-system'
+
+export type TacticalZone =
+  | {
+      kind: 'circle'
+      x: number
+      y: number
+      r: number
+      tone: 'danger' | 'frost' | 'poison' | 'arcane' | 'safe' | 'gold'
+      label?: string
+      dashed?: boolean
+    }
+  | {
+      kind: 'cone'
+      x: number
+      y: number
+      angleDeg: number
+      spreadDeg: number
+      length: number
+      tone: 'danger' | 'frost' | 'arcane'
+      label?: string
+    }
+
+export type TacticalArrow = {
+  fromX: number
+  fromY: number
+  toX: number
+  toY: number
+  curveX?: number
+  curveY?: number
+  tone: 'gold' | 'neon' | 'danger' | 'emerald'
+  label?: string
+}
+
+export type TacticalBossMarker = {
+  label: string
+  sublabel?: string
+  x: number
+  y: number
+  tone: 'boss' | 'add' | 'totem' | 'object'
+}
+
+export type TacticalPlayerSlot = {
+  slotId: string
+  preferredRole: RaidRoleType
+  shortLabel: string
+  duty: string
+  x: number
+  y: number
+}
+
+export type BossAbility = {
+  name: string
+  school: 'Physical' | 'Frost' | 'Nature' | 'Poison' | 'Shadow' | 'Arcane' | 'Multi'
+  severity: 'critical' | 'high' | 'medium'
+  description: string
+  counter: string
+}
+
+export type BarrowBossGuide = {
+  id: string
+  order: number
+  /** Pilot rollout flag: true = active for review, false = upcoming/locked until reviewed */
+  published?: boolean
+  name: string
+  subtitle: string
+  wing: 'week1' | 'vordanaar'
+  wingLabel: string
+  shardDrop?: string
+  locationLabel: string
+  difficulty: 'Giriş' | 'Orta' | 'Zor' | 'Çok Zor' | 'Final'
+  damageSchools: string[]
+  recommendedPotions: string[]
+  summary: string
+  ptrNote?: string
+  mapPin: { x: number; y: number }
+  arenaImage: string
+  arenaLegend: string
+  abilities: BossAbility[]
+  roleDirectives: {
+    tank: string[]
+    healer: string[]
+    melee: string[]
+    ranged: string[]
+  }
+  bossMarkers: TacticalBossMarker[]
+  zones: TacticalZone[]
+  arrows: TacticalArrow[]
+  slots: TacticalPlayerSlot[]
+}
+
+export const BARROW_DEEPS_OVERVIEW = {
+  title: 'The Barrow Deeps — 10-Man Raid Rehberi',
+  subtitle:
+    'Mount Hyjal altındaki kadim Gece Elfi hapishanesi (Illidan’ın 10.000 yıl tutulduğu zindan). 2 kanat, 8 boss ve Vord’anaar Kapısı ilerlemesi.',
+  roadmapImage: '/images/raids/barrow-deeps/roadmap.jpg',
+  facts: [
+    { label: 'Oyuncu Sayısı', value: '10 Kişi (Sabit)' },
+    { label: 'Giriş Şartı', value: 'Level 60 · Attunement Yok' },
+    { label: 'World Bufflar', value: 'ÇALIŞMAZ (İçeride Silinir)' },
+    { label: 'İlk Hafta Açık', value: '5 Boss (5 Corrupted Shard)' },
+    { label: 'Kapı Arkası', value: '3 Boss (Brooch of the Wardens)' },
+    { label: 'Önerilen Kadro', value: '2 Tank · 2–3 Healer · 5–6 DPS' },
+  ],
+  entrances: [
+    { name: 'Mount Hyjal (Ana Giriş)', coords: '~(70, 62)', note: 'Moon Well / Well of Sorrow rotasına en yakın giriş.' },
+    { name: 'Winterspring Girişi', coords: 'Güneybatı geçit', note: 'The Watchers Quartermaster (Nelanna Keeneye) Winterspring’dedir.' },
+    { name: 'Blackmaw Hold (Azshara)', coords: 'Zindan bağlantısı', note: 'Azshara üzerinden alternatif tünel girişi.' },
+  ],
+  watchersGate: {
+    title: "Vord'anaar Prison Kapısı & Brooch of the Wardens",
+    summary:
+      "İlk kanattaki 5 boss'tan düşen 5 farklı Corrupted Shard birleştirilerek ve The Watchers (Winterspring — Nelanna Keeneye) itibar gereksinimi tamamlanarak Brooch of the Wardens dövülür. Kapı açıldığında son 3 boss'a (Del'lynar Songwood, Ravus & Darlissa, Sonya Darkhallow) erişilir.",
+    shards: [
+      { boss: 'Chillhowl', shard: 'Corrupted Chillhowl Shard' },
+      { boss: 'Elder Tangleclaw', shard: 'Corrupted Tangleclaw Shard' },
+      { boss: 'Khalith & Arrax', shard: 'Corrupted Dreadspinner Shard' },
+      { boss: 'Well of Sorrow', shard: 'Corrupted Sorrowful Shard' },
+      { boss: 'Amethrax', shard: 'Corrupted Amethrax Shard' },
+    ],
+  },
+  trashWarnings: [
+    'Trash mobları çok sert vurur: Tek paket çekin, yanlışlıkla çift paket pull anında wipe getirir — Sheep / Trap / Sap / Fear CC kullanın.',
+    '%100 Healing Reduction (iyileştirme sıfırlayan) auralı moblara ve kendini iyileştiren casterlara anında interrupt + focus uygulayın.',
+    'Kuzey örümcek bölgesindeki zıplatan mantarlar (bouncy mushrooms) yüksek düşme hasarı verir — kenarlardan kontrollü geçin.',
+    'Stealth kıran auralar bulunduğu için Rogue/Druid keşiflerinde mesafeyi koruyun.',
+  ],
+  prepChecklist: [
+    {
+      title: 'Flask (Ölümde Silinmez)',
+      items: [
+        'Tanklar: Flask of the Titans / Stamina Flask',
+        'Caster & Healer: Supreme Power / Distilled Wisdom / WoW: Forever Natural Flask',
+        'World Buff çalışmadığı için Flask progresyon boyunca en kritik yatırımdır.',
+      ],
+    },
+    {
+      title: 'Koruma İksirleri (Greater Protection)',
+      items: [
+        'Chillhowl → Greater Frost Protection Potion',
+        'Elder Tangleclaw & Khalith/Arrax → Greater Nature Protection + Anti-Venom / Elixir of Poison Resistance',
+        'Well of Sorrow & Amethrax → Greater Shadow / Arcane Protection Potion',
+      ],
+    },
+    {
+      title: 'Elixir, Food & Weapon Oil',
+      items: [
+        'Rol uyumlu Battle + Guardian Elixir (ölünce silinir — yedekli getirin)',
+        'Major Healing / Mana Potion x10+, Dark/Demonic Rune (Healer)',
+        'Wizard / Brilliant Mana Oil, Elemental Sharpening Stone, Buff Food & %100 Repair',
+      ],
+    },
+  ],
+}
+
+export const BARROW_BOSS_GUIDES: BarrowBossGuide[] = [
+  {
+    id: 'chillhowl',
+    order: 1,
+    published: true,
+    name: 'Chillhowl',
+    subtitle: 'Buz Mağarası Yeti Bossu · 1. Kanat Açılış',
+    wing: 'week1',
+    wingLabel: '1. Kanat (İlk Hafta Açık)',
+    shardDrop: 'Corrupted Chillhowl Shard',
+    locationLabel: 'Batı Buz Mağarası',
+    difficulty: 'Giriş',
+    damageSchools: ['Physical', 'Frost'],
+    recommendedPotions: ['Greater Frost Protection Potion', 'Major Healing Potion', 'Free Action Potion (Opsiyonel)'],
+    summary:
+      'Barrow Deeps’in ilk hafta açılış bossu. Yüksek Frost alan hasarı (Blizzard), ani spike vuran Stalagmite Upheaval ve kaçılması gereken Snowball fırlatmalarıyla hareket disiplini ister. En optimum yöntem bossu oda çevresinde saat yönünün tersine (counter-clockwise) çekerek tanklamaktır.',
+    mapPin: { x: 14, y: 58 },
+    arenaImage: '/images/raids/barrow-deeps/boss-chillhowl.jpg',
+    arenaLegend: 'Saat yönünün tersine kiting rotası · Frost/Blizzard alanından çık · Snowball için yan adım',
+    abilities: [
+      {
+        name: 'Stalagmite Upheaval',
+        school: 'Frost',
+        severity: 'critical',
+        description: 'Yerden fırlayan buz sarkıtlarıyla ani ve çok yüksek tekli/grup spike hasarı vurur (çıkış gününde hotfix alan en tehlikeli yetenek).',
+        counter: 'Cloth/düşük HP oyuncular Stamina buff + Frost Protection ile tamponda durmalı; healerlar herkesi %85+ HP tutmalı.',
+      },
+      {
+        name: 'Blizzard',
+        school: 'Frost',
+        severity: 'critical',
+        description: 'Geniş bir alana sürekli ağır Frost AoE yağdırır; içeride kalanları saniyeler içinde eritir.',
+        counter: 'MT bossu saat yönünün tersine bir sonraki temiz noktaya çeker. Healerlar Blizzard öncesinde gruba ön-HoT (Renew/Rejuvenation) dağıtır.',
+      },
+      {
+        name: 'Snowball / Targeted Projectile',
+        school: 'Frost',
+        severity: 'high',
+        description: 'Rastgele oyuncuya doğru yönelen buz kütlesi/kartopu fırlatır.',
+        counter: 'Boss’un yüzünü döndüğü yöne dikkat edin; hedef olduğunuzda anında sola/sağa yan adım (sidestep) atın.',
+      },
+      {
+        name: 'Frontal Cleave',
+        school: 'Physical',
+        severity: 'high',
+        description: 'Boss’un önündeki dar konide yüksek fiziksel darbe.',
+        counter: 'Melee DPS her zaman arka açıda kalır; MT boss’un yüzünü dış duvara bakar şekilde tutar.',
+      },
+    ],
+    roleDirectives: {
+      tank: [
+        'MT bossu dış halkanın kenarında, yüzü duvara dönük tutar ve Blizzard çıktıkça saat yönünün tersine (gruba yaklaşacak yönde) taşır.',
+        'OT ikinci threat pozisyonunda bekler; ani Stalagmite/Blizzard spike’ında taunt veya defensive CD ile destek verir.',
+      ],
+      healer: [
+        'Merkez-iç halkada 30 yard menzil içinde kalın; boss saat yönünün tersine dönerken sizin açınız hep temiz kalır.',
+        'Blizzard öncesi gruba ön-HoT (Rejuvenation / Renew) açın; Frost Resistance Aura/Totem kesintisiz aktif olsun.',
+      ],
+      melee: [
+        'Sadece boss’un arka bacağında durun; MT bossu saat yönünün tersine çekerken onunla birlikte akın.',
+        'Blizzard’ın kenarında bile beklemeyin; gerekirse 2 saniye DPS bırakıp temiz alana çıkın.',
+      ],
+      ranged: [
+        'İç-orta halkada birbirinizden 6–8 yard ayrık durun (Stalagmite + Snowball için kolay yan adım).',
+        'Boss size döndüğünde Snowball fırlatmasını anında yan adımla boşa çıkarın.',
+      ],
+    },
+    bossMarkers: [{ label: 'Chillhowl', sublabel: 'MT Yüzü Duvara', x: 50, y: 24, tone: 'boss' }],
+    zones: [
+      { kind: 'cone', x: 50, y: 24, angleDeg: -90, spreadDeg: 75, length: 16, tone: 'danger', label: 'Cleave' },
+      { kind: 'circle', x: 68, y: 36, r: 12, tone: 'frost', label: 'Blizzard Alanı', dashed: true },
+      { kind: 'circle', x: 50, y: 54, r: 18, tone: 'safe', label: 'Merkez Heal / Ranged Halkası', dashed: true },
+    ],
+    arrows: [
+      { fromX: 44, fromY: 24, toX: 25, toY: 42, curveX: 30, curveY: 25, tone: 'neon', label: 'Saat Yönü Tersi Kite' },
+      { fromX: 25, fromY: 48, toX: 38, toY: 74, curveX: 24, curveY: 66, tone: 'neon' },
+    ],
+    slots: [
+      { slotId: 't1', preferredRole: 'TANK', shortLabel: 'MT', duty: 'Ana Tank (Saat yönü tersi kite)', x: 50, y: 14 },
+      { slotId: 't2', preferredRole: 'TANK', shortLabel: 'OT', duty: 'Off-Tank (Yedek / Cleave dışı)', x: 42, y: 28 },
+      { slotId: 'm1', preferredRole: 'MELEE', shortLabel: 'M1', duty: 'Arka ayak DPS', x: 47, y: 35 },
+      { slotId: 'm2', preferredRole: 'MELEE', shortLabel: 'M2', duty: 'Arka ayak DPS', x: 55, y: 34 },
+      { slotId: 'h1', preferredRole: 'HEALER', shortLabel: 'H1', duty: 'Tank Heal + Ön-HoT', x: 43, y: 52 },
+      { slotId: 'h2', preferredRole: 'HEALER', shortLabel: 'H2', duty: 'Raid Heal / Frost Aura', x: 57, y: 54 },
+      { slotId: 'h3', preferredRole: 'HEALER', shortLabel: 'H3', duty: 'Destek Heal / Dispel', x: 50, y: 63 },
+      { slotId: 'r1', preferredRole: 'RANGED', shortLabel: 'R1', duty: 'Ranged Spread (Sol)', x: 32, y: 56 },
+      { slotId: 'r2', preferredRole: 'RANGED', shortLabel: 'R2', duty: 'Ranged Spread (Alt)', x: 50, y: 76 },
+      { slotId: 'r3', preferredRole: 'RANGED', shortLabel: 'R3', duty: 'Ranged Spread (Sağ)', x: 68, y: 62 },
+    ],
+  },
+  {
+    id: 'elder-tangleclaw',
+    order: 2,
+    name: 'Elder Tangleclaw',
+    subtitle: 'Furbolg Shaman · Elementel Totem & Chain Lightning',
+    wing: 'week1',
+    wingLabel: '1. Kanat (İlk Hafta Açık)',
+    shardDrop: 'Corrupted Tangleclaw Shard',
+    locationLabel: 'Güneydoğu Korusu',
+    difficulty: 'Zor',
+    damageSchools: ['Nature', 'Fire', 'Physical'],
+    recommendedPotions: ['Greater Nature Protection Potion', 'Major Mana / Healing Potion'],
+    summary:
+      'İlk kanadın en yüksek hasar baskısı kuran karşılaşmalarından biri. Elder Tangleclaw 4 elementten (Earth, Fire, Air, Water) periyodik olarak 2 rastgele Totem çağırır ve Chain Lightning atar. Tüm raid spread (dağınık) durmalı ve çıkan totemlere 1 saniyede hard-switch atmalıdır.',
+    mapPin: { x: 68, y: 78 },
+    arenaImage: '/images/raids/barrow-deeps/boss-tangleclaw.jpg',
+    arenaLegend: 'Chain Lightning için 10 yard spread · Çıkan 2 Toteme anında hard-switch (Fiziksel + Ranged)',
+    abilities: [
+      {
+        name: 'Elemental Totems (Earth / Fire / Air / Water)',
+        school: 'Multi',
+        severity: 'critical',
+        description: 'Savaş boyunca periyodik olarak 2 rastgele elementel totem çıkarır: oyuncu kilitleme (CC/incapacitate), biriken raid AoE veya ağır tank baskısı uygular. Bazı totemler belirli büyü okullarına yüksek dirençli/bağışıklı olabilir!',
+        counter: 'Totem çıkar çıkmaz TÜM DPS (özellikle Hunter, Rogue, Warrior gibi fiziksel + anlık ranged) anında totemlere döner. Totem yaşamasına izin verilmez.',
+      },
+      {
+        name: 'Chain Lightning',
+        school: 'Nature',
+        severity: 'critical',
+        description: 'Yakın duran oyuncular arasında sıçrayarak artan/katlanan Nature hasarı verir.',
+        counter: 'Ranged ve Healerlar oda çevresinde en az 10 yard aralıkla (yarım ay/spread) konumlanır. Melee 2’şer farklı açıda durur.',
+      },
+      {
+        name: 'Frontal Nature Sweep',
+        school: 'Nature',
+        severity: 'high',
+        description: 'Boss’un önündeki konide yüksek Nature + fiziksel darbe.',
+        counter: 'Tank bossu her zaman boş duvara çevirir; totem yakına düşerse bossu 10 yard yana çeker.',
+      },
+    ],
+    roleDirectives: {
+      tank: [
+        'MT bossu merkez-kuzeyde gruptan uzağa çevirir; tehlikeli bir totem boss’un dibine düşerse bossu temiz tarafa kaydırır.',
+        'OT çıkan totemlere hızlıca vurur (fiziksel hasar büyü bağışıklığını deler!) ve tank baskısı arttığında CD/taunt desteği sağlar.',
+      ],
+      healer: [
+        'Birbirinizden ve Ranged’den 10+ yard ayrık durun ki Chain Lightning healer grubunu vurmasın.',
+        'Totemler aktifken oluşan ani raid hasarına karşı healing CD’lerini (Tranquility / Lay on Hands / Innervate) sırayla kullanın.',
+      ],
+      melee: [
+        'Boss’un arkasında biraz açılı durun (Chain Lightning sıçramasını azaltmak için).',
+        'Yakına düşen ve büyü bağışıklığı olabilen totemleri 2 saniye içinde kesmek sizin 1 numaralı göreviniz!',
+      ],
+      ranged: [
+        'Odada geniş daire şeklinde 10+ yard spread alın.',
+        'Totem spawn anonsuyla birlikte Hunter/Ranged anında uzak toteme switch atar (büyü direnci varsa wand/pet/fiziksel destek).',
+      ],
+    },
+    bossMarkers: [
+      { label: 'Elder Tangleclaw', sublabel: 'Merkez-Kuzey', x: 50, y: 34, tone: 'boss' },
+      { label: 'Totem #1', sublabel: 'Anında Kes!', x: 30, y: 38, tone: 'totem' },
+      { label: 'Totem #2', sublabel: 'Anında Kes!', x: 70, y: 40, tone: 'totem' },
+    ],
+    zones: [
+      { kind: 'cone', x: 50, y: 34, angleDeg: -90, spreadDeg: 70, length: 15, tone: 'danger', label: 'Nature Sweep' },
+      { kind: 'circle', x: 30, y: 38, r: 9, tone: 'gold', dashed: true },
+      { kind: 'circle', x: 70, y: 40, r: 9, tone: 'gold', dashed: true },
+    ],
+    arrows: [
+      { fromX: 38, fromY: 64, toX: 31, toY: 44, tone: 'gold', label: 'Hard Switch' },
+      { fromX: 62, fromY: 64, toX: 69, toY: 46, tone: 'gold', label: 'Hard Switch' },
+    ],
+    slots: [
+      { slotId: 't1', preferredRole: 'TANK', shortLabel: 'MT', duty: 'Ana Tank (Yüzü Kuzeye)', x: 50, y: 20 },
+      { slotId: 't2', preferredRole: 'TANK', shortLabel: 'OT', duty: 'Off-Tank + Yakın Totem', x: 40, y: 36 },
+      { slotId: 'm1', preferredRole: 'MELEE', shortLabel: 'M1', duty: 'Sol Arka + Totem #1', x: 44, y: 45 },
+      { slotId: 'm2', preferredRole: 'MELEE', shortLabel: 'M2', duty: 'Sağ Arka + Totem #2', x: 57, y: 45 },
+      { slotId: 'h1', preferredRole: 'HEALER', shortLabel: 'H1', duty: 'Sol Spread Heal', x: 24, y: 60 },
+      { slotId: 'h2', preferredRole: 'HEALER', shortLabel: 'H2', duty: 'Orta-Alt Spread Heal', x: 50, y: 78 },
+      { slotId: 'h3', preferredRole: 'HEALER', shortLabel: 'H3', duty: 'Sağ Spread Heal', x: 76, y: 60 },
+      { slotId: 'r1', preferredRole: 'RANGED', shortLabel: 'R1', duty: 'Sol Uzak + Totem #1', x: 28, y: 75 },
+      { slotId: 'r2', preferredRole: 'RANGED', shortLabel: 'R2', duty: 'Orta Uzak Spread', x: 42, y: 65 },
+      { slotId: 'r3', preferredRole: 'RANGED', shortLabel: 'R3', duty: 'Sağ Uzak + Totem #2', x: 72, y: 75 },
+    ],
+  },
+  {
+    id: 'khalith-arrax',
+    order: 3,
+    name: 'Khalith & Broodweaver Arrax',
+    subtitle: 'Çift Örümcek Karşılaşması · Fixate, Tavan Koza & Ağ',
+    wing: 'week1',
+    wingLabel: '1. Kanat (İlk Hafta Açık)',
+    shardDrop: 'Corrupted Dreadspinner Shard',
+    locationLabel: 'Kuzey Örümcek Tünelleri',
+    difficulty: 'Zor',
+    damageSchools: ['Poison', 'Physical', 'Nature'],
+    recommendedPotions: ['Greater Nature Protection Potion', 'Elixir of Poison Resistance', 'Anti-Venom'],
+    summary:
+      'İki örümceğin farklı kurallarla savaştığı taktiksel çift boss: Büyük örümcek Broodweaver Arrax normal tank threat’ine uyar ve tanka ağır zehir vurur. Küçük örümcek Khalith the Dreadspinner threat yok sayar, rastgele oyuncuya fixate atıp kovalar; yakalarsa tavana koza (Ceiling Cocoon) içine hapseder!',
+    mapPin: { x: 63, y: 22 },
+    arenaImage: '/images/raids/barrow-deeps/boss-khalith.jpg',
+    arenaLegend: 'MT Arrax’ı sabit tutar (Zehir Cleanse!) · Khalith hedefi dış halkada kite yapar · Koza çıkarsa ANINDA kır!',
+    abilities: [
+      {
+        name: 'Broodweaver Arrax — Heavy Poison Strike',
+        school: 'Poison',
+        severity: 'critical',
+        description: 'Büyük örümcek tanka çok yüksek fiziksel ve biriken zehir (Poison) hasarı uygular.',
+        counter: 'Paladin (Cleanse), Druid (Abolish Poison) veya Shaman (Poison Cleansing Totem) tank üzerindeki zehri anında temizler.',
+      },
+      {
+        name: 'Khalith — Threat Ignore & Fixate',
+        school: 'Physical',
+        severity: 'critical',
+        description: 'Khalith tank agro’sunu yok sayar; rastgele bir raid üyesine kilitlenip kovalar.',
+        counter: 'Fixate yiyen oyuncu kesinlikle grubun içinden koşmaz — boş dış halkada dairesel kite yapar (yavaşlatma/root ile destekleyin).',
+      },
+      {
+        name: 'Ceiling Cocoon (Tavan Kozası)',
+        school: 'Nature',
+        severity: 'critical',
+        description: 'Khalith kovaladığı oyuncuyu yakalarsa tavana koza içine asar ve koza kırılana kadar sürekli ağır ezme/DoT hasarı vurur.',
+        counter: 'Biri kozaya girdiği an TÜM Ranged/DPS kozaya dönüp saniyeler içinde kırar; Healerlar kozadaki oyuncuya anında shield/HoT atar.',
+      },
+      {
+        name: 'Web Patches (Ağ Alanları)',
+        school: 'Nature',
+        severity: 'high',
+        description: 'Zemine yavaşlatan örümcek ağları yayarak kiting alanını daraltır.',
+        counter: 'Ağları olabildiğince dış kenarlara yakın bırakın; orta kiting şeridini temiz tutun. Blessing of Freedom çok değerlidir.',
+      },
+    ],
+    roleDirectives: {
+      tank: [
+        'MT büyük örümcek Broodweaver Arrax’ı üst-ortada sabit tutar; zehir stackleri için defensive CD rotasyonu yapar.',
+        'OT Arrax’ın olası threat/add kontrolünde durur ve yakına düşen örümcek yavrularını / acil durumları üstlenir.',
+      ],
+      healer: [
+        'Tank üzerindeki Poison debuff’ı 1 numaralı öncelik (Abolish Poison / Cleanse / Poison Cleansing Totem).',
+        'Khalith birini kozaya alırsa (Ceiling Cocoon) o oyuncuyu koza kırılana kadar aktif heal/shield ile ayakta tutun.',
+      ],
+      melee: [
+        'Ana hedef olarak Arrax’a (veya Khalith menzildeyse) odaklanın; Khalith size fixate atarsa dış halkaya kaçıp kite yapın.',
+        'Web (ağ) alanlarının içinde durmayın; hareket kısıtlanırsa Blessing of Freedom isteyin.',
+      ],
+      ranged: [
+        'Orta-alt bölgede temiz kiting koridoru bırakarak spread durun.',
+        'Tavan Kozası (Ceiling Cocoon) çıktığı saniye 1. öncelik kozayı kırmaktır; sonra Khalith / Arrax’a dönün.',
+      ],
+    },
+    bossMarkers: [
+      { label: 'Broodweaver Arrax', sublabel: 'MT Sabit (Zehir)', x: 50, y: 30, tone: 'boss' },
+      { label: 'Khalith', sublabel: 'Fixate / Kite', x: 74, y: 54, tone: 'add' },
+    ],
+    zones: [
+      { kind: 'circle', x: 26, y: 34, r: 9, tone: 'poison', label: 'Ağ (Web)', dashed: true },
+      { kind: 'circle', x: 76, y: 32, r: 8, tone: 'poison', label: 'Ağ', dashed: true },
+      { kind: 'circle', x: 50, y: 56, r: 22, tone: 'safe', label: 'Temiz Kiting Koridoru', dashed: true },
+    ],
+    arrows: [
+      { fromX: 74, fromY: 60, toX: 52, toY: 82, curveX: 72, curveY: 78, tone: 'emerald', label: 'Fixate Kite Yolu' },
+      { fromX: 46, fromY: 82, toX: 24, toY: 58, curveX: 26, curveY: 78, tone: 'emerald' },
+    ],
+    slots: [
+      { slotId: 't1', preferredRole: 'TANK', shortLabel: 'MT', duty: 'Arrax Ana Tank (Poison!)', x: 50, y: 18 },
+      { slotId: 't2', preferredRole: 'TANK', shortLabel: 'OT', duty: 'Off-Tank / Yavru Add', x: 40, y: 31 },
+      { slotId: 'm1', preferredRole: 'MELEE', shortLabel: 'M1', duty: 'Arrax Arka DPS', x: 47, y: 40 },
+      { slotId: 'm2', preferredRole: 'MELEE', shortLabel: 'M2', duty: 'Arrax Arka DPS', x: 56, y: 40 },
+      { slotId: 'h1', preferredRole: 'HEALER', shortLabel: 'H1', duty: 'MT Heal + Poison Cleanse', x: 40, y: 55 },
+      { slotId: 'h2', preferredRole: 'HEALER', shortLabel: 'H2', duty: 'Raid + Koza Heal', x: 58, y: 55 },
+      { slotId: 'h3', preferredRole: 'HEALER', shortLabel: 'H3', duty: 'Kiter Destek / Freedom', x: 49, y: 65 },
+      { slotId: 'r1', preferredRole: 'RANGED', shortLabel: 'R1', duty: 'Sol Koza Burn / Kite', x: 30, y: 62 },
+      { slotId: 'r2', preferredRole: 'RANGED', shortLabel: 'R2', duty: 'Alt Koza Burn / Kite', x: 50, y: 78 },
+      { slotId: 'r3', preferredRole: 'RANGED', shortLabel: 'R3', duty: 'Sağ Koza Burn / Kite', x: 68, y: 66 },
+    ],
+  },
+  {
+    id: 'well-of-sorrow',
+    order: 4,
+    name: 'Well of Sorrow',
+    subtitle: 'Yozlaşmış Moon Well · Dalga Event & Ağır Raid AoE',
+    wing: 'week1',
+    wingLabel: '1. Kanat (İlk Hafta Açık)',
+    shardDrop: 'Corrupted Sorrowful Shard',
+    locationLabel: 'Hyjal Giriş Moon Well Alanı',
+    difficulty: 'Çok Zor',
+    damageSchools: ['Shadow', 'Arcane', 'Nature'],
+    recommendedPotions: ['Greater Shadow Protection Potion', 'Greater Arcane Protection Potion', 'Major Mana Potion', 'Dark Rune'],
+    summary:
+      'Çıkış gecesinin en yüksek wipe oranına sahip duvar bossu! Hyjal girişi tarafındaki Moon Well çevresindeki yozlaşmış slime’ları temizleyerek başlar. Klasik tek mob yerine yoğun raid-wide AoE hasarı ve zamanlayıcılı add/slime dalgalarıyla hem DPS hem Healer mana sınırlarını zorlar.',
+    mapPin: { x: 30, y: 50 },
+    arenaImage: '/images/raids/barrow-deeps/boss-well-of-sorrow.jpg',
+    arenaLegend: '3 kapıdan gelen slime/add dalgalarını Tank+OT toplar · Büyüyen havuzlardan çık · Healer CD rotasyonu zorunlu',
+    abilities: [
+      {
+        name: 'Massive Raid-Wide Sorrow AoE',
+        school: 'Shadow',
+        severity: 'critical',
+        description: 'Tüm 10 kişiye çok yüksek ve kesintisiz alan hasarı vurur; hazırlıksız gruplarda healer manasını hızla tüketir.',
+        counter: 'Healerlar büyük CD’leri (Tranquility, Innervate, Divine Favor, Power Infusion) sıraya dizer. Tüm raid Greater Shadow/Arcane Protection + Major Healing Potion kullanır.',
+      },
+      {
+        name: 'Corrupted Slime & Add Waves',
+        school: 'Nature',
+        severity: 'critical',
+        description: 'Kuyu çevresindeki girişlerden zamanlayıcılı yozlaşmış slime ve add dalgaları gelir; zamanında eritilmezse üst üste binip wipe getirir.',
+        counter: 'MT ve OT gelen dalgaları kuyu kenarında toplayıp DPS’in cleave/AoE alanına sokar; tek tek kaçan add bırakılmaz.',
+      },
+      {
+        name: 'Expanding Sorrow Pools',
+        school: 'Arcane',
+        severity: 'high',
+        description: 'Zeminde büyüyen hasar havuzları ve bireysel debufflar oluşturur.',
+        counter: 'Havuz çıktığı an kuyu çevresindeki terasta bir sonraki temiz segmente kayın; dispellenebilir debuffları anında temizleyin.',
+      },
+    ],
+    roleDirectives: {
+      tank: [
+        'MT sol/üst girişten, OT sağ girişten gelen add/slime dalgalarını anında toplar ve AoE/cleave için merkeze yakın güvenli noktada birleştirir.',
+        'Gerekirse AoE taunt / stun ile healer’a kaçan slime’ları saniyesinde yakalayın.',
+      ],
+      healer: [
+        'En zor healer sınavı! Pull öncesi mana %100 + Mana Oil + Major Mana Potion/Dark Rune hazır olsun.',
+        'AoE dalgalarında CD sırası belirleyin: 1. Dalga Priest/Paladin, 2. Dalga Druid Tranquility, 3. Dalga Pot + Innervate.',
+      ],
+      melee: [
+        'Tankın topladığı add/slime grubuna tam cleave/burst çıkın; zemindeki yozlaşmış havuzlardan anında adım atın.',
+        'Kendinizi korumak için Greater Protection Potion + Bandage/Healthstone aktif kullanın.',
+      ],
+      ranged: [
+        'Kuyu çevresindeki taş terasta dengeli dağılın (tüm raid tek havuzun içinde kalmasın).',
+        'Add dalgalarında anında AoE/switch çıkın; dalga bitince ana hedefe/kuyuya dönün.',
+      ],
+    },
+    bossMarkers: [
+      { label: 'Well of Sorrow', sublabel: 'Merkez Kuyu', x: 50, y: 50, tone: 'object' },
+      { label: 'Dalga Girişi #1', sublabel: 'MT Toplama', x: 24, y: 28, tone: 'add' },
+      { label: 'Dalga Girişi #2', sublabel: 'OT Toplama', x: 76, y: 28, tone: 'add' },
+    ],
+    zones: [
+      { kind: 'circle', x: 50, y: 50, r: 14, tone: 'arcane', label: 'Yozlaşmış Kuyu' },
+      { kind: 'circle', x: 34, y: 66, r: 9, tone: 'danger', label: 'Havuz (Çık!)', dashed: true },
+      { kind: 'circle', x: 66, y: 66, r: 9, tone: 'danger', label: 'Havuz (Çık!)', dashed: true },
+    ],
+    arrows: [
+      { fromX: 28, fromY: 31, toX: 40, toY: 38, tone: 'danger', label: 'Slime Dalga' },
+      { fromX: 72, fromY: 31, toX: 60, toY: 38, tone: 'danger', label: 'Slime Dalga' },
+    ],
+    slots: [
+      { slotId: 't1', preferredRole: 'TANK', shortLabel: 'MT', duty: 'Sol Dalga Toplama', x: 38, y: 34 },
+      { slotId: 't2', preferredRole: 'TANK', shortLabel: 'OT', duty: 'Sağ Dalga Toplama', x: 62, y: 34 },
+      { slotId: 'm1', preferredRole: 'MELEE', shortLabel: 'M1', duty: 'Add Cleave (Sol)', x: 43, y: 26 },
+      { slotId: 'm2', preferredRole: 'MELEE', shortLabel: 'M2', duty: 'Add Cleave (Sağ)', x: 57, y: 26 },
+      { slotId: 'h1', preferredRole: 'HEALER', shortLabel: 'H1', duty: 'AoE Heal Rotasyon #1', x: 32, y: 52 },
+      { slotId: 'h2', preferredRole: 'HEALER', shortLabel: 'H2', duty: 'AoE Heal Rotasyon #2', x: 50, y: 74 },
+      { slotId: 'h3', preferredRole: 'HEALER', shortLabel: 'H3', duty: 'AoE Heal Rotasyon #3', x: 68, y: 52 },
+      { slotId: 'r1', preferredRole: 'RANGED', shortLabel: 'R1', duty: 'AoE / Switch (Sol-Alt)', x: 24, y: 72 },
+      { slotId: 'r2', preferredRole: 'RANGED', shortLabel: 'R2', duty: 'AoE / Switch (Orta-Alt)', x: 50, y: 86 },
+      { slotId: 'r3', preferredRole: 'RANGED', shortLabel: 'R3', duty: 'AoE / Switch (Sağ-Alt)', x: 76, y: 72 },
+    ],
+  },
+  {
+    id: 'amethrax',
+    order: 5,
+    name: 'Amethrax',
+    subtitle: 'Mor Kristal Devi · Vord’anaar Kapısı Önü',
+    wing: 'week1',
+    wingLabel: '1. Kanat (İlk Hafta Açık)',
+    shardDrop: 'Corrupted Amethrax Shard',
+    locationLabel: 'Orta Kristal Salonu (Kapı Önü)',
+    difficulty: 'Orta',
+    damageSchools: ['Physical', 'Arcane'],
+    recommendedPotions: ['Greater Arcane Protection Potion', 'Stoneshield Potion (Tank)', 'Major Healing Potion'],
+    summary:
+      'Vord’anaar Hapishane Kapısı’nın hemen önündeki dev mor kristal bossu. Ölümcül ön koni saldırısı (Amethyst Cleave), alan boşaltan Amethyst Expulsion ve zamanla güçlenen Amethyst Power mekanikleri nedeniyle temiz tank swap ve gevşek spread pozisyonu ister.',
+    mapPin: { x: 50, y: 49 },
+    arenaImage: '/images/raids/barrow-deeps/boss-amethrax.jpg',
+    arenaLegend: 'Boss’un önü (Amethyst Cleave) KESİN YASAK · Expulsion’da dışa açıl · Tank Swap hazır',
+    abilities: [
+      {
+        name: 'Amethyst Cleave',
+        school: 'Physical',
+        severity: 'critical',
+        description: 'Boss’un önündeki geniş açıda ağır fiziksel + kristal darbesi; zırh kırıcı/stacklenen tank baskısı yaratabilir.',
+        counter: 'MT bossu kesinlikle gruptan uzağa (kuzey duvara) çevirir. OT yüksek stack/ağır darbede temiz taunt swap yapar.',
+      },
+      {
+        name: 'Amethyst Expulsion',
+        school: 'Arcane',
+        severity: 'critical',
+        description: 'Kristal enerjisini dalga/alan halinde dışarı boşaltır; üst üste yığılan gruplarda zincirleme hasar vurur.',
+        counter: 'Ranged ve Healerlar aralarında 8+ yard mesafe bırakır; Expulsion telegraphed olduğunda melee geri çekilip güvenli alana çıkar.',
+      },
+      {
+        name: 'Amethyst Power & Faz Geçişi',
+        school: 'Arcane',
+        severity: 'high',
+        description: 'Savaş uzadıkça ve belirli HP eşiklerinde boss’un hasar potansiyeli artar; yardımcı kristal/shard mekanikleri tetiklenebilir.',
+        counter: 'Faz geçişinde tüm DPS burst CD’lerini (Heroism/Trinket/Recklessness) saklayın; OT olası kristal add’leri anında yakalar.',
+      },
+    ],
+    roleDirectives: {
+      tank: [
+        'MT bossu salonun üst kısmında kuzeye çevirir; Stoneshield Potion + Shield Block/Defensive CD aktif tutulur.',
+        'OT 2. threat’te bekler; tank debuff/ağır vuruşta anında swap yapar ve çıkabilecek kristal shard/add’leri toplar.',
+      ],
+      healer: [
+        'Tanklar çok sert fiziksel + Arcane karışık hasar yer; tank heal’ı kesintisiz tutun.',
+        'Expulsion patlamalarında grup HP’sini hızlıca toparlayın, birbirinize yapışmayın.',
+      ],
+      melee: [
+        'Sadece boss’un tam arkasında (180° güvenli açı) vurun — Amethyst Cleave tek atabilir!',
+        'Amethyst Expulsion başlarken 2 adım geri açılın, patlama bitince tekrar girin.',
+      ],
+      ranged: [
+        'Salonda yarım daire şeklinde 8–10 yard aralıkla dizilin.',
+        'Faz geçişinde boss güçlenmeden (Amethyst Power) burst CD’lerle savaşı temiz bitirin.',
+      ],
+    },
+    bossMarkers: [{ label: 'Amethrax', sublabel: 'Mor Kristal Devi', x: 50, y: 34, tone: 'boss' }],
+    zones: [
+      { kind: 'cone', x: 50, y: 34, angleDeg: -90, spreadDeg: 95, length: 20, tone: 'danger', label: 'Amethyst Cleave (YASAK)' },
+      { kind: 'circle', x: 50, y: 34, r: 16, tone: 'arcane', label: 'Expulsion Alanı', dashed: true },
+    ],
+    arrows: [
+      { fromX: 44, fromY: 46, toX: 34, toY: 58, tone: 'gold', label: 'Expulsion Çıkış' },
+      { fromX: 56, fromY: 46, toX: 66, toY: 58, tone: 'gold', label: 'Expulsion Çıkış' },
+    ],
+    slots: [
+      { slotId: 't1', preferredRole: 'TANK', shortLabel: 'MT', duty: 'Ana Tank (Kuzey Duvar)', x: 50, y: 17 },
+      { slotId: 't2', preferredRole: 'TANK', shortLabel: 'OT', duty: 'Tank Swap + Shard OT', x: 39, y: 24 },
+      { slotId: 'm1', preferredRole: 'MELEE', shortLabel: 'M1', duty: 'Tam Arka (Cleave Dışı)', x: 46, y: 48 },
+      { slotId: 'm2', preferredRole: 'MELEE', shortLabel: 'M2', duty: 'Tam Arka (Cleave Dışı)', x: 54, y: 48 },
+      { slotId: 'h1', preferredRole: 'HEALER', shortLabel: 'H1', duty: 'MT/OT Tank Heal', x: 34, y: 64 },
+      { slotId: 'h2', preferredRole: 'HEALER', shortLabel: 'H2', duty: 'Raid + Expulsion Heal', x: 50, y: 74 },
+      { slotId: 'h3', preferredRole: 'HEALER', shortLabel: 'H3', duty: 'Sağ Destek Heal', x: 66, y: 64 },
+      { slotId: 'r1', preferredRole: 'RANGED', shortLabel: 'R1', duty: 'Sol Spread DPS', x: 24, y: 54 },
+      { slotId: 'r2', preferredRole: 'RANGED', shortLabel: 'R2', duty: 'Alt Spread DPS', x: 50, y: 86 },
+      { slotId: 'r3', preferredRole: 'RANGED', shortLabel: 'R3', duty: 'Sağ Spread DPS', x: 76, y: 54 },
+    ],
+  },
+  {
+    id: 'dellynar-songwood',
+    order: 6,
+    name: "Del'lynar Songwood",
+    subtitle: "Vord'anaar İç Kanat · Kapı Arkası 1. Boss",
+    wing: 'vordanaar',
+    wingLabel: "2. Kanat (Vord'anaar Kapısı)",
+    locationLabel: "Vord'anaar Prison — Kuzey Salonu",
+    difficulty: 'Çok Zor',
+    damageSchools: ['Nature', 'Arcane', 'Physical'],
+    recommendedPotions: ['Greater Nature Protection Potion', 'Greater Arcane Protection Potion', 'Flask (Zorunlu)'],
+    summary:
+      "Brooch of the Wardens + The Watchers itibarıyla açılan Vord'anaar Hapishanesi’nin ilk karşılaşması. PTR olmadan yayınlandığı için canlı world-first logları geldikçe kesin büyü zamanlayıcıları güncellenecek; mevcut veriler yoğun dispel, hareket ve yüksek 10-man tuning kontrolüne işaret ediyor.",
+    ptrNote: "Vord'anaar Kapısı (Brooch of the Wardens + The Watchers itibarı) açıldığında canlı TURX loglarıyla birebir mekanik güncellenecektir.",
+    mapPin: { x: 86, y: 37 },
+    arenaImage: '/images/raids/barrow-deeps/boss-vordanaar.jpg',
+    arenaLegend: "Vord'anaar İç Kanat · Dengeli spread + anlık dispel & interrupt hazırlığı",
+    abilities: [
+      {
+        name: 'Warden Sanctum Pressure (Nature / Arcane)',
+        school: 'Multi',
+        severity: 'critical',
+        description: 'Vord’anaar iç kanadında yüksek büyü hasarı ve debuff baskısı uygulayan ilerleme bossu.',
+        counter: 'Tüm dispel sınıfları (Magic / Poison / Curse) tetikte olur; Greater Nature/Arcane Protection yedekte tutulur.',
+      },
+      {
+        name: 'Interrupt & Positioning Check',
+        school: 'Arcane',
+        severity: 'high',
+        description: 'Kesilmesi gereken büyüler ve grup konumlandırma testleri.',
+        counter: 'MT + Melee 1-2 interrupt rotasyonu belirler; Ranged/Healer daire çevresinde temiz spread alır.',
+      },
+    ],
+    roleDirectives: {
+      tank: [
+        'MT bossu merkez mührün kuzey kenarında sabit tutar; OT acil add veya swap için hazır bekler.',
+        'Interrupt edilebilir büyüleri kaçırmayın.',
+      ],
+      healer: [
+        'Dispel (Magic/Curse/Poison) önceliği ve yüksek tank/raid iyileştirme ritmi koruyun.',
+        'Mana iksirlerini erken döndürün.',
+      ],
+      melee: [
+        'Interrupt rotasyonu kurun (Kick / Pummel / Counterspell / Earth Shock).',
+        'Boss’un arka açısında kalın ve yer efektlerinden anında çıkın.',
+      ],
+      ranged: [
+        'Merkez mührün dış halkasında 8+ yard spread durun; çıkabilecek add veya objelere hızlı switch verin.',
+      ],
+    },
+    bossMarkers: [{ label: "Del'lynar Songwood", sublabel: "Vord'anaar", x: 50, y: 36, tone: 'boss' }],
+    zones: [
+      { kind: 'circle', x: 50, y: 50, r: 22, tone: 'gold', label: 'Warden Mührü', dashed: true },
+    ],
+    arrows: [],
+    slots: [
+      { slotId: 't1', preferredRole: 'TANK', shortLabel: 'MT', duty: 'Ana Tank + Interrupt #1', x: 50, y: 22 },
+      { slotId: 't2', preferredRole: 'TANK', shortLabel: 'OT', duty: 'Off-Tank / Add', x: 40, y: 34 },
+      { slotId: 'm1', preferredRole: 'MELEE', shortLabel: 'M1', duty: 'Arka DPS + Interrupt #2', x: 46, y: 48 },
+      { slotId: 'm2', preferredRole: 'MELEE', shortLabel: 'M2', duty: 'Arka DPS', x: 55, y: 48 },
+      { slotId: 'h1', preferredRole: 'HEALER', shortLabel: 'H1', duty: 'Tank Heal + Dispel', x: 34, y: 64 },
+      { slotId: 'h2', preferredRole: 'HEALER', shortLabel: 'H2', duty: 'Raid Heal', x: 50, y: 74 },
+      { slotId: 'h3', preferredRole: 'HEALER', shortLabel: 'H3', duty: 'Destek Heal + Dispel', x: 66, y: 64 },
+      { slotId: 'r1', preferredRole: 'RANGED', shortLabel: 'R1', duty: 'Sol Spread', x: 24, y: 54 },
+      { slotId: 'r2', preferredRole: 'RANGED', shortLabel: 'R2', duty: 'Alt Spread', x: 50, y: 86 },
+      { slotId: 'r3', preferredRole: 'RANGED', shortLabel: 'R3', duty: 'Sağ Spread', x: 76, y: 54 },
+    ],
+  },
+  {
+    id: 'ravus-darlissa',
+    order: 7,
+    name: 'Ravus and Darlissa',
+    subtitle: 'İkili Council Karşılaşması · Eşzamanlı Tank & Dengeli HP',
+    wing: 'vordanaar',
+    wingLabel: "2. Kanat (Vord'anaar Kapısı)",
+    locationLabel: "Vord'anaar Prison — Doğu Hücreleri",
+    difficulty: 'Çok Zor',
+    damageSchools: ['Physical', 'Shadow', 'Arcane'],
+    recommendedPotions: ['Greater Shadow Protection Potion', 'Major Healing / Mana Potion'],
+    summary:
+      'Tek boss sayılan iki eşli (Council) karşılaşma. Ravus ve Darlissa ayrı tanklanmalı, aralarındaki mesafe/etkileşim kontrol edilmeli ve biri öldüğünde diğerinin enrage/güçlenmesini önlemek için HP’leri dengeli biçimde aynı anda indirilmelidir.',
+    ptrNote: "Vord'anaar Kapısı açıldığında Ravus & Darlissa’nın kesin enrage/buff etkileşimleri canlı loglarla teyit edilecektir.",
+    mapPin: { x: 86, y: 63 },
+    arenaImage: '/images/raids/barrow-deeps/boss-vordanaar.jpg',
+    arenaLegend: 'MT = Ravus (Sol) · OT = Darlissa (Sağ) · İki boss’un HP’sini %5 farkla eşzamanlı indir!',
+    abilities: [
+      {
+        name: 'Split-Tank Council Encounter',
+        school: 'Physical',
+        severity: 'critical',
+        description: 'İki boss birlikte savaşır ve ayrı tank kontrolü gerektirir; yakın durduklarında cleave veya sinerji hasarı tehlikelidir.',
+        counter: 'MT Ravus’u sol kanatta, OT Darlissa’yı sağ kanatta sabitler; Healerlar merkezden her iki tanka da menzil korur.',
+      },
+      {
+        name: 'Balanced Kill / Partner Enrage Risk',
+        school: 'Multi',
+        severity: 'critical',
+        description: 'İkili karşılaşmalarda biri erken ölürse hayatta kalan partner güçlenebilir/enrage olabilir.',
+        counter: 'Raid Lead %20 civarında HP dengelemesi çağırır; iki boss 5–10 saniye aralığında birlikte kesilir.',
+      },
+    ],
+    roleDirectives: {
+      tank: [
+        'MT sol tarafta Ravus’u, OT sağ tarafta Darlissa’yı tutar; yüzleri dış duvara bakar.',
+        'Tank swap mekaniği tetiklenirse iki tank merkezden geçip temiz yer değiştirir.',
+      ],
+      healer: [
+        'İki tank da aynı anda ağır hasar alacağı için H1 → MT (Ravus), H2 → OT (Darlissa), H3 → Raid + çift tank destek şeklinde bölünün.',
+      ],
+      melee: [
+        'Raid Lead çağrısına göre yüksek HP’li boss’a geçiş yaparak iki boss’un canını dengede tutun.',
+      ],
+      ranged: [
+        'Merkez-alt hattan her iki boss’a da multi-DoT / dengeli DPS çıkın; HP farkı %5’i geçerse yüksek olana dönün.',
+      ],
+    },
+    bossMarkers: [
+      { label: 'Ravus', sublabel: 'MT (Sol)', x: 32, y: 36, tone: 'boss' },
+      { label: 'Darlissa', sublabel: 'OT (Sağ)', x: 68, y: 36, tone: 'boss' },
+    ],
+    zones: [
+      { kind: 'circle', x: 32, y: 36, r: 12, tone: 'danger', dashed: true },
+      { kind: 'circle', x: 68, y: 36, r: 12, tone: 'arcane', dashed: true },
+    ],
+    arrows: [
+      { fromX: 39, fromY: 36, toX: 61, toY: 36, tone: 'gold', label: 'HP Dengeli İndir!' },
+    ],
+    slots: [
+      { slotId: 't1', preferredRole: 'TANK', shortLabel: 'MT', duty: 'Ravus Tank (Sol)', x: 22, y: 26 },
+      { slotId: 't2', preferredRole: 'TANK', shortLabel: 'OT', duty: 'Darlissa Tank (Sağ)', x: 78, y: 26 },
+      { slotId: 'm1', preferredRole: 'MELEE', shortLabel: 'M1', duty: 'Ravus DPS / Denge', x: 34, y: 48 },
+      { slotId: 'm2', preferredRole: 'MELEE', shortLabel: 'M2', duty: 'Darlissa DPS / Denge', x: 66, y: 48 },
+      { slotId: 'h1', preferredRole: 'HEALER', shortLabel: 'H1', duty: 'MT (Ravus) Heal', x: 36, y: 66 },
+      { slotId: 'h2', preferredRole: 'HEALER', shortLabel: 'H2', duty: 'Merkez Raid Heal', x: 50, y: 74 },
+      { slotId: 'h3', preferredRole: 'HEALER', shortLabel: 'H3', duty: 'OT (Darlissa) Heal', x: 64, y: 66 },
+      { slotId: 'r1', preferredRole: 'RANGED', shortLabel: 'R1', duty: 'Multi-DoT / Denge (Sol)', x: 26, y: 76 },
+      { slotId: 'r2', preferredRole: 'RANGED', shortLabel: 'R2', duty: 'Multi-DoT / Denge (Orta)', x: 50, y: 86 },
+      { slotId: 'r3', preferredRole: 'RANGED', shortLabel: 'R3', duty: 'Multi-DoT / Denge (Sağ)', x: 74, y: 76 },
+    ],
+  },
+  {
+    id: 'sonya-darkhallow',
+    order: 8,
+    name: 'Sonya Darkhallow',
+    subtitle: "Final Boss · Vord'anaar Warden Sanctum",
+    wing: 'vordanaar',
+    wingLabel: "2. Kanat (Final Boss)",
+    locationLabel: "Vord'anaar Prison — En Derin Mührü",
+    difficulty: 'Final',
+    damageSchools: ['Shadow', 'Arcane', 'Physical'],
+    recommendedPotions: ['Greater Shadow Protection Potion', 'Greater Arcane Protection Potion', 'Flask (Zorunlu)'],
+    summary:
+      "The Barrow Deeps’in final bossu (Warden temalı çok fazlı son karşılaşma — Darkened Glaive / Sonya Darkhallow's Gold Coin ödülleriyle bağlantılı). Yoğun hareket kontrolü, faz geçişleri ve son faz DPS yarışı ile tüm 10-man kadrosunun koordinasyonunu test eder.",
+    ptrNote: "Vord'anaar Kapısı açıldığında Sonya Darkhallow’un tam faz zamanlayıcıları ve kesin yetenek listesi canlı TURX loglarıyla anında güncellenecektir.",
+    mapPin: { x: 92, y: 50 },
+    arenaImage: '/images/raids/barrow-deeps/boss-vordanaar.jpg',
+    arenaLegend: 'Çok fazlı Final Boss · Merkez Warden Mührü etrafında disiplinli spread + son faz tam burst',
+    abilities: [
+      {
+        name: 'Warden Glaive & Shadow Strikes',
+        school: 'Shadow',
+        severity: 'critical',
+        description: 'Warden temalı yüksek fiziksel + Shadow glaive saldırıları ve tank baskısı.',
+        counter: 'MT + OT defensive CD paylaşımı ve gerekirse tank swap; Greater Shadow Protection aktif.',
+      },
+      {
+        name: 'Multi-Phase Movement & Prison Mechanics',
+        school: 'Arcane',
+        severity: 'critical',
+        description: 'Faz geçişlerinde alan kısıtlama, hareket zorunluluğu ve yüksek raid hasarı.',
+        counter: 'Merkez Warden çemberi etrafında 4 bölgeye ayrık dizilim; faz geçişlerinde grup stack/spread çağrısına anında uyulur.',
+      },
+      {
+        name: 'Final Phase DPS Check',
+        school: 'Multi',
+        severity: 'high',
+        description: 'Savaş ilerledikçe artan baskı altında hızlı infaz (Execute) gerektirir.',
+        counter: 'Tüm büyük DPS CD’lerini ve ikinci iksir/trinket döngüsünü son faza saklayın.',
+      },
+    ],
+    roleDirectives: {
+      tank: [
+        'MT bossu merkez mührün üst kenarında kontrol eder; OT faz geçişi add’leri ve acil tank swap için hazır durur.',
+      ],
+      healer: [
+        'Çok fazlı uzun savaş: İlk fazlarda mana koruyun, son faz baskısı için büyük healing CD’lerini ve Mana Potion’ı saklayın.',
+      ],
+      melee: [
+        'Glaive cleave açısından uzak durup arka pozisyonu koruyun; hareket fazlarında anında pozisyon yenileyin.',
+      ],
+      ranged: [
+        'Warden çemberinin dış halkasında temiz spread alın; son fazda tüm burst CD’lerle savaşı bitirin.',
+      ],
+    },
+    bossMarkers: [{ label: 'Sonya Darkhallow', sublabel: 'FINAL BOSS', x: 50, y: 38, tone: 'boss' }],
+    zones: [
+      { kind: 'circle', x: 50, y: 50, r: 24, tone: 'gold', label: 'Warden Sanctum Halkası', dashed: true },
+      { kind: 'cone', x: 50, y: 38, angleDeg: -90, spreadDeg: 80, length: 16, tone: 'danger', label: 'Glaive Ön Açı' },
+    ],
+    arrows: [
+      { fromX: 30, fromY: 64, toX: 44, toY: 56, tone: 'neon', label: 'Faz Geçişi Rotasyon' },
+      { fromX: 70, fromY: 64, toX: 56, toY: 56, tone: 'neon' },
+    ],
+    slots: [
+      { slotId: 't1', preferredRole: 'TANK', shortLabel: 'MT', duty: 'Ana Tank (Kuzey Mührü)', x: 50, y: 20 },
+      { slotId: 't2', preferredRole: 'TANK', shortLabel: 'OT', duty: 'Off-Tank / Faz Add', x: 39, y: 32 },
+      { slotId: 'm1', preferredRole: 'MELEE', shortLabel: 'M1', duty: 'Arka DPS (Sol)', x: 45, y: 50 },
+      { slotId: 'm2', preferredRole: 'MELEE', shortLabel: 'M2', duty: 'Arka DPS (Sağ)', x: 55, y: 50 },
+      { slotId: 'h1', preferredRole: 'HEALER', shortLabel: 'H1', duty: 'MT Heal / CD #1', x: 34, y: 66 },
+      { slotId: 'h2', preferredRole: 'HEALER', shortLabel: 'H2', duty: 'Raid Heal / CD #2', x: 50, y: 74 },
+      { slotId: 'h3', preferredRole: 'HEALER', shortLabel: 'H3', duty: 'Destek / Dispel', x: 66, y: 66 },
+      { slotId: 'r1', preferredRole: 'RANGED', shortLabel: 'R1', duty: 'Sol Dış Halka DPS', x: 22, y: 52 },
+      { slotId: 'r2', preferredRole: 'RANGED', shortLabel: 'R2', duty: 'Alt Dış Halka DPS', x: 50, y: 87 },
+      { slotId: 'r3', preferredRole: 'RANGED', shortLabel: 'R3', duty: 'Sağ Dış Halka DPS', x: 78, y: 52 },
+    ],
+  },
+]
+
+export type LiveRosterPlayer = {
+  id: string
+  characterName: string
+  wowClass: WowClass
+  spec: string
+  role: RaidRoleType
+  level?: number
+}
+
+export type PlacedPlayer = {
+  slot: TacticalPlayerSlot
+  player: LiveRosterPlayer | null
+}
+
+/**
+ * Maps real live raid roster players (e.g. Kırmızı Takım) onto a boss's 10 tactical slots.
+ * Matches exact role first (TANK -> HEALER -> MELEE -> RANGED), then gracefully places any
+ * overflow roles (e.g. 6 DPS in a 2T/2H/6D comp) into open remaining slots so every player appears!
+ */
+export function placeRosterOnBoss(
+  slots: TacticalPlayerSlot[],
+  players: LiveRosterPlayer[],
+): PlacedPlayer[] {
+  const remaining = [...players]
+  const assigned = new Map<string, LiveRosterPlayer | null>()
+
+  // Pass 1: exact role match
+  for (const slot of slots) {
+    const idx = remaining.findIndex((p) => p.role === slot.preferredRole)
+    if (idx >= 0) {
+      assigned.set(slot.slotId, remaining.splice(idx, 1)[0])
+    } else {
+      assigned.set(slot.slotId, null)
+    }
+  }
+
+  // Pass 2: place any remaining players (e.g. 4th Ranged or 3rd Melee when team runs 2 Healers instead of 3)
+  const fallbackOrder: Record<RaidRoleType, RaidRoleType[]> = {
+    RANGED: ['HEALER', 'MELEE', 'TANK'],
+    MELEE: ['TANK', 'RANGED', 'HEALER'],
+    HEALER: ['RANGED', 'MELEE', 'TANK'],
+    TANK: ['MELEE', 'HEALER', 'RANGED'],
+  }
+
+  for (const p of remaining) {
+    const prefs = fallbackOrder[p.role] || ['RANGED', 'MELEE', 'HEALER', 'TANK']
+    let placed = false
+    for (const targetRole of prefs) {
+      const openSlot = slots.find((s) => s.preferredRole === targetRole && !assigned.get(s.slotId))
+      if (openSlot) {
+        assigned.set(openSlot.slotId, p)
+        placed = true
+        break
+      }
+    }
+    if (!placed) {
+      const anyOpen = slots.find((s) => !assigned.get(s.slotId))
+      if (anyOpen) assigned.set(anyOpen.slotId, p)
+    }
+  }
+
+  return slots.map((slot) => ({
+    slot,
+    player: assigned.get(slot.slotId) ?? null,
+  }))
+}
+
+/**
+ * Generates tailored class-utility callouts specifically for the active live team on a given boss!
+ */
+export function buildTeamUtilityCallouts(
+  bossId: string,
+  players: LiveRosterPlayer[],
+): Array<{ roleTag: string; players: string[]; note: string }> {
+  const byClass = (cls: WowClass) => players.filter((p) => p.wowClass === cls).map((p) => p.characterName)
+  const paladins = byClass('Paladin')
+  const shamans = byClass('Shaman')
+  const druids = byClass('Druid')
+  const priests = byClass('Priest')
+  const hunters = byClass('Hunter')
+  const mages = byClass('Mage')
+  const warlocks = byClass('Warlock')
+  const rogues = byClass('Rogue')
+  const warriors = byClass('Warrior')
+
+  const out: Array<{ roleTag: string; players: string[]; note: string }> = []
+
+  if (bossId === 'chillhowl') {
+    if (paladins.length || shamans.length) {
+      out.push({
+        roleTag: 'Frost Resistance',
+        players: [...paladins, ...shamans],
+        note: 'Frost Resistance Aura / Totem tüm savaş boyunca aktif tutulmalı.',
+      })
+    }
+    if (druids.length || priests.length) {
+      out.push({
+        roleTag: 'Blizzard Ön-HoT',
+        players: [...druids, ...priests],
+        note: 'Blizzard öncesinde gruba Rejuvenation / Renew + Power Word: Shield dağıtın.',
+      })
+    }
+    if (mages.length || warlocks.length || priests.length) {
+      out.push({
+        roleTag: 'Stalagmite Güvenliği',
+        players: [...mages, ...warlocks, ...priests],
+        note: 'Düşük HP/Cloth olarak Stamina buff + Frost Protection ile %85+ HP bandında kalın.',
+      })
+    }
+  } else if (bossId === 'elder-tangleclaw') {
+    const physTotemKillers = [...hunters, ...rogues, ...warriors]
+    if (physTotemKillers.length) {
+      out.push({
+        roleTag: '1. Öncelik Totem Kesimi (Fiziksel)',
+        players: physTotemKillers,
+        note: 'Elementel totemler büyü bağışıklığı taşıyabilir — çıkar çıkmaz anında hard-switch atın!',
+      })
+    }
+    if (shamans.length || hunters.length) {
+      out.push({
+        roleTag: 'Nature Resistance',
+        players: [...shamans, ...hunters],
+        note: 'Nature Resistance Totem / Aspect of the Wild ile Chain Lightning hasarını kırın.',
+      })
+    }
+  } else if (bossId === 'khalith-arrax') {
+    const poisonCleanse = [...paladins, ...druids, ...shamans]
+    if (poisonCleanse.length) {
+      out.push({
+        roleTag: 'Poison Cleanse (Arrax Tank)',
+        players: poisonCleanse,
+        note: 'Cleanse / Abolish Poison / Poison Cleansing Totem ile MT üzerindeki zehri anında silin.',
+      })
+    }
+    if (paladins.length) {
+      out.push({
+        roleTag: 'Blessing of Freedom',
+        players: paladins,
+        note: 'Khalith’in kovaladığı oyuncu ağa (Web) takılırsa anında Blessing of Freedom atın.',
+      })
+    }
+    const cocoonBurn = [...hunters, ...mages, ...warlocks]
+    if (cocoonBurn.length) {
+      out.push({
+        roleTag: 'Tavan Kozası Anlık Kırma',
+        players: cocoonBurn,
+        note: 'Ceiling Cocoon çıktığı saniye tüm DPS kozaya dönüp oyuncuyu kurtarır.',
+      })
+    }
+  } else if (bossId === 'well-of-sorrow') {
+    const aoeCrew = [...mages, ...warlocks, ...hunters]
+    if (aoeCrew.length) {
+      out.push({
+        roleTag: 'Slime / Add Dalga AoE',
+        players: aoeCrew,
+        note: 'MT+OT’nin topladığı dalgaları birikmeden AoE / Cleave ile anında eritin.',
+      })
+    }
+    const cdHealers = [...priests, ...druids, ...paladins, ...shamans].filter((name) =>
+      players.some((p) => p.characterName === name && p.role === 'HEALER'),
+    )
+    if (cdHealers.length) {
+      out.push({
+        roleTag: 'AoE Heal CD Rotasyonu',
+        players: cdHealers,
+        note: 'Büyük AoE dalgaları için Tranquility / Innervate / Divine Favor sırasını pull öncesi netleştirin.',
+      })
+    }
+    if (priests.length) {
+      out.push({
+        roleTag: 'Shadow Protection',
+        players: priests,
+        note: 'Prayer of Shadow Protection tüm raid üzerinde yenilenmiş olsun.',
+      })
+    }
+  } else if (bossId === 'amethrax') {
+    const tanks = players.filter((p) => p.role === 'TANK').map((p) => p.characterName)
+    if (tanks.length) {
+      out.push({
+        roleTag: 'Amethyst Cleave & Swap',
+        players: tanks,
+        note: 'Boss’u kuzey duvara çevirin; ağır debuff/vuruşta temiz taunt swap uygulayın.',
+      })
+    }
+    if (mages.length || druids.length) {
+      out.push({
+        roleTag: 'Arcane Buff & Hareket',
+        players: [...mages, ...druids],
+        note: 'Amplify/Dampen & Blink/Shape ile Amethyst Expulsion’da sıfır hasar alın.',
+      })
+    }
+  } else {
+    const interrupters = [...warriors, ...rogues, ...shamans, ...mages]
+    if (interrupters.length) {
+      out.push({
+        roleTag: 'Interrupt Rotasyonu',
+        players: interrupters,
+        note: 'Pummel / Kick / Earth Shock / Counterspell sırasını pull öncesi 1-2 şeklinde bölüşün.',
+      })
+    }
+    const dispellers = [...priests, ...paladins, ...druids, ...mages]
+    if (dispellers.length) {
+      out.push({
+        roleTag: 'Dispel / Decurse',
+        players: dispellers,
+        note: 'Magic / Curse / Poison debuffları için anında temizlik sorumluluğu alın.',
+      })
+    }
+  }
+
+  return out
+}

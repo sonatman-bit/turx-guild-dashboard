@@ -67,16 +67,11 @@ export function GuildPresenceBar() {
         if (!cancelled) setStatus(emptyStatus())
       }
     }
-    const onVisibilityChange = () => {
-      if (document.visibilityState === 'visible') void load()
-    }
     void load()
-    const timer = window.setInterval(load, 90_000)
-    document.addEventListener('visibilitychange', onVisibilityChange)
+    const timer = window.setInterval(load, 5 * 60_000)
     return () => {
       cancelled = true
       window.clearInterval(timer)
-      document.removeEventListener('visibilitychange', onVisibilityChange)
     }
   }, [])
 

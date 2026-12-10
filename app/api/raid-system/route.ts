@@ -293,7 +293,7 @@ export async function GET(request: Request) {
       )
     }
 
-    const store = await loadGuildStore(true)
+    const store = await loadGuildStore()
     const rs = normalizeRaidSystemStore(store.raidSystem)
     const caller = getCallerInfo(session?.username, store)
 

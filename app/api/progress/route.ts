@@ -35,14 +35,14 @@ export async function GET() {
     }
 
     const [store, rosterMap] = await Promise.all([
-      loadGuildStore(true),
+      loadGuildStore(),
       loadTurxGuildRosterRanks().catch(() => undefined),
     ])
 
     const progress = computeLiveProgressSnapshot(store, rosterMap)
     return NextResponse.json(
       { ok: true, progress },
-      { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate' } },
+      { headers: { 'Cache-Control': 'public, s-maxage=180, stale-while-revalidate=300' } },
     )
   } catch (err) {
     console.error('progress GET', err)

@@ -95,7 +95,7 @@ function normalizeStatus(value: string | undefined): PresenceState {
   return 'online'
 }
 
-const WIDGET_CACHE_TTL_MS = 60_000
+const WIDGET_CACHE_TTL_MS = 5 * 60_000
 
 const globalForWidget = globalThis as unknown as {
   __turxDiscordWidgetCache?: {
@@ -109,7 +109,7 @@ export async function GET() {
   if (cached && Date.now() - cached.fetchedAt < WIDGET_CACHE_TTL_MS) {
     return NextResponse.json(cached.payload, {
       status: 200,
-      headers: { 'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=60' },
+      headers: { 'Cache-Control': 'public, s-maxage=180, stale-while-revalidate=300' },
     })
   }
 
@@ -303,7 +303,7 @@ export async function GET() {
 
     return NextResponse.json(responsePayload, {
       status: 200,
-      headers: { 'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=60' },
+      headers: { 'Cache-Control': 'public, s-maxage=180, stale-while-revalidate=300' },
     })
   }
 

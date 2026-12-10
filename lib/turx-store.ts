@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto'
+import { gunzipSync, gzipSync } from 'node:zlib'
 import { BlobNotFoundError, get, put } from '@vercel/blob'
 import { Resend } from 'resend'
 import type { AccountLinks, StreamNotice } from '@/lib/account-links'
@@ -248,15 +249,19 @@ export type GuildStore = {
 
 const PATH = 'turx-guild-store.json'
 const REDIS_KEY = 'turx-guild-store'
+const REDIS_REV_KEY = `${REDIS_KEY}:rev`
+const GZIP_PREFIX = 'gz:'
 
-// Cache reads in memory for 60s across warm Vercel Fluid Compute invocations
+// Cache reads in memory for 5 minutes across warm Vercel Fluid Compute invocations,
+// validate against a ~20-byte revision key before re-downloading the full payload,
 // and immediately update cache on every write (mutateGuildStore).
-const READ_CACHE_TTL_MS = 60_000
+const READ_CACHE_TTL_MS = 5 * 60_000
 
 type StoreCacheEntry = {
   store: GuildStore
   fetchedAt: number
   etag?: string
+  rev?: string | null
 }
 
 const globalForStore = globalThis as unknown as {
@@ -489,6 +494,63 @@ export function blobConfigured() {
   return Boolean(getRedisCredentials() || hasBlobToken())
 }
 
+function encodeStoreForRedis(store: GuildStore): string {
+  const json = JSON.stringify(store)
+  try {
+    const compressed = `${GZIP_PREFIX}${gzipSync(Buffer.from(json, 'utf8'), { level: 6 }).toString('base64')}`
+    return compressed.length < json.length ? compressed : json
+  } catch {
+    return json
+  }
+}
+
+function decodeStoreFromRedis(raw: string | Partial<GuildStore>): Partial<GuildStore> {
+  if (typeof raw !== 'string') return raw
+  if (raw.startsWith(GZIP_PREFIX)) {
+    const json = gunzipSync(Buffer.from(raw.slice(GZIP_PREFIX.length), 'base64')).toString('utf8')
+    return JSON.parse(json) as Partial<GuildStore>
+  }
+  return JSON.parse(raw) as Partial<GuildStore>
+}
+
+async function redisErrorSnippet(res: Response): Promise<string> {
+  try {
+    const text = (await res.text()).trim().replace(/\s+/g, ' ')
+    return text ? `: ${text.slice(0, 180)}` : ''
+  } catch {
+    return ''
+  }
+}
+
+async function redisGetRev(creds: { url: string; token: string }): Promise<string | null> {
+  const res = await fetch(`${creds.url}/get/${encodeURIComponent(REDIS_REV_KEY)}`, {
+    method: 'GET',
+    headers: { Authorization: `Bearer ${creds.token}` },
+    cache: 'no-store',
+  })
+  if (!res.ok) {
+    throw new Error(`Redis GET rev failed with status ${res.status}${await redisErrorSnippet(res)}`)
+  }
+  const payload = (await res.json()) as { result?: string | null }
+  return typeof payload.result === 'string' && payload.result.trim() ? payload.result.trim() : null
+}
+
+async function redisSetRev(creds: { url: string; token: string }, rev: string, onlyIfMissing = false): Promise<boolean> {
+  const qs = onlyIfMissing ? '?NX=true' : ''
+  const res = await fetch(`${creds.url}/set/${encodeURIComponent(REDIS_REV_KEY)}${qs}`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${creds.token}`,
+      'Content-Type': 'text/plain; charset=utf-8',
+    },
+    body: rev,
+    cache: 'no-store',
+  })
+  if (!res.ok) return false
+  const payload = (await res.json().catch(() => ({}))) as { result?: string | null }
+  return payload.result === 'OK'
+}
+
 async function redisGetKey(creds: { url: string; token: string }, key: string): Promise<GuildStore | null> {
   const res = await fetch(`${creds.url}/get/${encodeURIComponent(key)}`, {
     method: 'GET',
@@ -496,14 +558,11 @@ async function redisGetKey(creds: { url: string; token: string }, key: string): 
     cache: 'no-store',
   })
   if (!res.ok) {
-    throw new Error(`Redis GET failed with status ${res.status}`)
+    throw new Error(`Redis GET failed with status ${res.status}${await redisErrorSnippet(res)}`)
   }
   const payload = (await res.json()) as { result?: string | Partial<GuildStore> | null }
   if (!payload.result) return null
-  const parsed =
-    typeof payload.result === 'string'
-      ? (JSON.parse(payload.result) as Partial<GuildStore>)
-      : payload.result
+  const parsed = decodeStoreFromRedis(payload.result)
   return normalizeStore(parsed)
 }
 
@@ -511,19 +570,23 @@ async function redisGetStore(creds: { url: string; token: string }): Promise<Gui
   return redisGetKey(creds, REDIS_KEY)
 }
 
-async function redisSetStore(creds: { url: string; token: string }, store: GuildStore): Promise<void> {
+async function redisSetStore(creds: { url: string; token: string }, store: GuildStore): Promise<string | null> {
+  const encoded = encodeStoreForRedis(store)
   const res = await fetch(`${creds.url}/set/${encodeURIComponent(REDIS_KEY)}`, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${creds.token}`,
-      'Content-Type': 'application/json',
+      'Content-Type': 'text/plain; charset=utf-8',
     },
-    body: JSON.stringify(store),
+    body: encoded,
     cache: 'no-store',
   })
   if (!res.ok) {
-    throw new Error(`Redis SET failed with status ${res.status}`)
+    throw new Error(`Redis SET failed with status ${res.status}${await redisErrorSnippet(res)}`)
   }
+  const nextRev = `${Date.now()}-${randomBytes(4).toString('hex')}`
+  const revSaved = await redisSetRev(creds, nextRev).catch(() => false)
+  return revSaved ? nextRev : null
 }
 
 const REDIS_LOCK_KEY = `${REDIS_KEY}:write-lock`
@@ -842,7 +905,10 @@ async function recoverFromRecentSnapshots(
 async function fetchStoreFromBackend(forceRefresh = false): Promise<GuildStore> {
   const redis = getRedisCredentials()
   if (redis) {
-    let fromRedis = await redisGetStore(redis)
+    let [fromRedis, currentRev] = await Promise.all([
+      redisGetStore(redis),
+      redisGetRev(redis).catch(() => null),
+    ])
     const needsBlobHydration =
       !fromRedis ||
       (fromRedis.users.length <= 2 &&
@@ -850,12 +916,31 @@ async function fetchStoreFromBackend(forceRefresh = false): Promise<GuildStore> 
         fromRedis.polls.length === 0)
 
     if (fromRedis && !needsBlobHydration) {
-      fromRedis = await recoverFromRecentSnapshots(redis, fromRedis)
+      if (!currentRev) {
+        const seedRev = `${Date.now()}-${randomBytes(4).toString('hex')}`
+        const seeded = await redisSetRev(redis, seedRev, true).catch(() => false)
+        currentRev = seeded ? seedRev : await redisGetRev(redis).catch(() => null)
+      }
       globalForStore.__turxStoreCache = {
         store: fromRedis,
         fetchedAt: Date.now(),
+        rev: currentRev,
       }
       return fromRedis
+    }
+
+    // Only check daily snapshots when the main key looks missing/empty (never on healthy cold starts)
+    if (!fromRedis || (fromRedis.users.length === 0 && fromRedis.applications.length === 0)) {
+      const recovered = await recoverFromRecentSnapshots(redis, fromRedis ?? emptyStore())
+      if (recovered.users.length > 0 || recovered.applications.length > 0) {
+        const nextRev = await redisGetRev(redis).catch(() => null)
+        globalForStore.__turxStoreCache = {
+          store: recovered,
+          fetchedAt: Date.now(),
+          rev: nextRev,
+        }
+        return recovered
+      }
     }
 
     // Auto-migrate or merge existing data from Vercel Blob to Redis when Blob becomes available
@@ -864,11 +949,12 @@ async function fetchStoreFromBackend(forceRefresh = false): Promise<GuildStore> 
         const migrated = await readBlobStore(forceRefresh)
         if (migrated.store.users.length > 0 || migrated.store.applications.length > 0 || migrated.store.polls.length > 0) {
           const merged = fromRedis ? mergeGuildStores(fromRedis, migrated.store) : migrated.store
-          await redisSetStore(redis, merged)
+          const nextRev = await redisSetStore(redis, merged)
           globalForStore.__turxStoreCache = {
             store: merged,
             fetchedAt: Date.now(),
             etag: migrated.etag,
+            rev: nextRev,
           }
           return merged
         }
@@ -881,6 +967,7 @@ async function fetchStoreFromBackend(forceRefresh = false): Promise<GuildStore> 
     globalForStore.__turxStoreCache = {
       store: fallback,
       fetchedAt: Date.now(),
+      rev: currentRev,
     }
     return fallback
   }
@@ -920,6 +1007,24 @@ async function readStore(forceRefresh = false): Promise<GuildStore> {
   const cached = globalForStore.__turxStoreCache
   if (!forceRefresh && cached && Date.now() - cached.fetchedAt < READ_CACHE_TTL_MS) {
     return cloneStore(cached.store)
+  }
+
+  // Fast ~20-byte revision check: avoids re-downloading the full guild store when nothing changed
+  const redis = getRedisCredentials()
+  if (redis && cached && cached.rev) {
+    try {
+      const remoteRev = await redisGetRev(redis)
+      if (remoteRev && remoteRev === cached.rev) {
+        cached.fetchedAt = Date.now()
+        return cloneStore(cached.store)
+      }
+    } catch (err) {
+      if (!forceRefresh) {
+        console.warn('Redis rev check failed, serving stale warm cache:', err)
+        return cloneStore(cached.store)
+      }
+      throw err
+    }
   }
 
   if (!forceRefresh && globalForStore.__turxStoreInFlight) {
@@ -973,26 +1078,35 @@ async function saveDailySnapshotIfNeeded(
   store: GuildStore,
 ) {
   const today = new Date().toISOString().slice(0, 10)
+  // Fast in-memory gate so we never re-write Redis backup snapshots on every single mutation
+  if (globalForStore.__turxLastDailyBackupDate === today) return
+  globalForStore.__turxLastDailyBackupDate = today
+
   const snapshotKey = `${REDIS_KEY}:backup:${today}`
   const emailGateKey = `${REDIS_KEY}:backup-emailed:${today}`
   try {
-    const jsonText = JSON.stringify(store, null, 2)
-
-    // 1. Always keep today's Redis snapshot up to date for 14 days (1209600 seconds)
-    await fetch(`${redis.url}/set/${encodeURIComponent(snapshotKey)}?EX=1209600`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${redis.token}`,
-        'Content-Type': 'application/json',
-      },
-      body: jsonText,
+    // 1. Save at most ONE compressed Redis backup per day (7-day retention = 604800s)
+    const snapCheck = await fetch(`${redis.url}/exists/${encodeURIComponent(snapshotKey)}`, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${redis.token}` },
       cache: 'no-store',
     })
+    const snapExists =
+      snapCheck.ok && (((await snapCheck.json().catch(() => ({}))) as { result?: number }).result === 1)
 
-    if (globalForStore.__turxLastDailyBackupDate === today) return
-    globalForStore.__turxLastDailyBackupDate = today
+    if (!snapExists) {
+      await fetch(`${redis.url}/set/${encodeURIComponent(snapshotKey)}?EX=604800`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${redis.token}`,
+          'Content-Type': 'text/plain; charset=utf-8',
+        },
+        body: encodeStoreForRedis(store),
+        cache: 'no-store',
+      })
+    }
 
-    // Check in Redis if today's backup email was already sent so we only email once per day
+    // 2. Check in Redis if today's backup email was already sent so we only email once per day
     const checkRes = await fetch(`${redis.url}/exists/${encodeURIComponent(emailGateKey)}`, {
       method: 'GET',
       headers: { Authorization: `Bearer ${redis.token}` },
@@ -1012,7 +1126,8 @@ async function saveDailySnapshotIfNeeded(
       cache: 'no-store',
     })
 
-    // 2. Automatically email the .json backup attachment directly to Guild Master (sonatman@hotmail.com)
+    // 3. Automatically email the .json backup attachment directly to Guild Master (sonatman@hotmail.com)
+    const jsonText = JSON.stringify(store, null, 2)
     await sendDailyBackupEmail(today, jsonText, store)
   } catch (err) {
     console.warn('Daily snapshot/email backup failed:', err)
@@ -1024,10 +1139,11 @@ async function writeStore(store: GuildStore) {
   const redis = getRedisCredentials()
 
   if (redis) {
-    await redisSetStore(redis, normalized)
+    const nextRev = await redisSetStore(redis, normalized)
     globalForStore.__turxStoreCache = {
       store: cloneStore(normalized),
       fetchedAt: Date.now(),
+      rev: nextRev,
     }
     void saveDailySnapshotIfNeeded(redis, normalized)
     return

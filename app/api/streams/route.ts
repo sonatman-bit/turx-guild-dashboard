@@ -10,7 +10,7 @@ export async function GET() {
     const live = channels.filter((item) => item.live)
     return NextResponse.json(
       { channels, live, twitchConfigured: oauthConfigured().twitch },
-      { headers: { 'Cache-Control': 'no-store' } },
+      { headers: { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600' } },
     )
   } catch (err) {
     console.error('streams GET', err)

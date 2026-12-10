@@ -58,19 +58,11 @@ export function HeroLanding({ onNavigate }: { onNavigate: (tab: TabId) => void }
       }
     }
 
-    const onVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
-        void fetchWidget()
-      }
-    }
-
     void fetchWidget()
-    const timer = setInterval(fetchWidget, 90_000)
-    document.addEventListener('visibilitychange', onVisibilityChange)
+    const timer = setInterval(fetchWidget, 10 * 60_000)
     return () => {
       active = false
       clearInterval(timer)
-      document.removeEventListener('visibilitychange', onVisibilityChange)
     }
   }, [])
 

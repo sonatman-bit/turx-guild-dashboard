@@ -98,13 +98,13 @@ export async function GET(request: Request) {
         : NextResponse.json({ members: [] })
     }
 
-    const store = await loadGuildStore(true)
+    const store = await loadGuildStore()
 
     // Public summary for Guild Başvuru page (no member PII exposed)
     if (summaryOnly) {
       return NextResponse.json(
         { summary: buildPublicSummary(store.users) },
-        { headers: { 'Cache-Control': 'no-store' } },
+        { headers: { 'Cache-Control': 'public, s-maxage=180, stale-while-revalidate=300' } },
       )
     }
 

@@ -19,11 +19,10 @@ export async function GET() {
         { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate' } },
       )
     }
-    // Always force-refresh from Redis/Blob so edits on any serverless instance are immediately visible globally
-    const store = await loadGuildStore(true)
+    const store = await loadGuildStore()
     return NextResponse.json(
       { siteCopy: normalizeSiteCopy(store.siteCopy) },
-      { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate' } },
+      { headers: { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600' } },
     )
   } catch (err) {
     console.error('site-copy GET', err)

@@ -57,7 +57,7 @@ export function SiteCopyProvider({ children }: { children: React.ReactNode }) {
 
   const fetchLatestCopy = useCallback(async () => {
     try {
-      const res = await fetch(`/api/site-copy?t=${Date.now()}`, { cache: 'no-store' })
+      const res = await fetch('/api/site-copy')
       if (!res.ok) return
       const json = (await res.json().catch(() => ({}))) as { siteCopy?: Record<string, string> }
       if (!json.siteCopy) return
@@ -84,16 +84,6 @@ export function SiteCopyProvider({ children }: { children: React.ReactNode }) {
     }
 
     void fetchLatestCopy()
-
-    const onVisibility = () => {
-      if (document.visibilityState === 'visible') {
-        void fetchLatestCopy()
-      }
-    }
-    document.addEventListener('visibilitychange', onVisibility)
-    return () => {
-      document.removeEventListener('visibilitychange', onVisibility)
-    }
   }, [fetchLatestCopy])
 
   const copy = useCallback((key: string) => resolveSiteCopy(overrides, key), [overrides])

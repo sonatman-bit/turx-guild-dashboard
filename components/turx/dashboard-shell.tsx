@@ -176,7 +176,7 @@ function DashboardShellInner() {
   useEffect(() => {
     if (!mounted) return
     void fetchPublicFlags()
-  }, [mounted, user?.username, tab, fetchPublicFlags])
+  }, [mounted, user?.username, fetchPublicFlags])
 
   useEffect(() => {
     if (!mounted) return

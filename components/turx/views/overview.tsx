@@ -383,16 +383,11 @@ function StreamRadar() {
           if (!cancelled) setChannels([])
         })
     }
-    const onVisibilityChange = () => {
-      if (document.visibilityState === 'visible') load()
-    }
     load()
-    const timer = window.setInterval(load, 120_000)
-    document.addEventListener('visibilitychange', onVisibilityChange)
+    const timer = window.setInterval(load, 15 * 60_000)
     return () => {
       cancelled = true
       window.clearInterval(timer)
-      document.removeEventListener('visibilitychange', onVisibilityChange)
     }
   }, [])
 

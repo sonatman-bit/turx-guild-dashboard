@@ -594,6 +594,7 @@ export function AuthNavbarWidget({
     }
 
     const update = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
       const prof = loadOnboardingProfile(user.username)
       if (prof?.selectedAvatar) {
         setUserAvatar(prof.selectedAvatar)
@@ -613,13 +614,11 @@ export function AuthNavbarWidget({
     const handleUpdate = () => update()
     window.addEventListener('turx:messages-updated', handleUpdate)
     window.addEventListener('turx:profile-saved', handleUpdate)
-    window.addEventListener('focus', handleUpdate)
-    const interval = setInterval(update, 60_000)
+    const interval = setInterval(update, 10 * 60_000)
 
     return () => {
       window.removeEventListener('turx:messages-updated', handleUpdate)
       window.removeEventListener('turx:profile-saved', handleUpdate)
-      window.removeEventListener('focus', handleUpdate)
       clearInterval(interval)
     }
   }, [user?.username])
@@ -639,6 +638,7 @@ export function AuthNavbarWidget({
     }
 
     const fetchAdminTasks = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
       fetch('/api/admin/action-center', {
         credentials: 'same-origin',
         headers: authHeaders(),
@@ -662,13 +662,11 @@ export function AuthNavbarWidget({
     fetchAdminTasks()
     window.addEventListener('turx:admin-tasks-updated', fetchAdminTasks)
     window.addEventListener('turx:anonymous-messages-updated', fetchAdminTasks)
-    window.addEventListener('focus', fetchAdminTasks)
-    const timer = setInterval(fetchAdminTasks, 60_000)
+    const timer = setInterval(fetchAdminTasks, 10 * 60_000)
 
     return () => {
       window.removeEventListener('turx:admin-tasks-updated', fetchAdminTasks)
       window.removeEventListener('turx:anonymous-messages-updated', fetchAdminTasks)
-      window.removeEventListener('focus', fetchAdminTasks)
       clearInterval(timer)
     }
   }, [user?.username, isStaff, onUnreadAnonymousCountChange])

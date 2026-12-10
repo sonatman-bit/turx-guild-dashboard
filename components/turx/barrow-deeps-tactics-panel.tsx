@@ -1239,17 +1239,19 @@ export function BarrowDeepsTacticsPanel() {
         onClose={() => setFullscreenOpen(false)}
         title={`${boss.name} — Taktik Arena (${activeRoster?.rosterName || 'Kırmızı Takım'})`}
         description="Oyuncu tokenlarını sürükleyerek Discord yayını / toplantı sırasında canlı pozisyon planlayabilirsiniz."
-        className="max-w-5xl"
+        className="max-h-[96dvh] w-[96vw] max-w-[96vw] sm:max-w-[94vw] xl:max-w-[1600px]"
       >
-        <TacticalArenaBoard
-          boss={boss}
-          placedPlayers={placedPlayers}
-          customPositions={customPositions}
-          onMoveSlot={handleMoveSlot}
-          highlightedSlotId={highlightedSlotId}
-          onHighlightSlot={setHighlightedSlotId}
-          showOverlays={showOverlays}
-        />
+        <div className="mx-auto w-full max-w-[min(90vw,calc(80dvh*16/9))]">
+          <TacticalArenaBoard
+            boss={boss}
+            placedPlayers={placedPlayers}
+            customPositions={customPositions}
+            onMoveSlot={handleMoveSlot}
+            highlightedSlotId={highlightedSlotId}
+            onHighlightSlot={setHighlightedSlotId}
+            showOverlays={showOverlays}
+          />
+        </div>
       </Modal>
     </div>
   )

@@ -907,7 +907,7 @@ export function BarrowDeepsTacticsPanel() {
               )}
             >
               <Swords className="size-3.5" />
-              Boss Taktikleri & Yerleşim (Aktif: {BARROW_BOSS_GUIDES.filter((b) => b.published).length}/8)
+              Boss Taktikleri & Yerleşim (8/8 Boss)
             </button>
             <button
               type="button"
@@ -1290,7 +1290,13 @@ export function BarrowDeepsTacticsPanel() {
                     >
                       <div className="flex items-center justify-between gap-1">
                         <span className="font-mono text-[10px] opacity-75">BOSS #{b.order}</span>
-                        <span className="font-mono text-[8px] text-muted-foreground">Yakında</span>
+                        {isPublished ? (
+                          <span className="rounded bg-amber-500/20 px-1 py-0.5 font-mono text-[8px] font-bold text-amber-300">
+                            KAPI
+                          </span>
+                        ) : (
+                          <span className="font-mono text-[8px] text-muted-foreground">Yakında</span>
+                        )}
                       </div>
                       <span className="mt-0.5 truncate text-xs font-bold">{b.name}</span>
                     </button>

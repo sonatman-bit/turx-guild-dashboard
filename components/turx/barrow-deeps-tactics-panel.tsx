@@ -1579,6 +1579,64 @@ export function BarrowDeepsTacticsPanel() {
             </div>
           </div>
 
+          {/* Dedicated Elemental Totem Breakdown & Priority Matrix (Elder Tangleclaw) */}
+          {boss.totemBreakdown && (
+            <div className="rounded-xl border border-gold/35 bg-gradient-to-br from-[#0d1f33] via-[#081626] to-[#071422] p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h5 className="flex items-center gap-2 font-display text-xs font-bold tracking-wider text-gold uppercase">
+                  <Flame className="size-4 text-amber-400" />
+                  {boss.totemBreakdown.title}
+                </h5>
+                <Badge className="border-rose-500/45 bg-rose-500/15 text-[10px] text-rose-200">
+                  DoT / Bleed Dirençli → Direkt Hasar Şart!
+                </Badge>
+              </div>
+
+              <p className="mt-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs leading-relaxed text-amber-100">
+                {boss.totemBreakdown.ruleNote}
+              </p>
+
+              <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                {boss.totemBreakdown.totems.map((t) => {
+                  const styleByEl = {
+                    Water: 'border-sky-400/45 bg-sky-950/25 text-sky-300',
+                    Fire: 'border-orange-400/45 bg-orange-950/25 text-orange-300',
+                    Air: 'border-teal-400/45 bg-teal-950/25 text-teal-300',
+                    Earth: 'border-amber-500/40 bg-amber-950/20 text-amber-300',
+                  }[t.element]
+                  return (
+                    <div
+                      key={t.element}
+                      className={cn('flex flex-col rounded-xl border p-3.5', styleByEl.split(' ').slice(0, 2).join(' '))}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 font-mono text-xs font-bold text-white">
+                          <span className="text-base leading-none">{t.marker}</span>
+                          #{t.priority}
+                        </span>
+                        <Badge className={cn('border-current/35 bg-black/30 text-[10px]', styleByEl.split(' ')[2])}>
+                          {t.badge}
+                        </Badge>
+                      </div>
+                      <h6 className={cn('mt-2 font-display text-sm font-bold', styleByEl.split(' ')[2])}>
+                        {t.name}
+                      </h6>
+                      <p className="mt-1.5 text-xs leading-relaxed text-silver/90">{t.effect}</p>
+                      <p className="mt-auto pt-2.5 text-[11px] leading-snug text-emerald-200">
+                        <strong>Aksiyon:</strong> {t.howToKill}
+                      </p>
+                    </div>
+                  )
+                })}
+              </div>
+
+              <div className="mt-3 flex items-start gap-2 rounded-lg border border-rose-500/35 bg-rose-950/25 px-3 py-2 text-xs text-rose-200">
+                <AlertTriangle className="mt-0.5 size-4 shrink-0 text-rose-400" />
+                <span>{boss.totemBreakdown.resurgenceNote}</span>
+              </div>
+            </div>
+          )}
+
           {/* Boss Abilities & Counters */}
           <div className="rounded-xl border border-border bg-[#071422] p-4">
             <h5 className="mb-3 flex items-center gap-2 font-display text-xs font-bold tracking-wider text-rose-300 uppercase">

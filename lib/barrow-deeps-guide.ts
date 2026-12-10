@@ -58,6 +58,16 @@ export type BossAbility = {
   counter: string
 }
 
+export type TotemPriorityCard = {
+  priority: number
+  element: 'Water' | 'Fire' | 'Air' | 'Earth'
+  name: string
+  badge: string
+  marker: string
+  effect: string
+  howToKill: string
+}
+
 export type BarrowBossGuide = {
   id: string
   order: number
@@ -78,6 +88,12 @@ export type BarrowBossGuide = {
   arenaImage: string
   arenaLegend: string
   abilities: BossAbility[]
+  totemBreakdown?: {
+    title: string
+    ruleNote: string
+    resurgenceNote: string
+    totems: TotemPriorityCard[]
+  }
   roleDirectives: {
     tank: string[]
     healer: string[]
@@ -258,17 +274,24 @@ export const BARROW_BOSS_GUIDES: BarrowBossGuide[] = [
     damageSchools: ['Nature', 'Fire', 'Physical'],
     recommendedPotions: ['Greater Nature Protection Potion', 'Major Mana / Healing Potion'],
     summary:
-      'İlk kanadın en yüksek hasar baskısı kuran karşılaşmalarından biri. Elder Tangleclaw 4 elementten (Earth, Fire, Air, Water) periyodik olarak 2 rastgele Totem çağırır ve Chain Lightning atar. Tüm raid spread (dağınık) durmalı ve çıkan totemlere 1 saniyede hard-switch atmalıdır.',
+      'İlk kanadın en yüksek hasar baskısı kuran karşılaşmalarından biri (~715.000 HP). Elder Tangleclaw 4 elementten (Su, Ateş, Hava, Toprak) periyodik olarak rastgele 2 Totem indirir, %30 HP’de ise Totemic Resurgence ile 4 totemi AYNI ANDA çıkarır. Chain Lightning için spread durun, asla iki toteme hasar bölmeyin ve direkt hasarla öncelik sırasına göre tek tek eritin.',
     mapPin: { x: 68, y: 78 },
     arenaImage: '/images/raids/barrow-deeps/boss-tangleclaw.jpg',
-    arenaLegend: 'Chain Lightning için 10 yard spread · Çıkan 2 Toteme anında hard-switch (Fiziksel + Ranged)',
+    arenaLegend: 'Chain Lightning için 10 yard spread · Çıkan 2 Totemde hasar BÖLME, öncelik sırasıyla tek tek kes · %30 HP 4 Totem!',
     abilities: [
       {
-        name: 'Elemental Totems (Earth / Fire / Air / Water)',
+        name: 'Elemental Totems (Rastgele 2 Totem)',
         school: 'Multi',
         severity: 'critical',
-        description: 'Savaş boyunca periyodik olarak 2 rastgele elementel totem çıkarır: oyuncu kilitleme (CC/incapacitate), biriken raid AoE veya ağır tank baskısı uygular. Bazı totemler belirli büyü okullarına yüksek dirençli/bağışıklı olabilir!',
-        counter: 'Totem çıkar çıkmaz TÜM DPS (özellikle Hunter, Rogue, Warrior gibi fiziksel + anlık ranged) anında totemlere döner. Totem yaşamasına izin verilmez.',
+        description: 'Savaş boyunca periyodik olarak 4 elementten (Su, Ateş, Hava, Toprak) rastgele 2 totem çıkarır. Totemler yüksek HP’lidir ve DoT / Bleed etkilerine karşı dirençli/etkisiz davranabilir.',
+        counter: 'Hasarı ASLA iki toteme bölmeyin! Aşağıdaki öncelik tablosuna göre 1. totemi (💀) tüm direkt hasarla 3–4 saniyede indirip 2. toteme (❌) geçin.',
+      },
+      {
+        name: 'Totemic Resurgence (%30 HP Fazı)',
+        school: 'Multi',
+        severity: 'critical',
+        description: 'Boss yaklaşık %30 cana indiğinde 4 elementel totemin TAMAMINI aynı anda sahaya indirir — karşılaşmanın en tehlikeli kırılma anıdır.',
+        counter: '%35’ten itibaren tüm DPS burst CD’lerini ve Healer CD’lerini saklayın. 4 totem indiğinde Su → Ateş → Hava → Toprak sırasıyla focus fire yapın.',
       },
       {
         name: 'Chain Lightning',
@@ -285,6 +308,51 @@ export const BARROW_BOSS_GUIDES: BarrowBossGuide[] = [
         counter: 'Tank bossu her zaman boş duvara çevirir; totem yakına düşerse bossu 10 yard yana çeker.',
       },
     ],
+    totemBreakdown: {
+      title: '4 Elementel Totem: Özellikler & Kesim Önceliği',
+      ruleNote:
+        'Altın Kural: Rastgele 2 totem çıktığında hasarı ASLA ikiye bölmeyin — Raid Lideri en öncelikli toteme 💀 işaretler, tüm ekip direkt hasarla (DoT/Bleed etkisiz olabilir!) tek tek eritir.',
+      resurgenceNote:
+        '%30 HP — Totemic Resurgence: 4 totem AYNI ANDA iner! Burst CD’leri + Healer CD’leri bu an için saklanır ve 1 → 2 → 3 → 4 sırasıyla temizlenir.',
+      totems: [
+        {
+          priority: 1,
+          element: 'Water',
+          name: 'Su Totemi (Water Totem)',
+          badge: '1. Öncelik · Kritik',
+          marker: '💀',
+          effect: 'Oyuncuları kilitleyen/yavaşlatan kontrol ve savaş temposunu kıran su/iyileştirme baskısı uygular; ayakta kaldıkça ekibi kilitler.',
+          howToKill: 'Çıktığı saniye 💀 1. hedef! Hunter, Melee ve direkt büyü atan casterlar (Frostbolt / Shadow Bolt / Direct nuke) anında eritir.',
+        },
+        {
+          priority: 2,
+          element: 'Fire',
+          name: 'Ateş Totemi (Fire Totem)',
+          badge: '2. Öncelik · Raid AoE',
+          marker: '❌',
+          effect: 'Tüm raide sürekli ve artan Fire alan hasarı (pulse AoE) vurur; uzun süre kalırsa healer manasını eritip Chain Lightning ile birleşerek öldürür.',
+          howToKill: 'Su Totemi yoksa 1. hedef, varsa Su biter bitmez anında ❌ 2. hedef olarak focus fire ile kesilir.',
+        },
+        {
+          priority: 3,
+          element: 'Air',
+          name: 'Hava / Rüzgar Totemi (Air Totem)',
+          badge: '3. Öncelik · Baskı',
+          marker: '🔺',
+          effect: 'Rüzgar/elektrik baskısıyla oyuncu hareket ve büyü atma düzenini bozar, Chain Lightning tehlikesini artırır.',
+          howToKill: '10 yard spread düzenini bozmadan Ranged + fiziksel burst ile hızlıca temizlenir.',
+        },
+        {
+          priority: 4,
+          element: 'Earth',
+          name: 'Toprak Totemi (Earth Totem)',
+          badge: '4. Öncelik · Tank Baskısı',
+          marker: '🟦',
+          effect: 'Aktif tank üzerinde ağır fiziksel/sarsıntı baskısı ve yakın alanda hareket kısıtlama (incapacitate/root) oluşturur.',
+          howToKill: 'MT bossu Toprak Totemi’nin yakınından 8–10 yard uzağa çeker; daha ölümcül totem indikten hemen sonra temizlenir.',
+        },
+      ],
+    },
     roleDirectives: {
       tank: [
         'MT bossu merkez-kuzeyde gruptan uzağa çevirir; tehlikeli bir totem boss’un dibine düşerse bossu temiz tarafa kaydırır.',

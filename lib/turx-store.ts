@@ -220,6 +220,38 @@ export type StoredMainChangeRequest = {
   updatedOpenRaids?: boolean
 }
 
+export type StoredTacticalPoint = {
+  x: number
+  y: number
+}
+
+export type StoredTacticalPositionsMap = Record<string, Record<string, StoredTacticalPoint>>
+
+function normalizeTacticalPositions(raw: unknown): StoredTacticalPositionsMap {
+  if (!raw || typeof raw !== 'object') return {}
+  const out: StoredTacticalPositionsMap = {}
+  for (const [layoutKey, slotsRaw] of Object.entries(raw as Record<string, unknown>)) {
+    const cleanKey = layoutKey.trim().slice(0, 120)
+    if (!cleanKey || !slotsRaw || typeof slotsRaw !== 'object') continue
+    const cleanSlots: Record<string, StoredTacticalPoint> = {}
+    for (const [slotId, pt] of Object.entries(slotsRaw as Record<string, unknown>)) {
+      const cleanSlot = slotId.trim().slice(0, 32)
+      if (!cleanSlot || !pt || typeof pt !== 'object') continue
+      const x = Number((pt as { x?: unknown }).x)
+      const y = Number((pt as { y?: unknown }).y)
+      if (!Number.isFinite(x) || !Number.isFinite(y)) continue
+      cleanSlots[cleanSlot] = {
+        x: Math.max(4, Math.min(96, Math.round(x * 10) / 10)),
+        y: Math.max(6, Math.min(94, Math.round(y * 10) / 10)),
+      }
+    }
+    if (Object.keys(cleanSlots).length > 0) {
+      out[cleanKey] = cleanSlots
+    }
+  }
+  return out
+}
+
 export type GuildStore = {
   users: StoredAccount[]
   deletedUsers?: Record<string, string>
@@ -235,6 +267,7 @@ export type GuildStore = {
   bankSyncToken?: string
   attuneSnapshot?: StoredAttuneSnapshot | null
   attuneSyncToken?: string
+  tacticalPositions?: StoredTacticalPositionsMap
   messages?: StoredGuildMessage[]
   anonymousMessages?: StoredAnonymousMessage[]
   deletedAnonymousMessageIds?: Record<string, string>
@@ -287,6 +320,7 @@ export function emptyStore(): GuildStore {
     bankSyncToken: '',
     attuneSnapshot: null,
     attuneSyncToken: '',
+    tacticalPositions: {},
     messages: [],
     anonymousMessages: [],
     deletedAnonymousMessageIds: {},
@@ -388,6 +422,7 @@ function normalizeStore(data: Partial<GuildStore> | null | undefined): GuildStor
     bankSyncToken: typeof data.bankSyncToken === 'string' ? data.bankSyncToken.trim() : '',
     attuneSnapshot: normalizeStoredAttuneSnapshot(data.attuneSnapshot),
     attuneSyncToken: typeof data.attuneSyncToken === 'string' ? data.attuneSyncToken.trim() : '',
+    tacticalPositions: normalizeTacticalPositions(data.tacticalPositions),
     messages: Array.isArray(data.messages) ? data.messages : [],
     anonymousMessages: Array.isArray(data.anonymousMessages)
       ? data.anonymousMessages
@@ -841,6 +876,10 @@ export function mergeGuildStores(current: GuildStore, incoming: Partial<GuildSto
           : base.attuneSnapshot
         : target.attuneSnapshot || base.attuneSnapshot || null,
     attuneSyncToken: target.attuneSyncToken || base.attuneSyncToken || '',
+    tacticalPositions: {
+      ...normalizeTacticalPositions(base.tacticalPositions),
+      ...normalizeTacticalPositions(target.tacticalPositions),
+    },
     messages: mergedMessages,
     anonymousMessages: mergedAnonymousMessages,
     deletedAnonymousMessageIds,

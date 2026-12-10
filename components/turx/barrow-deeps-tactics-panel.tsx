@@ -2,6 +2,7 @@
 
 import {
   AlertTriangle,
+  Check,
   Compass,
   Crosshair,
   DoorOpen,
@@ -13,6 +14,7 @@ import {
   Map as MapIcon,
   Maximize2,
   RotateCcw,
+  Save,
   Shield,
   ShieldAlert,
   Skull,
@@ -20,7 +22,7 @@ import {
   Swords,
   Users,
 } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   BARROW_BOSS_GUIDES,
   BARROW_DEEPS_OVERVIEW,
@@ -31,10 +33,12 @@ import {
   type PlacedPlayer,
   type TacticalZone,
 } from '@/lib/barrow-deeps-guide'
+import { authHeaders } from '@/lib/client-session'
 import { CLASS_COLORS } from '@/lib/guild-data'
 import type { RaidEvent, RaidRoleType, RaidSubRoster } from '@/lib/raid-loot-system'
 import { useRaidSystem } from '@/lib/use-raid-system'
 import { cn } from '@/lib/utils'
+import { useToast } from './toast'
 import { Badge, Modal } from './ui'
 
 type BarrowRosterOption = {
@@ -129,11 +133,27 @@ function buildConePath(x: number, y: number, angleDeg: number, spreadDeg: number
   return `M ${x.toFixed(2)} ${y.toFixed(2)} L ${x1.toFixed(2)} ${y1.toFixed(2)} A ${length} ${length} 0 ${largeArc} 1 ${x2.toFixed(2)} ${y2.toFixed(2)} Z`
 }
 
+function slugifyTeamKey(name?: string): string {
+  const clean = (name || 'default')
+    .trim()
+    .toLocaleLowerCase('tr-TR')
+    .replace(/ı/g, 'i')
+    .replace(/ğ/g, 'g')
+    .replace(/ü/g, 'u')
+    .replace(/ş/g, 's')
+    .replace(/ö/g, 'o')
+    .replace(/ç/g, 'c')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+  return clean || 'default'
+}
+
 function TacticalArenaBoard({
   boss,
   placedPlayers,
   customPositions,
   onMoveSlot,
+  onDragEnd,
   highlightedSlotId,
   onHighlightSlot,
   showOverlays,
@@ -143,6 +163,7 @@ function TacticalArenaBoard({
   placedPlayers: PlacedPlayer[]
   customPositions: Record<string, { x: number; y: number }>
   onMoveSlot: (slotId: string, x: number, y: number) => void
+  onDragEnd?: () => void
   highlightedSlotId: string | null
   onHighlightSlot: (slotId: string | null) => void
   showOverlays: boolean
@@ -150,6 +171,7 @@ function TacticalArenaBoard({
 }) {
   const containerRef = useRef<HTMLDivElement>(null)
   const [draggingSlot, setDraggingSlot] = useState<string | null>(null)
+  const didMoveRef = useRef(false)
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!draggingSlot || !interactiveDrag || !containerRef.current) return
@@ -157,15 +179,26 @@ function TacticalArenaBoard({
     if (rect.width <= 0 || rect.height <= 0) return
     const x = Math.max(5, Math.min(95, ((e.clientX - rect.left) / rect.width) * 100))
     const y = Math.max(7, Math.min(93, ((e.clientY - rect.top) / rect.height) * 100))
+    didMoveRef.current = true
     onMoveSlot(draggingSlot, Math.round(x * 10) / 10, Math.round(y * 10) / 10)
+  }
+
+  const finishDrag = () => {
+    if (draggingSlot) {
+      setDraggingSlot(null)
+      if (didMoveRef.current) {
+        didMoveRef.current = false
+        onDragEnd?.()
+      }
+    }
   }
 
   return (
     <div
       ref={containerRef}
       onPointerMove={handlePointerMove}
-      onPointerUp={() => setDraggingSlot(null)}
-      onPointerLeave={() => setDraggingSlot(null)}
+      onPointerUp={finishDrag}
+      onPointerLeave={finishDrag}
       className="relative aspect-video w-full select-none overflow-hidden rounded-xl border border-gold/30 bg-[#050d17] shadow-[0_0_32px_rgb(0_0_0/0.6)]"
     >
       {/* Top-down Boss Arena Artwork */}
@@ -423,6 +456,7 @@ function TacticalArenaBoard({
 
 export function BarrowDeepsTacticsPanel() {
   const { data: raidData, loading: rosterLoading } = useRaidSystem()
+  const toast = useToast()
 
   const [subView, setSubView] = useState<'tactics' | 'roadmap'>('tactics')
   const [selectedBossId, setSelectedBossId] = useState<string>(BARROW_BOSS_GUIDES[0].id)
@@ -430,9 +464,38 @@ export function BarrowDeepsTacticsPanel() {
   const [highlightedSlotId, setHighlightedSlotId] = useState<string | null>(null)
   const [showOverlays, setShowOverlays] = useState(true)
   const [fullscreenOpen, setFullscreenOpen] = useState(false)
-  const [customPositionsByBoss, setCustomPositionsByBoss] = useState<
+  const [canEditPositions, setCanEditPositions] = useState(false)
+  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>('idle')
+  const [customPositionsByKey, setCustomPositionsByKey] = useState<
     Record<string, Record<string, { x: number; y: number }>>
   >({})
+  const latestPositionsRef = useRef<Record<string, Record<string, { x: number; y: number }>>>({})
+
+  // Load persisted tactical positions from server (synced across all users & refreshes)
+  useEffect(() => {
+    let cancelled = false
+    fetch('/api/strategy/positions', {
+      credentials: 'same-origin',
+      headers: authHeaders(),
+      cache: 'no-store',
+    })
+      .then(async (res) => {
+        const json = (await res.json().catch(() => ({}))) as {
+          ok?: boolean
+          positions?: Record<string, Record<string, { x: number; y: number }>>
+          canEdit?: boolean
+        }
+        if (cancelled || !res.ok || !json.ok) return
+        const serverPositions = json.positions || {}
+        latestPositionsRef.current = serverPositions
+        setCustomPositionsByKey(serverPositions)
+        setCanEditPositions(Boolean(json.canEdit))
+      })
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   // Extract all Barrow Deeps sub-rosters from live /api/raid-system events (auto-prioritizing Kırmızı Takım)
   const rosterOptions = useMemo<BarrowRosterOption[]>(() => {
@@ -518,25 +581,76 @@ export function BarrowDeepsTacticsPanel() {
     return counts
   }, [activePlayers])
 
-  const customPositions = customPositionsByBoss[boss.id] || {}
+  const layoutKey = `${boss.id}::${slugifyTeamKey(activeRoster?.rosterName)}`
+  const customPositions = customPositionsByKey[layoutKey] || customPositionsByKey[boss.id] || {}
   const hasCustomPositions = Object.keys(customPositions).length > 0
+  const allowDrag = canEditPositions || Boolean(raidData?.isOfficer || raidData?.isGm)
+
+  const persistLayout = useCallback(
+    async (targetKey: string, nextPositions: Record<string, { x: number; y: number }> | null) => {
+      if (!allowDrag) return
+      setSaveState('saving')
+      try {
+        const res = await fetch('/api/strategy/positions', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: authHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({ layoutKey: targetKey, positions: nextPositions }),
+        })
+        const json = (await res.json().catch(() => ({}))) as {
+          ok?: boolean
+          error?: string
+          positions?: Record<string, Record<string, { x: number; y: number }>>
+        }
+        if (!res.ok || !json.ok) {
+          throw new Error(json.error || 'Pozisyonlar kaydedilemedi.')
+        }
+        if (json.positions) {
+          latestPositionsRef.current = json.positions
+          setCustomPositionsByKey(json.positions)
+        }
+        setSaveState('saved')
+        setTimeout(() => setSaveState((s) => (s === 'saved' ? 'idle' : s)), 2500)
+      } catch (err) {
+        setSaveState('idle')
+        toast({
+          title: 'Kaydedilemedi',
+          description: err instanceof Error ? err.message : 'Sunucuya kaydedilirken hata oluştu.',
+          variant: 'error',
+        })
+      }
+    },
+    [allowDrag, toast],
+  )
 
   const handleMoveSlot = (slotId: string, x: number, y: number) => {
-    setCustomPositionsByBoss((prev) => ({
-      ...prev,
-      [boss.id]: {
-        ...(prev[boss.id] || {}),
+    setCustomPositionsByKey((prev) => {
+      const updatedForKey = {
+        ...(prev[layoutKey] || prev[boss.id] || {}),
         [slotId]: { x, y },
-      },
-    }))
+      }
+      const nextAll = { ...prev, [layoutKey]: updatedForKey }
+      latestPositionsRef.current = nextAll
+      return nextAll
+    })
+  }
+
+  const handleDragEnd = () => {
+    const currentLayout = latestPositionsRef.current[layoutKey]
+    if (currentLayout && Object.keys(currentLayout).length > 0) {
+      void persistLayout(layoutKey, currentLayout)
+    }
   }
 
   const handleResetPositions = () => {
-    setCustomPositionsByBoss((prev) => {
+    setCustomPositionsByKey((prev) => {
       const next = { ...prev }
+      delete next[layoutKey]
       delete next[boss.id]
+      latestPositionsRef.current = next
       return next
     })
+    void persistLayout(layoutKey, null)
   }
 
   const highlightedEntry = placedPlayers.find((p) => p.slot.slotId === highlightedSlotId) || null
@@ -1032,7 +1146,19 @@ export function BarrowDeepsTacticsPanel() {
                   <Crosshair className="size-4" />
                   Taktik Arena Görseli & {activeRoster?.rosterName || 'Kırmızı Takım'} Dizilimi
                 </h5>
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {saveState === 'saving' && (
+                    <Badge className="border-neon/40 bg-neon/10 text-[10px] text-neon">
+                      <Save className="size-3 animate-pulse" />
+                      Kaydediliyor...
+                    </Badge>
+                  )}
+                  {saveState === 'saved' && (
+                    <Badge className="border-emerald-500/50 bg-emerald-500/15 text-[10px] text-emerald-300">
+                      <Check className="size-3" />
+                      Kaydedildi
+                    </Badge>
+                  )}
                   <button
                     type="button"
                     onClick={() => setShowOverlays((v) => !v)}
@@ -1040,7 +1166,7 @@ export function BarrowDeepsTacticsPanel() {
                   >
                     {showOverlays ? 'Ok/Alan Gizle' : 'Ok/Alan Göster'}
                   </button>
-                  {hasCustomPositions && (
+                  {hasCustomPositions && allowDrag && (
                     <button
                       type="button"
                       onClick={handleResetPositions}
@@ -1066,9 +1192,11 @@ export function BarrowDeepsTacticsPanel() {
                 placedPlayers={placedPlayers}
                 customPositions={customPositions}
                 onMoveSlot={handleMoveSlot}
+                onDragEnd={handleDragEnd}
                 highlightedSlotId={highlightedSlotId}
                 onHighlightSlot={setHighlightedSlotId}
                 showOverlays={showOverlays}
+                interactiveDrag={allowDrag}
               />
 
               {highlightedEntry && (
@@ -1247,9 +1375,11 @@ export function BarrowDeepsTacticsPanel() {
             placedPlayers={placedPlayers}
             customPositions={customPositions}
             onMoveSlot={handleMoveSlot}
+            onDragEnd={handleDragEnd}
             highlightedSlotId={highlightedSlotId}
             onHighlightSlot={setHighlightedSlotId}
             showOverlays={showOverlays}
+            interactiveDrag={allowDrag}
           />
         </div>
       </Modal>

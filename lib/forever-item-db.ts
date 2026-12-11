@@ -255,6 +255,11 @@ export function parseStaticCombatLine(
     matched = true
   }
 
+  // "Restores 8 Health per 5 sec." (HP5 — static minor line, NOT a special combat proc!)
+  if (/restores\s+\d+\s+health\s+per\s+5\s*sec/i.test(clean)) {
+    matched = true
+  }
+
   // "Equip: Your spells pierce 2 Magical Resistance."
   const spellPenMatch = clean.match(/spells\s+pierce\s+(\d+)\s+magical\s+resistance/i)
   if (spellPenMatch) {
@@ -330,6 +335,9 @@ export function parseStaticCombatLine(
   return matched
 }
 
+const NON_PROC_STATIC_LINE_RE =
+  /^equip:\s*(?:your\s+spells\s+pierce\s+\d+\s+magical\s+resistance|restores\s+\d+\s+health\s+per\s+5\s*sec|reduces\s+chance\s+to\s+be\s+dodged\s+or\s+parried\s+by\s+\d+(?:\.\d+)?%)/i
+
 /**
  * Classifies unparsed Use:/Proc/Equip effect lines into a role scope, utility flag, and concise Turkish summary.
  */
@@ -339,7 +347,7 @@ export function classifySpecialEffects(
 ): { effectScope: SpecialEffectScope; isUtilityOnly: boolean; effectSummary?: string } {
   const meaningful = effectLines
     .map((l) => l.trim())
-    .filter((l) => l.length > 0 && !TRIVIAL_FLAVOR_LINE_RE.test(l))
+    .filter((l) => l.length > 0 && !TRIVIAL_FLAVOR_LINE_RE.test(l) && !NON_PROC_STATIC_LINE_RE.test(l))
 
   if (meaningful.length === 0) {
     return { effectScope: 'none', isUtilityOnly: false }
@@ -824,16 +832,13 @@ export function enrichArmoryItemWithForeverDb(
     }
   }
 
-  // Combine effect classification: prefer foreverchanges.pro, fall back to Armory lines if FC had none
-  let effectScope = cached.effectScope
-  let isUtilityOnly = Boolean(cached.isUtilityOnly)
-  let effectSummary = cached.effectSummary
-  if (effectScope === 'none' && Array.isArray(item.specialEffectLines) && item.specialEffectLines.length > 0) {
-    const cls = classifySpecialEffects(item.specialEffectLines, hasAnyCombatStats(mergedStats))
-    effectScope = cls.effectScope
-    isUtilityOnly = cls.isUtilityOnly
-    effectSummary = cls.effectSummary
-  }
+  // Combine effect classification: re-classify cached lines too so updated static filters take effect immediately
+  const effectiveLines =
+    cached.effectLines.length > 0 ? cached.effectLines : item.specialEffectLines || []
+  const rechecked = classifySpecialEffects(effectiveLines, hasAnyCombatStats(mergedStats))
+  const effectScope = rechecked.effectScope
+  const isUtilityOnly = rechecked.isUtilityOnly
+  const effectSummary = rechecked.effectSummary
 
   return {
     item: {

@@ -3127,14 +3127,16 @@ export function RaidReadinessView({
                     </p>
                     <ul className="mt-1 list-disc space-y-0.5 pl-4 text-muted-foreground">
                       <li>
-                        <strong>Fiziksel DPS (Melee &amp; Ranged):</strong> Boss Hit Cap (%100 pay; Expertise Ham
-                        EP&apos;de tam puan verir)
+                        <strong>Fiziksel DPS (Melee &amp; Ranged):</strong> Boss Hit Cap (%60 pay) + Crit / Haste /
+                        Expertise İkincil Dengesi (%40 pay)
                       </li>
                       <li>
-                        <strong>Caster DPS:</strong> Spell Hit Cap (%60 pay) + Mana/Crit/Int İkincil Dengesi (%40 pay)
+                        <strong>Caster DPS:</strong> Spell Hit Cap (%60 pay) + Mana / Crit / Haste / Int İkincil Dengesi
+                        (%40 pay)
                       </li>
                       <li>
-                        <strong>Tanklar:</strong> 440 Defense (+140) (%60 pay) + Hit Cap (%40 pay)
+                        <strong>Tanklar:</strong> 440 Defense (%45 pay) + Hit Cap (%25 pay) + Mitigasyon / Stam / Avoid
+                        / Block (%30 pay)
                       </li>
                       <li>
                         <strong>Healer&apos;lar:</strong> Faz BiS Mana Sustain &amp; ikincil stat dengesi (MP5, Spirit,

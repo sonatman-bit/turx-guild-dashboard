@@ -2293,10 +2293,10 @@ export function evaluateCharacterReadiness(input: {
           // Trinkets/Relics: guarantee floor up to targetEffectEp, or add ~55% of targetEffectEp on top of static stats (e.g. Eye of the Beast)
           const floorGap = Math.max(0, targetEffectEp - preCapSlotStatsEp)
           const hybridUseAddon = Math.round(targetEffectEp * 0.55)
-          effectBonusEp = Math.max(floorGap, Math.min(targetEffectEp, hybridUseAddon))
+          effectBonusEp = Math.round(Math.max(floorGap, Math.min(targetEffectEp, hybridUseAddon)))
         } else {
           // Rings (Naglering), Shields (Argent Defender), Proc Weapons (Shahram/Alcor), Proc Armor (Stoneform): clean additive proc credit
-          effectBonusEp = targetEffectEp
+          effectBonusEp = Math.round(targetEffectEp)
         }
         effectBadge = `⚡ ${enriched.effectSummary || 'Özel Efekt'}`
       }
@@ -2312,7 +2312,7 @@ export function evaluateCharacterReadiness(input: {
       }
       const floorEp = Math.round(thresholds.readyMinEp * qShare[item.quality] * lvlFactor)
       if (preCapSlotStatsEp < floorEp) {
-        effectBonusEp = floorEp - preCapSlotStatsEp
+        effectBonusEp = Math.round(floorEp - preCapSlotStatsEp)
         effectBadge = '⚡ Trinket/Relic'
       }
     }
@@ -2532,13 +2532,14 @@ export function evaluateCharacterReadiness(input: {
   const gearRatio = thresholds.readyMinEp > 0 ? Math.min(1, epScore / thresholds.readyMinEp) : 1
   const gearScore = Math.round(gearRatio * gearMax)
 
-  // Pillar 2: Role-Fair Caps & Sustain (0..200)
-  // Note: Expertise still scores full Ham EP in Pillar 1 whenever present, without penalizing Melee/Tanks in Pillar 2 when Phase 1 gear lacks Expertise.
+  // Pillar 2: Role-Fair Caps & Secondary Balance (0..200)
+  // Balanced across all 4 roles so Physical DPS cannot get an effortless 200/200 in Pre-BiS while Casters/Tanks/Healers lag behind.
   let capScore = 0
   let capDetail = ''
   if (weights.roleGroup === 'TANK') {
-    const defMax = weights.defCapSkill > 0 ? Math.round(capMax * 0.6) : 0
-    const hitMax = capMax - defMax
+    const defMax = weights.defCapSkill > 0 ? Math.round(capMax * 0.45) : 0
+    const hitMax = weights.hitCapPct > 0 ? Math.round(capMax * 0.25) : 0
+    const mitMax = Math.max(0, capMax - defMax - hitMax)
     const defPart =
       defMax > 0 && weights.defCapSkill > 0
         ? Math.round(Math.min(1, defBonusSkill / weights.defCapSkill) * defMax)
@@ -2546,16 +2547,32 @@ export function evaluateCharacterReadiness(input: {
     const hitPart =
       hitMax > 0 && weights.hitCapPct > 0
         ? Math.round(Math.min(1, hitPercent / weights.hitCapPct) * hitMax)
-        : hitMax
-    capScore = Math.min(capMax, defPart + hitPart)
+        : 0
+    const tankMitEp =
+      totals.stam * weights.stam +
+      totals.avoidRating * weights.avoid +
+      totals.blockValue * weights.blockValue
+    const tankMitTarget = Math.max(240, Math.round(thresholds.readyMinEp * 0.18))
+    const mitPart = mitMax > 0 ? Math.round(Math.min(1, tankMitEp / tankMitTarget) * mitMax) : 0
+    capScore = Math.min(capMax, defPart + hitPart + mitPart)
     const parts: string[] = []
     if (defMax > 0) parts.push(`Def ${defPart}/${defMax}`)
     if (hitMax > 0) parts.push(`Hit ${hitPart}/${hitMax}`)
+    if (mitMax > 0) parts.push(`Mit ${mitPart}/${mitMax}`)
     capDetail = parts.join(' · ')
   } else if (weights.roleGroup === 'PHYSICAL_DPS') {
-    capScore =
-      weights.hitCapPct > 0 ? Math.round(Math.min(1, hitPercent / weights.hitCapPct) * capMax) : capMax
-    capDetail = `Hit ${capScore}/${capMax}`
+    const hitMax = Math.round(capMax * 0.6)
+    const secMax = capMax - hitMax
+    const hitPart =
+      weights.hitCapPct > 0 ? Math.round(Math.min(1, hitPercent / weights.hitCapPct) * hitMax) : hitMax
+    const physSecEp =
+      totals.critRating * weights.crit +
+      totals.hasteRating * weights.haste +
+      totals.expRating * weights.expPre
+    const physSecTarget = Math.max(150, Math.round(thresholds.readyMinEp * 0.15))
+    const secPart = Math.round(Math.min(1, physSecEp / physSecTarget) * secMax)
+    capScore = Math.min(capMax, hitPart + secPart)
+    capDetail = `Hit ${hitPart}/${hitMax} · İkincil ${secPart}/${secMax}`
   } else if (weights.roleGroup === 'CASTER_DPS') {
     const hitMax = Math.round(capMax * 0.6)
     const secMax = capMax - hitMax
@@ -2567,7 +2584,7 @@ export function evaluateCharacterReadiness(input: {
       totals.hasteRating * weights.haste +
       totals.spirit * weights.spirit +
       totals.mp5 * weights.mp5
-    const casterSecTarget = Math.max(60, Math.round(thresholds.readyMinEp * 0.16))
+    const casterSecTarget = Math.max(60, Math.round(thresholds.readyMinEp * 0.11))
     const secPart = Math.round(Math.min(1, casterSecEp / casterSecTarget) * secMax)
     capScore = Math.min(capMax, hitPart + secPart)
     capDetail = `Hit ${hitPart}/${hitMax} · İkincil ${secPart}/${secMax}`
@@ -2579,7 +2596,7 @@ export function evaluateCharacterReadiness(input: {
       totals.int * weights.int +
       totals.critRating * weights.crit +
       totals.hasteRating * weights.haste
-    const sustainTarget = Math.max(100, Math.round(thresholds.readyMinEp * 0.26))
+    const sustainTarget = Math.max(100, Math.round(thresholds.readyMinEp * 0.2))
     capScore = Math.round(Math.min(1, sustainEp / sustainTarget) * capMax)
     capDetail = `Mana & İkincil ${capScore}/${capMax}`
   }
@@ -2629,7 +2646,7 @@ export function evaluateCharacterReadiness(input: {
     flags.push({ code: 'HIT_OVERCAP', label: `Hit +%${hitDiff.toFixed(1)} Overcap`, severity: 'info' })
   }
 
-  if (expStatus === 'missing' && totals.expRating > 0) {
+  if (expStatus === 'missing') {
     const gap = Math.abs(expDiff)
     flags.push({
       code: 'EXP_MISSING',

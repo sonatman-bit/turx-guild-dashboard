@@ -712,6 +712,45 @@ export function isGuildMeetingEvent(raidId?: string | null): boolean {
   return (raidId || '').trim().toLowerCase() === 'guild-meeting'
 }
 
+export const RAID_WEEK_MS = 7 * 86_400_000
+/** Wednesday 1970-01-07 00:00:00 UTC === Wednesday 03:00:00 TR (UTC+3) */
+const RAID_RESET_ANCHOR_UTC_MS = Date.UTC(1970, 0, 7, 0, 0, 0)
+
+/** Returns the zero-based weekly raid reset index anchored to Wednesday 03:00 TR (UTC+3). */
+export function getRaidResetWeekIndex(isoOrMs: string | number): number | null {
+  const ms = typeof isoOrMs === 'number' ? isoOrMs : new Date(isoOrMs).getTime()
+  if (!Number.isFinite(ms)) return null
+  return Math.floor((ms - RAID_RESET_ANCHOR_UTC_MS) / RAID_WEEK_MS)
+}
+
+/** Checks whether two timestamps fall within the same Wednesday 03:00 TR (UTC+3) raid reset week. */
+export function isSameRaidResetWeek(isoA: string, isoB: string): boolean {
+  const weekA = getRaidResetWeekIndex(isoA)
+  const weekB = getRaidResetWeekIndex(isoB)
+  return weekA !== null && weekB !== null && weekA === weekB
+}
+
+/** Resolves a canonical raid lockout key so same-raid conflict checks ignore custom titles or dropdown mismatches. */
+export function resolveRaidLockoutKey(ev: Pick<RaidEvent, 'raidId' | 'raidName'>): string | null {
+  if (isGuildMeetingEvent(ev.raidId)) return null
+  const nameLower = (ev.raidName || '').trim().toLocaleLowerCase('tr-TR')
+  if (nameLower.includes('barrow')) return 'barrow'
+  if (nameLower.includes('hyjal')) return 'hyjal'
+  if (nameLower.includes('onyxia')) return 'onyxia'
+  const idLower = (ev.raidId || '').trim().toLowerCase()
+  return idLower || nameLower || null
+}
+
+/** Returns the canonical raid display name for lockout conflict labels. */
+export function getRaidLockoutDisplayName(ev: Pick<RaidEvent, 'raidId' | 'raidName'>): string {
+  const key = resolveRaidLockoutKey(ev)
+  if (key) {
+    const found = RAID_CATALOG.find((r) => r.id === key)
+    if (found) return found.name
+  }
+  return ev.raidName
+}
+
 /** Blizzard WoW: Forever Phase 1 raid unlock date (9 Aralık 2026 00:00 TR UTC+3) */
 export const PHASE1_RAID_UNLOCK_ISO = '2026-12-09T00:00:00+03:00'
 

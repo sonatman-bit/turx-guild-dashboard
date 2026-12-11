@@ -40,13 +40,16 @@ import {
   formatCountdown,
   formatTrDateTime,
   formatTrShortDateTime,
+  getRaidLockoutDisplayName,
   isGuildMeetingEvent,
   isRosterPublished,
+  isSameRaidResetWeek,
   isSignupPublished,
   PHASE1_RAID_UNLOCK_ISO,
   RAID_CATALOG,
   raidBasePoints,
   resolveAttendanceFlags,
+  resolveRaidLockoutKey,
   ROSTER_COLOR_PRESETS,
   SPECIAL_EVENT_CATALOG,
   type AttendanceFlags,
@@ -85,6 +88,7 @@ type OffSpecMeta = { offSpec: string; offRole: RaidRoleType }
 
 type SameWeekConflict = {
   eventId: string
+  raidLabel: string
   dayLabel: string
   assignmentLabel: string
   severity: 'assigned' | 'bench' | 'pool'
@@ -157,32 +161,56 @@ function formatShortDayTime(iso: string): string {
   }
 }
 
-/** Finds same-raid events within ±6 days where the same player is already signed up / assigned */
+/** Finds same-raid events within the same Wednesday 03:00 TR reset week where the player is already signed up / assigned */
 function getSameWeekConflicts(
   currentEvent: RaidEvent,
   allEvents: RaidEvent[],
   username: string,
 ): SameWeekConflict[] {
-  const curMs = new Date(currentEvent.scheduledAt).getTime()
+  const curRaidKey = resolveRaidLockoutKey(currentEvent)
+  if (!curRaidKey) return []
+
   const uLower = username.toLowerCase()
   const conflicts: SameWeekConflict[] = []
 
   for (const other of allEvents) {
     if (other.id === currentEvent.id) continue
-    if (other.raidId !== currentEvent.raidId) continue
-    const otherMs = new Date(other.scheduledAt).getTime()
-    if (!Number.isFinite(curMs) || !Number.isFinite(otherMs)) continue
-    if (Math.abs(otherMs - curMs) > 6 * 86_400_000) continue
+    const otherRaidKey = resolveRaidLockoutKey(other)
+    if (!otherRaidKey || otherRaidKey !== curRaidKey) continue
+    if (!isSameRaidResetWeek(currentEvent.scheduledAt, other.scheduledAt)) continue
 
     const match = other.signups.find(
       (s) => s.username.toLowerCase() === uLower && s.confirmStatus !== 'DECLINED_EXCUSED',
     )
     if (!match) continue
 
+    const raidLabel = getRaidLockoutDisplayName(other)
     const dayLabel = formatShortDayTime(other.scheduledAt)
+
+    if (other.status === 'ARCHIVED') {
+      const f = match.attendanceFlags
+      const actuallyAttended = f
+        ? Boolean(f.attended || f.late || f.missingPrep)
+        : match.attendanceOutcome === 'ATTENDED' ||
+          match.attendanceOutcome === 'LATE' ||
+          match.attendanceOutcome === 'MISSING_PREP'
+      if (!actuallyAttended) continue
+
+      const rName = other.rosters.find((r) => r.id === match.assignment)?.name
+      conflicts.push({
+        eventId: other.id,
+        raidLabel,
+        dayLabel,
+        assignmentLabel: rName ? `${rName} · Katıldı` : 'Katıldı',
+        severity: 'assigned',
+      })
+      continue
+    }
+
     if (match.assignment === 'BENCH') {
       conflicts.push({
         eventId: other.id,
+        raidLabel,
         dayLabel,
         assignmentLabel: 'Bench',
         severity: 'bench',
@@ -191,6 +219,7 @@ function getSameWeekConflicts(
       const rName = other.rosters.find((r) => r.id === match.assignment)?.name || 'Roster'
       conflicts.push({
         eventId: other.id,
+        raidLabel,
         dayLabel,
         assignmentLabel: rName,
         severity: 'assigned',
@@ -198,6 +227,7 @@ function getSameWeekConflicts(
     } else {
       conflicts.push({
         eventId: other.id,
+        raidLabel,
         dayLabel,
         assignmentLabel: 'Havuzda',
         severity: 'pool',
@@ -2009,8 +2039,12 @@ export function RaidSignupView({
                                 </button>
                               )}
                               {conflicts.length > 0 && (
-                                <span className="inline-flex items-center gap-1 text-[10px] text-amber-300">
+                                <span
+                                  title="Çarşamba 03:00 TR reset haftası içinde aynı raidde başka kaydı var"
+                                  className="inline-flex items-center gap-1 text-[10px] text-amber-300"
+                                >
                                   <AlertTriangle className="size-3 shrink-0" />
+                                  Aynı hafta ({conflicts[0].raidLabel}):{' '}
                                   {conflicts.map((c) => `${c.dayLabel} (${c.assignmentLabel})`).join(', ')}
                                 </span>
                               )}
@@ -3211,10 +3245,14 @@ function EventWorkspace({
                       />
 
                       {conflicts.length > 0 && (
-                        <div className="flex items-start gap-1 rounded border border-amber-500/30 bg-amber-500/10 px-2 py-1 text-[10px] text-amber-200">
+                        <div
+                          title="Çarşamba 03:00 TR reset haftası içinde aynı raidde başka kaydı var"
+                          className="flex items-start gap-1 rounded border border-amber-500/30 bg-amber-500/10 px-2 py-1 text-[10px] text-amber-200"
+                        >
                           <AlertTriangle className="mt-0.5 size-3 shrink-0 text-amber-400" />
                           <span>
-                            Aynı hafta: {conflicts.map((c) => `${c.dayLabel} (${c.assignmentLabel})`).join(', ')}
+                            Aynı hafta ({conflicts[0].raidLabel}):{' '}
+                            {conflicts.map((c) => `${c.dayLabel} (${c.assignmentLabel})`).join(', ')}
                           </span>
                         </div>
                       )}
@@ -3688,10 +3726,13 @@ function EventWorkspace({
                                     </p>
                                   )}
                                   {conflicts.length > 0 && (
-                                    <div className="flex items-start gap-1 rounded border border-amber-500/30 bg-amber-500/10 px-2 py-1 text-[10px] text-amber-200">
+                                    <div
+                                      title="Çarşamba 03:00 TR reset haftası içinde aynı raidde başka kaydı var"
+                                      className="flex items-start gap-1 rounded border border-amber-500/30 bg-amber-500/10 px-2 py-1 text-[10px] text-amber-200"
+                                    >
                                       <AlertTriangle className="mt-0.5 size-3 shrink-0 text-amber-400" />
                                       <span>
-                                        Aynı hafta:{' '}
+                                        Aynı hafta ({conflicts[0].raidLabel}):{' '}
                                         {conflicts
                                           .map((c) => `${c.dayLabel} (${c.assignmentLabel})`)
                                           .join(', ')}
@@ -3822,10 +3863,14 @@ function EventWorkspace({
                       />
 
                       {conflicts.length > 0 && (
-                        <div className="flex items-start gap-1 rounded border border-amber-500/30 bg-amber-500/10 px-2 py-1 text-[10px] text-amber-200">
+                        <div
+                          title="Çarşamba 03:00 TR reset haftası içinde aynı raidde başka kaydı var"
+                          className="flex items-start gap-1 rounded border border-amber-500/30 bg-amber-500/10 px-2 py-1 text-[10px] text-amber-200"
+                        >
                           <AlertTriangle className="mt-0.5 size-3 shrink-0 text-amber-400" />
                           <span>
-                            Aynı hafta: {conflicts.map((c) => `${c.dayLabel} (${c.assignmentLabel})`).join(', ')}
+                            Aynı hafta ({conflicts[0].raidLabel}):{' '}
+                            {conflicts.map((c) => `${c.dayLabel} (${c.assignmentLabel})`).join(', ')}
                           </span>
                         </div>
                       )}

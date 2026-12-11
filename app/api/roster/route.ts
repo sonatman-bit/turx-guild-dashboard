@@ -13,7 +13,6 @@ import { blobConfigured, loadGuildStore, publicAccount } from '@/lib/turx-store'
 import {
   emptyArmory,
   foreverArmorySlug,
-  loadArmorySnapshots,
   loadTurxGuildRosterRanks,
   type ArmorySnapshot,
 } from '@/lib/wow-armory'
@@ -29,6 +28,9 @@ type StoredCharacter = {
   role?: string
   isMain?: boolean
   armoryRankId?: number | null
+  armoryLevel?: number | null
+  armoryGuild?: string | null
+  armoryAvatarUrl?: string | null
 }
 
 function isWowClass(value: string | undefined): value is WowClass {
@@ -120,27 +122,16 @@ export async function GET(request: Request) {
         ),
     )
 
-    const lookup: Array<{ firstName: string; lastName: string; wowClass: WowClass }> = []
-
-    for (const account of store.users) {
-      const characters = Array.isArray(account.characters) ? (account.characters as StoredCharacter[]) : []
-      for (const character of characters) {
-        const firstName = character.firstName?.trim() || ''
-        const lastName = character.lastName?.trim() || ''
-        if (!firstName || !lastName) continue
-        lookup.push({
-          firstName,
-          lastName,
-          wowClass: isWowClass(character.wowClass) ? character.wowClass : 'Warrior',
-        })
-      }
-    }
-
-    const [armoryBySlug, widgetData, armoryRosterMap] = await Promise.all([
-      loadArmorySnapshots(lookup),
+    const [widgetData, armoryRosterMap] = await Promise.all([
       fetchDiscordWidgetData(),
       loadTurxGuildRosterRanks(),
     ])
+
+    const readinessBySlug = new Map(
+      Object.values(store.raidReadiness?.snapshots || {})
+        .filter((snap) => Boolean(snap?.slug))
+        .map((snap) => [snap.slug.toLowerCase(), snap]),
+    )
 
     const widgetMembers = widgetData.members
     const channelMap = new Map<string, string>()
@@ -241,11 +232,44 @@ export async function GET(request: Request) {
           const lastName = character.lastName?.trim() || ''
           const wowClass = isWowClass(character.wowClass) ? character.wowClass : 'Warrior'
           const slug = firstName && lastName ? foreverArmorySlug(firstName, lastName) : ''
-          const armory: ArmorySnapshot | null =
-            slug
-              ? armoryBySlug.get(slug) || emptyArmory(firstName, lastName, wowClass)
-              : null
           const guildRosterMatch = slug ? armoryRosterMap.get(slug) : undefined
+          const readinessSnap = slug ? readinessBySlug.get(slug) : undefined
+
+          let armory: ArmorySnapshot | null = null
+          if (slug) {
+            const base = emptyArmory(firstName, lastName, wowClass)
+            const level =
+              typeof guildRosterMatch?.level === 'number'
+                ? guildRosterMatch.level
+                : typeof readinessSnap?.level === 'number'
+                  ? readinessSnap.level
+                  : typeof character.armoryLevel === 'number'
+                    ? character.armoryLevel
+                    : null
+            const avatarUrl =
+              readinessSnap?.avatarUrl ||
+              (typeof character.armoryAvatarUrl === 'string' && character.armoryAvatarUrl
+                ? character.armoryAvatarUrl
+                : null)
+            const inTurxGuild =
+              Boolean(guildRosterMatch) ||
+              Boolean(readinessSnap?.inTurxGuild) ||
+              (character.armoryGuild || '').trim().toUpperCase() === 'TURX'
+            const found = Boolean(guildRosterMatch || readinessSnap?.found || level !== null)
+
+            armory = {
+              ...base,
+              found,
+              level,
+              avatarUrl,
+              guildName: guildRosterMatch ? 'TURX' : character.armoryGuild || null,
+              guildSlug: guildRosterMatch ? 'turx' : null,
+              inTurxGuild,
+              characterClass: guildRosterMatch?.className || wowClass,
+              characterRace: guildRosterMatch?.raceName || null,
+            }
+          }
+
           const rawRankId =
             typeof guildRosterMatch?.rankId === 'number'
               ? guildRosterMatch.rankId
@@ -276,7 +300,11 @@ export async function GET(request: Request) {
         members,
         armoryRankMappings: normalizeArmoryRankMappings(store.armoryRankMappings),
       },
-      { headers: { 'Cache-Control': 'no-store' } },
+      {
+        headers: {
+          'Cache-Control': session ? 'no-store' : 'public, s-maxage=120, stale-while-revalidate=300',
+        },
+      },
     )
   } catch (err) {
     console.error('roster GET', err)

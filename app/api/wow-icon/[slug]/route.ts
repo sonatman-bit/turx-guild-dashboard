@@ -24,7 +24,7 @@ async function fetchFirstIcon(slug: string): Promise<{ body: ArrayBuffer; conten
           'User-Agent': 'Mozilla/5.0 (compatible; TURX-Guild-Dashboard/1.0)',
           Accept: 'image/jpeg,image/png,image/webp,image/*,*/*;q=0.8',
         },
-        next: { revalidate: 60 * 60 * 24 * 7 },
+        cache: 'no-store',
       })
       clearTimeout(timer)
 

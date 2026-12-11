@@ -176,8 +176,8 @@ const CLASS_ICON_SLUG: Record<WowClass, string> = {
   Druid: 'druid',
 }
 
-const CACHE_TTL_MS = 15 * 60 * 1000
-const GUILD_ROSTER_CACHE_TTL_MS = 10 * 60 * 1000
+const CACHE_TTL_MS = 30 * 60 * 1000
+const GUILD_ROSTER_CACHE_TTL_MS = 30 * 60 * 1000
 const FETCH_TIMEOUT_MS = 8000
 const FETCH_CONCURRENCY = 4
 const FOREVER_GUILD_ROSTER_QUERY_HASH =
@@ -483,14 +483,13 @@ export function parseForeverCharacterHtml(
   }
 }
 
-async function fetchArmoryPage(url: string, bypassCache = false): Promise<{ status: number; html: string | null }> {
+async function fetchArmoryPage(url: string, _bypassCache = false): Promise<{ status: number; html: string | null }> {
   const response = await fetch(url, {
-    cache: bypassCache ? 'no-store' : 'force-cache',
+    cache: 'no-store',
     headers: {
       Accept: 'text/html',
       'User-Agent': 'TURX-Guild-Dashboard/1.0 (Forever Armory roster)',
     },
-    ...(bypassCache ? {} : { next: { revalidate: 900 } }),
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
   })
   if (!response.ok) return { status: response.status, html: null }

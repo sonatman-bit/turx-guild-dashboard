@@ -195,7 +195,7 @@ async function fetchFromWowhead(id: number): Promise<BankItemTooltipMeta | null>
           Accept: 'application/json',
         },
         signal: AbortSignal.timeout(4500),
-        next: { revalidate: 60 * 60 * 24 * 7 },
+        cache: 'no-store',
       })
       if (!res.ok) continue
       const data = (await res.json()) as WowheadTooltipRaw

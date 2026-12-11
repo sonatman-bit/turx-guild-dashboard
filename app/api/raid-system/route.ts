@@ -29,6 +29,7 @@ import {
   type AttendanceOutcome,
   type BoeLogEntry,
   type BopRecipeDrop,
+  type ConfirmStatus,
   type LootItem,
   type LootPriorityTier,
   type LootSlotAward,
@@ -1301,6 +1302,77 @@ export async function POST(request: Request) {
           break
         }
 
+        case 'update_archived_scores': {
+          requireGm()
+          const eventId = String(body.eventId || '')
+          const ev = rs.events.find((e) => e.id === eventId)
+          if (!ev) throw new Error('EVENT_NOT_FOUND')
+          if (ev.status !== 'ARCHIVED') throw new Error('EVENT_NOT_ARCHIVED')
+
+          const rawUpdates = Array.isArray(body.updates)
+            ? (body.updates as {
+                signupId?: string
+                flags?: AttendanceFlags
+                outcome?: AttendanceOutcome
+                confirmStatus?: ConfirmStatus
+                noSignupPoint?: boolean
+                note?: string
+              }[])
+            : []
+
+          const validConfirmStatuses: ConfirmStatus[] = [
+            'PENDING',
+            'CONFIRMED',
+            'DECLINED_EXCUSED',
+            'NO_CONFIRM',
+          ]
+
+          let changedCount = 0
+          for (const upd of rawUpdates) {
+            const entry = ev.signups.find((s) => s.id === String(upd.signupId || ''))
+            if (!entry) continue
+
+            if (upd.flags && typeof upd.flags === 'object') {
+              const cleanFlags: AttendanceFlags = {}
+              if (upd.flags.attended) cleanFlags.attended = true
+              if (upd.flags.benchReady) cleanFlags.benchReady = true
+              if (upd.flags.late) cleanFlags.late = true
+              if (upd.flags.missingPrep) cleanFlags.missingPrep = true
+              if (upd.flags.excused) cleanFlags.excused = true
+              if (upd.flags.noShow) cleanFlags.noShow = true
+              entry.attendanceFlags = cleanFlags
+              entry.attendanceOutcome = deriveOutcomeFromFlags(cleanFlags)
+            } else if (typeof upd.outcome === 'string') {
+              entry.attendanceFlags = undefined
+              entry.attendanceOutcome = upd.outcome
+            }
+
+            if (
+              typeof upd.confirmStatus === 'string' &&
+              validConfirmStatuses.includes(upd.confirmStatus)
+            ) {
+              entry.confirmStatus = upd.confirmStatus
+            }
+
+            if (typeof upd.noSignupPoint === 'boolean') {
+              entry.noSignupPoint = upd.noSignupPoint
+            }
+
+            if (typeof upd.note === 'string') {
+              entry.officerNote = upd.note.trim().slice(0, 240)
+            }
+
+            entry.pointsBreakdown = calculateSignupPoints(entry, ev.size, rs.settings.pointRules)
+            changedCount += 1
+          }
+
+          if (changedCount > 0) {
+            ev.scoreEditedBy = session.username
+            ev.scoreEditedAt = nowIso
+          }
+          break
+        }
+
         // ============ LOOT MANAGEMENT (OFFICER + GM) ============
         case 'add_loot_item': {
           requireOfficer()
@@ -1776,6 +1848,7 @@ export async function POST(request: Request) {
       GM_REQUIRED: ['Bu işlem yalnızca Guild Master yetkisiyle yapılabilir.', 403],
       EVENT_NOT_FOUND: ['Raid etkinliği bulunamadı.', 404],
       EVENT_ARCHIVED: ['Arşivlenmiş raid üzerinde işlem yapılamaz.', 400],
+      EVENT_NOT_ARCHIVED: ['Bu işlem yalnızca arşivlenmiş raidler üzerinde yapılabilir.', 400],
       SIGNUP_CLOSED: ['İmza süresi dolmuştur.', 400],
       CONFIRM_CLOSED: ['Konfirmasyon süresi dolmuştur.', 400],
       NOT_SIGNED_UP: ['Önce bu raide imza atmalısınız.', 400],

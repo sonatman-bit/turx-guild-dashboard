@@ -51,6 +51,7 @@ import {
   SPECIAL_EVENT_CATALOG,
   type AttendanceFlags,
   type AttendanceOutcome,
+  type ConfirmStatus,
   type PointRules,
   type PrepChecklist,
   type RaidEvent,
@@ -1188,12 +1189,24 @@ export function RaidSignupView({
         </Panel>
       ) : selectedEvent.status === 'ARCHIVED' ? (
         <ArchivedEventPanel
+          key={selectedEvent.id}
           event={selectedEvent}
           rules={rules}
           pointsByUser={pointsByUser}
           rankByUser={rankByUser}
           canEdit={Boolean(data?.isGm)}
+          busy={busy}
           onEditEvent={() => openEditModal(selectedEvent)}
+          onSaveArchivedScores={(updates) =>
+            runAction(
+              {
+                action: 'update_archived_scores',
+                eventId: selectedEvent.id,
+                updates,
+              },
+              `${updates.length} oyuncunun arşiv puanlaması güncellendi ve Devam Takibine işlendi.`,
+            )
+          }
         />
       ) : (
         <EventWorkspace
@@ -2058,22 +2071,66 @@ export function RaidSignupView({
   )
 }
 
+type ArchivedScoreDraft = {
+  flags: AttendanceFlags
+  confirmStatus: ConfirmStatus
+  noSignupPoint: boolean
+}
+
+type ArchivedScoreUpdate = {
+  signupId: string
+  flags: AttendanceFlags
+  outcome: AttendanceOutcome
+  confirmStatus: ConfirmStatus
+  noSignupPoint: boolean
+}
+
+function getSavedScoreDraft(s: RaidEventSignup): ArchivedScoreDraft {
+  return {
+    flags: resolveAttendanceFlags(s),
+    confirmStatus: s.confirmStatus,
+    noSignupPoint: Boolean(s.noSignupPoint),
+  }
+}
+
+function isSameScoreDraft(a: ArchivedScoreDraft, b: ArchivedScoreDraft): boolean {
+  return (
+    a.confirmStatus === b.confirmStatus &&
+    a.noSignupPoint === b.noSignupPoint &&
+    Boolean(a.flags.attended) === Boolean(b.flags.attended) &&
+    Boolean(a.flags.benchReady) === Boolean(b.flags.benchReady) &&
+    Boolean(a.flags.late) === Boolean(b.flags.late) &&
+    Boolean(a.flags.missingPrep) === Boolean(b.flags.missingPrep) &&
+    Boolean(a.flags.excused) === Boolean(b.flags.excused) &&
+    Boolean(a.flags.noShow) === Boolean(b.flags.noShow)
+  )
+}
+
 function ArchivedEventPanel({
   event,
   rules,
   pointsByUser,
   rankByUser,
   canEdit = false,
+  busy = false,
   onEditEvent,
+  onSaveArchivedScores,
 }: {
   event: RaidEvent
   rules: PointRules
   pointsByUser: Map<string, number>
   rankByUser: Map<string, RankMeta>
   canEdit?: boolean
+  busy?: boolean
   onEditEvent?: () => void
+  onSaveArchivedScores?: (updates: ArchivedScoreUpdate[]) => Promise<boolean>
 }) {
+  const [editingScores, setEditingScores] = useState(false)
+  const [scoreDrafts, setScoreDrafts] = useState<Record<string, ArchivedScoreDraft>>({})
+
   const isMeeting = isGuildMeetingEvent(event.raidId)
+  const baseRaidPts = raidBasePoints(event.size, rules)
+
   const archiveGroups: {
     id: string
     name: string
@@ -2111,6 +2168,144 @@ function ArchivedEventPanel({
     })
   }
 
+  const startEditingScores = () => {
+    const initial: Record<string, ArchivedScoreDraft> = {}
+    for (const s of event.signups) {
+      initial[s.id] = getSavedScoreDraft(s)
+    }
+    setScoreDrafts(initial)
+    setEditingScores(true)
+  }
+
+  const cancelEditingScores = () => {
+    setEditingScores(false)
+    setScoreDrafts({})
+  }
+
+  const updateRowDraft = (
+    s: RaidEventSignup,
+    updater: (cur: ArchivedScoreDraft) => ArchivedScoreDraft,
+  ) => {
+    setScoreDrafts((prev) => {
+      const cur = prev[s.id] || getSavedScoreDraft(s)
+      return { ...prev, [s.id]: updater(cur) }
+    })
+  }
+
+  const toggleRowFlag = (s: RaidEventSignup, key: keyof AttendanceFlags) => {
+    updateRowDraft(s, (cur) => {
+      const activeFlags = cur.flags
+      const nextVal = !activeFlags[key]
+      let next: AttendanceFlags = { ...activeFlags }
+      if (key === 'attended') {
+        next = nextVal ? { attended: true } : {}
+      } else if (key === 'benchReady') {
+        next = nextVal ? { benchReady: true } : {}
+      } else if (key === 'late') {
+        next = nextVal
+          ? { attended: true, late: true, missingPrep: Boolean(activeFlags.missingPrep) }
+          : {
+              attended: Boolean(activeFlags.attended || activeFlags.missingPrep),
+              missingPrep: Boolean(activeFlags.missingPrep),
+            }
+      } else if (key === 'missingPrep') {
+        next = nextVal
+          ? { attended: true, late: Boolean(activeFlags.late), missingPrep: true }
+          : {
+              attended: Boolean(activeFlags.attended || activeFlags.late),
+              late: Boolean(activeFlags.late),
+            }
+      } else if (key === 'excused') {
+        next = nextVal ? { excused: true } : {}
+      } else if (key === 'noShow') {
+        next = nextVal ? { noShow: true } : {}
+      }
+      return { ...cur, flags: next }
+    })
+  }
+
+  const changedUpdates: ArchivedScoreUpdate[] = useMemo(() => {
+    if (!editingScores) return []
+    const list: ArchivedScoreUpdate[] = []
+    for (const s of event.signups) {
+      const saved = getSavedScoreDraft(s)
+      const draft = scoreDrafts[s.id]
+      if (!draft || isSameScoreDraft(saved, draft)) continue
+      list.push({
+        signupId: s.id,
+        flags: draft.flags,
+        outcome: deriveOutcomeFromFlags(draft.flags),
+        confirmStatus: draft.confirmStatus,
+        noSignupPoint: draft.noSignupPoint,
+      })
+    }
+    return list
+  }, [editingScores, event.signups, scoreDrafts])
+
+  const handleSaveScores = async () => {
+    if (!onSaveArchivedScores || changedUpdates.length === 0) return
+    const ok = await onSaveArchivedScores(changedUpdates)
+    if (ok) {
+      setEditingScores(false)
+      setScoreDrafts({})
+    }
+  }
+
+  const primaryItems: {
+    key: keyof AttendanceFlags
+    label: string
+    pts: string
+    activeCls: string
+  }[] = [
+    {
+      key: 'attended',
+      label: 'Katıldı',
+      pts: `+${baseRaidPts}p`,
+      activeCls: 'border-emerald-500/60 bg-emerald-500/15 text-emerald-200',
+    },
+    {
+      key: 'benchReady',
+      label: 'Yedek',
+      pts: `+${rules.benchReadyPoints ?? 6}p`,
+      activeCls: 'border-gold/60 bg-gold/15 text-gold',
+    },
+    {
+      key: 'excused',
+      label: 'Mazeret',
+      pts: '0p',
+      activeCls: 'border-slate-400/60 bg-slate-500/20 text-slate-200',
+    },
+    {
+      key: 'noShow',
+      label: 'No-Show',
+      pts: `${rules.noShowPenalty}p`,
+      activeCls: 'border-rose-500/60 bg-rose-500/15 text-rose-200',
+    },
+  ]
+
+  const penaltyItems: {
+    key: keyof AttendanceFlags
+    label: string
+    pts: string
+    activeCls: string
+    accentCls: string
+  }[] = [
+    {
+      key: 'late',
+      label: 'Geç',
+      pts: `${rules.latePenalty}p`,
+      activeCls: 'border-amber-500/60 bg-amber-500/15 text-amber-200',
+      accentCls: 'accent-amber-400',
+    },
+    {
+      key: 'missingPrep',
+      label: 'Eksik',
+      pts: `${rules.missingPrepPenalty}p`,
+      activeCls: 'border-orange-500/60 bg-orange-500/15 text-orange-200',
+      accentCls: 'accent-orange-400',
+    },
+  ]
+
   return (
     <Panel className="border-rose-500/35 bg-gradient-to-br from-rose-950/30 via-[#081524] to-[#071220]">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-rose-500/25 pb-3">
@@ -2127,24 +2322,85 @@ function ArchivedEventPanel({
           </div>
           <p className="mt-1 text-xs text-muted-foreground">
             Raid Tarihi: {formatTrDateTime(event.scheduledAt)} · Arşivleyen: {event.archivedBy || '—'}
+            {event.scoreEditedBy && event.scoreEditedAt && (
+              <>
+                {' '}
+                · Son Puan Düzeltme:{' '}
+                <span className="text-gold">
+                  {event.scoreEditedBy} ({formatTrDateTime(event.scoreEditedAt)})
+                </span>
+              </>
+            )}
           </p>
           {event.notes && (
             <p className="mt-1 whitespace-pre-line text-xs text-amber-200/85">Not: {event.notes}</p>
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="text-xs text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="mr-1 text-xs text-muted-foreground">
             Toplam Kayıt: <strong className="text-foreground">{event.signups.length}</strong> · Grup Sayısı:{' '}
             <strong className="text-foreground">{event.rosters.length}</strong>
           </div>
-          {canEdit && onEditEvent && (
-            <GhostButton type="button" onClick={onEditEvent} className="px-3 py-1.5 text-xs">
+          {canEdit && onSaveArchivedScores && !editingScores && (
+            <GoldButton
+              type="button"
+              disabled={busy}
+              onClick={startEditingScores}
+              className="px-3 py-1.5 text-xs"
+            >
               <Pencil className="size-3.5" />
-              Düzenle
+              Puanlamayı Düzenle
+            </GoldButton>
+          )}
+          {canEdit && onEditEvent && !editingScores && (
+            <GhostButton type="button" disabled={busy} onClick={onEditEvent} className="px-3 py-1.5 text-xs">
+              <Pencil className="size-3.5" />
+              Başlık / Not
             </GhostButton>
           )}
         </div>
       </div>
+
+      {canEdit && editingScores && (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gold/45 bg-gold/10 px-4 py-3">
+          <div className="flex items-start gap-2.5 text-xs">
+            <Shield className="mt-0.5 size-4 shrink-0 text-gold" />
+            <div>
+              <p className="font-semibold text-gold">
+                GM Arşiv Puanlama Düzeltme Modu{' '}
+                {changedUpdates.length > 0 && (
+                  <span className="ml-1.5 rounded bg-gold/20 px-1.5 py-0.5 font-mono text-[11px] text-amber-200">
+                    {changedUpdates.length} satır değişti
+                  </span>
+                )}
+              </p>
+              <p className="mt-0.5 text-[11px] text-silver/90">
+                Katılım durumu, ceza, konfirme veya imza puanlarını güncelleyin. Aktif durum düğmesine tekrar tıklayarak oyuncuyu{' '}
+                <strong className="text-foreground">Puan Dışı (0p)</strong> yapabilirsiniz. Kaydettiğinizde Devam Takibi anında güncellenir.
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <GhostButton type="button" disabled={busy} onClick={cancelEditingScores} className="px-3 py-1.5 text-xs">
+              <XCircle className="size-3.5" />
+              Vazgeç
+            </GhostButton>
+            <GoldButton
+              type="button"
+              disabled={busy || changedUpdates.length === 0}
+              onClick={() => void handleSaveScores()}
+              className="px-3.5 py-1.5 text-xs"
+            >
+              <Check className="size-3.5" />
+              {busy
+                ? 'Kaydediliyor...'
+                : changedUpdates.length > 0
+                  ? `Değişiklikleri Kaydet (${changedUpdates.length})`
+                  : 'Değişiklikleri Kaydet'}
+            </GoldButton>
+          </div>
+        </div>
+      )}
 
       <div className="mt-4 space-y-4">
         {archiveGroups.map((grp) => (
@@ -2183,8 +2439,8 @@ function ArchivedEventPanel({
                   <thead>
                     <tr className="border-b border-border/50 text-muted-foreground uppercase">
                       <th className="py-1.5 pr-3">Karakter</th>
-                      <th className="py-1.5 pr-3">Konfirme</th>
-                      <th className="py-1.5 pr-3">Sonuç</th>
+                      <th className="py-1.5 pr-3">{editingScores ? 'Konfirme / İmza' : 'Konfirme'}</th>
+                      <th className="py-1.5 pr-3">{editingScores ? 'Katılım Durumu & Cezalar' : 'Sonuç'}</th>
                       <th className="py-1.5 pr-3 text-right">İmza/Konf.</th>
                       <th className="py-1.5 pr-3 text-right">Raid/Yedek</th>
                       <th className="py-1.5 pr-3 text-right">Ceza</th>
@@ -2193,10 +2449,40 @@ function ArchivedEventPanel({
                   </thead>
                   <tbody className="divide-y divide-border/35">
                     {grp.members.map((s) => {
-                      const bd = s.pointsBreakdown || calculateSignupPoints(s, event.size, rules)
+                      const savedDraft = getSavedScoreDraft(s)
+                      const savedBd = s.pointsBreakdown || calculateSignupPoints(s, event.size, rules)
+                      const rowDraft = editingScores ? scoreDrafts[s.id] || savedDraft : savedDraft
+                      const isRowModified = editingScores && !isSameScoreDraft(savedDraft, rowDraft)
+                      const effectiveSignup: RaidEventSignup = editingScores
+                        ? {
+                            ...s,
+                            attendanceFlags: rowDraft.flags,
+                            attendanceOutcome: deriveOutcomeFromFlags(rowDraft.flags),
+                            confirmStatus: rowDraft.confirmStatus,
+                            noSignupPoint: rowDraft.noSignupPoint,
+                          }
+                        : s
+                      const bd = editingScores
+                        ? calculateSignupPoints(effectiveSignup, event.size, rules)
+                        : savedBd
                       const rk = rankByUser.get(s.username.toLowerCase())
+                      const penaltiesDisabled =
+                        busy ||
+                        Boolean(
+                          rowDraft.flags.excused ||
+                            rowDraft.flags.noShow ||
+                            rowDraft.flags.benchReady,
+                        )
+                      const isNoneSelected = deriveOutcomeFromFlags(rowDraft.flags) === 'NONE'
+
                       return (
-                        <tr key={s.id} className="hover:bg-white/[0.02]">
+                        <tr
+                          key={s.id}
+                          className={cn(
+                            'transition hover:bg-white/[0.02]',
+                            isRowModified && 'bg-gold/[0.07]',
+                          )}
+                        >
                           <td className="py-2 pr-3 font-semibold" style={{ color: CLASS_COLORS[s.wowClass] || '#fff' }}>
                             <span className="inline-flex flex-wrap items-center gap-1.5">
                               <span>{s.characterName}</span>
@@ -2204,24 +2490,144 @@ function ArchivedEventPanel({
                                 <RankPill label={rk.label} color={rk.color} armoryRankId={rk.armoryRankId} />
                               )}
                               <PointsPill points={pointsByUser.get(s.username.toLowerCase()) ?? 0} />
+                              {isRowModified && (
+                                <span className="rounded border border-gold/45 bg-gold/15 px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-gold uppercase">
+                                  Değişti
+                                </span>
+                              )}
                             </span>
                             <span className="ml-1.5 text-[11px] font-normal text-muted-foreground">({s.spec})</span>
                           </td>
                           <td className="py-2 pr-3 text-muted-foreground">
-                            {s.confirmStatus === 'CONFIRMED'
-                              ? 'Konfirme'
-                              : s.confirmStatus === 'DECLINED_EXCUSED'
-                                ? 'Mazeretli İptal'
-                                : 'Konfirme Yok'}
+                            {editingScores ? (
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <select
+                                  disabled={busy}
+                                  value={
+                                    rowDraft.confirmStatus === 'NO_CONFIRM'
+                                      ? 'PENDING'
+                                      : rowDraft.confirmStatus
+                                  }
+                                  onChange={(e) =>
+                                    updateRowDraft(s, (cur) => ({
+                                      ...cur,
+                                      confirmStatus: e.target.value as ConfirmStatus,
+                                    }))
+                                  }
+                                  className="rounded-md border border-border/70 bg-[#06111d] px-2 py-1 text-[11px] font-medium text-foreground focus:border-gold/60 focus:outline-none"
+                                >
+                                  <option value="CONFIRMED">Konfirme (+{rules.confirm}p)</option>
+                                  <option value="PENDING">Konfirme Yok (0p)</option>
+                                  <option value="DECLINED_EXCUSED">Mazeretli İptal</option>
+                                </select>
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() =>
+                                    updateRowDraft(s, (cur) => ({
+                                      ...cur,
+                                      noSignupPoint: !cur.noSignupPoint,
+                                    }))
+                                  }
+                                  title="İmza puanını (+1p) aç veya kapat"
+                                  className={cn(
+                                    'cursor-pointer rounded-md border px-2 py-1 font-mono text-[10px] font-semibold transition',
+                                    !rowDraft.noSignupPoint
+                                      ? 'border-cyan-500/45 bg-cyan-500/15 text-cyan-200 hover:bg-cyan-500/25'
+                                      : 'border-border/60 bg-[#06111d] text-muted-foreground hover:text-silver',
+                                  )}
+                                >
+                                  {!rowDraft.noSignupPoint ? `İmza +${rules.signup}p` : 'İmza 0p'}
+                                </button>
+                              </div>
+                            ) : (
+                              <>
+                                {s.confirmStatus === 'CONFIRMED'
+                                  ? 'Konfirme'
+                                  : s.confirmStatus === 'DECLINED_EXCUSED'
+                                    ? 'Mazeretli İptal'
+                                    : 'Konfirme Yok'}
+                              </>
+                            )}
                           </td>
-                          <td className="py-2 pr-3">{outcomeBadge(s.attendanceOutcome, s.attendanceFlags)}</td>
+                          <td className="py-2 pr-3">
+                            {editingScores ? (
+                              <div className="flex flex-wrap items-center gap-2">
+                                <div className="inline-flex flex-wrap items-center gap-1">
+                                  {primaryItems.map((item) => {
+                                    const selected = Boolean(rowDraft.flags[item.key])
+                                    return (
+                                      <button
+                                        key={item.key}
+                                        type="button"
+                                        disabled={busy}
+                                        onClick={() => toggleRowFlag(s, item.key)}
+                                        className={cn(
+                                          'inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-semibold transition select-none disabled:cursor-not-allowed disabled:opacity-45',
+                                          selected
+                                            ? item.activeCls
+                                            : 'border-border/60 bg-[#071422]/80 text-muted-foreground hover:border-border hover:text-silver',
+                                        )}
+                                      >
+                                        <span>{item.label}</span>
+                                        <span className="font-mono text-[10px] opacity-80">{item.pts}</span>
+                                      </button>
+                                    )
+                                  })}
+                                </div>
+
+                                <span className="hidden h-4 w-px bg-border/70 sm:inline-block" aria-hidden />
+
+                                <div className="inline-flex flex-wrap items-center gap-1">
+                                  {penaltyItems.map((item) => {
+                                    const checked = Boolean(rowDraft.flags[item.key])
+                                    return (
+                                      <label
+                                        key={item.key}
+                                        className={cn(
+                                          'inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-semibold transition select-none',
+                                          penaltiesDisabled && 'pointer-events-none opacity-40',
+                                          checked
+                                            ? item.activeCls
+                                            : 'border-border/60 bg-[#071422]/80 text-muted-foreground hover:border-border hover:text-silver',
+                                        )}
+                                      >
+                                        <input
+                                          type="checkbox"
+                                          disabled={penaltiesDisabled}
+                                          checked={checked}
+                                          onChange={() => toggleRowFlag(s, item.key)}
+                                          className={cn('size-3 cursor-pointer', item.accentCls)}
+                                        />
+                                        <span>{item.label}</span>
+                                        <span className="font-mono text-[10px] opacity-80">{item.pts}</span>
+                                      </label>
+                                    )
+                                  })}
+                                </div>
+
+                                {isNoneSelected && (
+                                  <span className="rounded border border-slate-500/40 bg-slate-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-slate-300">
+                                    Puan Dışı
+                                  </span>
+                                )}
+                              </div>
+                            ) : (
+                              outcomeBadge(s.attendanceOutcome, s.attendanceFlags)
+                            )}
+                          </td>
                           <td className="py-2 pr-3 text-right font-mono text-cyan-300">+{bd.signup + bd.confirm}</td>
                           <td className="py-2 pr-3 text-right font-mono text-emerald-300">+{bd.raid}</td>
                           <td className="py-2 pr-3 text-right font-mono text-rose-400">
                             {bd.penalty < 0 ? bd.penalty : '0'}
                           </td>
                           <td className="py-2 text-right font-mono font-bold text-gold">
-                            {bd.total > 0 ? `+${bd.total}` : bd.total}p
+                            {isRowModified && savedBd.total !== bd.total && (
+                              <span className="mr-1.5 text-[10px] font-normal text-muted-foreground line-through">
+                                {savedBd.total > 0 ? `+${savedBd.total}` : savedBd.total}p
+                              </span>
+                            )}
+                            <span>{bd.total > 0 ? `+${bd.total}` : bd.total}p</span>
                           </td>
                         </tr>
                       )
@@ -2233,6 +2639,27 @@ function ArchivedEventPanel({
           </div>
         ))}
       </div>
+
+      {canEdit && editingScores && changedUpdates.length > 0 && (
+        <div className="mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-gold/25 pt-3">
+          <span className="mr-auto text-xs text-amber-200">
+            <strong>{changedUpdates.length}</strong> oyuncunun puanında kaydedilmemiş değişiklik var.
+          </span>
+          <GhostButton type="button" disabled={busy} onClick={cancelEditingScores} className="px-3 py-1.5 text-xs">
+            <XCircle className="size-3.5" />
+            Vazgeç
+          </GhostButton>
+          <GoldButton
+            type="button"
+            disabled={busy}
+            onClick={() => void handleSaveScores()}
+            className="px-3.5 py-1.5 text-xs"
+          >
+            <Check className="size-3.5" />
+            {busy ? 'Kaydediliyor...' : `Değişiklikleri Kaydet (${changedUpdates.length})`}
+          </GoldButton>
+        </div>
+      )}
     </Panel>
   )
 }

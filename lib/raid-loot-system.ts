@@ -131,6 +131,8 @@ export type RaidEvent = {
   publishedBy?: string
   archivedAt?: string
   archivedBy?: string
+  scoreEditedAt?: string
+  scoreEditedBy?: string
   benchScoredBy?: string
   benchScoredAt?: string
 }

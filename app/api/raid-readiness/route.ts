@@ -47,6 +47,8 @@ type StoredChar = {
   role?: string
   level?: number
   armoryLevel?: number | null
+  onyxiaAttuned?: boolean
+  hasDrakefireAmulet?: boolean
   isMain?: boolean
 }
 
@@ -77,6 +79,7 @@ function resolveMainTarget(account: StoredAccount): {
   spec: string
   offSpec: string | null
   level: number | null
+  onyxiaAttuned: boolean
 } | null {
   const chars = Array.isArray(account.characters) ? (account.characters as StoredChar[]) : []
   const main =
@@ -108,6 +111,7 @@ function resolveMainTarget(account: StoredAccount): {
     spec,
     offSpec,
     level,
+    onyxiaAttuned: Boolean(main.onyxiaAttuned || main.hasDrakefireAmulet),
   }
 }
 
@@ -143,7 +147,8 @@ function evaluateAllGuildRows(store: GuildStore): {
   for (const account of store.users) {
     const target = resolveMainTarget(account)
     if (!target) continue
-    const snap = readiness.snapshots[account.username.toLowerCase()] || null
+    const userKey = account.username.toLowerCase()
+    const snap = readiness.snapshots[userKey] || null
     // Only reuse snapshot if it matches the player's current main character slug
     const validSnap = snap && snap.slug === target.slug ? snap : null
 
@@ -157,6 +162,8 @@ function evaluateAllGuildRows(store: GuildStore): {
         spec: target.spec,
         offSpec: target.offSpec,
         level: target.level,
+        onyxiaAttuned: target.onyxiaAttuned,
+        previousScoreEntry: readiness.previousScores?.[userKey] || null,
         snapshot: validSnap,
         config: readiness.config,
         itemCache: readiness.itemCache,
@@ -297,6 +304,8 @@ export async function GET(request: Request) {
         spec: target.spec,
         offSpec: target.offSpec,
         level: target.level,
+        onyxiaAttuned: target.onyxiaAttuned,
+        previousScoreEntry: readiness.previousScores?.[selfKey] || null,
         snapshot: validSnap,
         config: readiness.config,
         itemCache: readiness.itemCache,
@@ -474,12 +483,54 @@ export async function POST(request: Request) {
       let updatedStore!: GuildStore
       await mutateGuildStore((store) => {
         const current = normalizeRaidReadinessState(store.raidReadiness)
+        const nextItemCache =
+          Object.keys(newCachedItems).length > 0
+            ? { ...(current.itemCache || {}), ...newCachedItems }
+            : current.itemCache
         if (snap.found) {
+          const prevSnap = current.snapshots[sessionUsername]
+          if (prevSnap && prevSnap.found && prevSnap.slug === target.slug) {
+            const oldEval = evaluateCharacterReadiness({
+              username: target.username,
+              characterName: target.characterName,
+              slug: target.slug,
+              armoryUrl: target.armoryUrl,
+              wowClass: target.wowClass,
+              spec: target.spec,
+              offSpec: target.offSpec,
+              level: target.level,
+              onyxiaAttuned: target.onyxiaAttuned,
+              snapshot: prevSnap,
+              config: current.config,
+              itemCache: nextItemCache,
+            })
+            const newEval = evaluateCharacterReadiness({
+              username: target.username,
+              characterName: target.characterName,
+              slug: target.slug,
+              armoryUrl: target.armoryUrl,
+              wowClass: target.wowClass,
+              spec: target.spec,
+              offSpec: target.offSpec,
+              level: target.level,
+              onyxiaAttuned: target.onyxiaAttuned,
+              snapshot: snap,
+              config: current.config,
+              itemCache: nextItemCache,
+            })
+            if (oldEval.normalizedEp > 0 && newEval.normalizedEp !== oldEval.normalizedEp) {
+              current.previousScores = {
+                ...(current.previousScores || {}),
+                [sessionUsername]: {
+                  score: oldEval.normalizedEp,
+                  at: prevSnap.scannedAt || new Date().toISOString(),
+                },
+              }
+            }
+          }
           current.snapshots[sessionUsername] = snap
         }
-        if (Object.keys(newCachedItems).length > 0) {
-          current.itemCache = { ...(current.itemCache || {}), ...newCachedItems }
-        }
+        current.itemCache = nextItemCache
         store.raidReadiness = current
         updatedStore = store
       })
@@ -499,6 +550,8 @@ export async function POST(request: Request) {
         spec: target.spec,
         offSpec: target.offSpec,
         level: target.level,
+        onyxiaAttuned: target.onyxiaAttuned,
+        previousScoreEntry: finalReadiness.previousScores?.[sessionUsername] || null,
         snapshot: validSnap,
         config: finalReadiness.config,
         itemCache: finalReadiness.itemCache,
@@ -574,12 +627,54 @@ export async function POST(request: Request) {
       let updatedStore!: GuildStore
       await mutateGuildStore((store) => {
         const current = normalizeRaidReadinessState(store.raidReadiness)
+        const nextItemCache =
+          Object.keys(newCachedItems).length > 0
+            ? { ...(current.itemCache || {}), ...newCachedItems }
+            : current.itemCache
         if (snap.found) {
+          const prevSnap = current.snapshots[targetUsername]
+          if (prevSnap && prevSnap.found && prevSnap.slug === target.slug) {
+            const oldEval = evaluateCharacterReadiness({
+              username: target.username,
+              characterName: target.characterName,
+              slug: target.slug,
+              armoryUrl: target.armoryUrl,
+              wowClass: target.wowClass,
+              spec: target.spec,
+              offSpec: target.offSpec,
+              level: target.level,
+              onyxiaAttuned: target.onyxiaAttuned,
+              snapshot: prevSnap,
+              config: current.config,
+              itemCache: nextItemCache,
+            })
+            const newEval = evaluateCharacterReadiness({
+              username: target.username,
+              characterName: target.characterName,
+              slug: target.slug,
+              armoryUrl: target.armoryUrl,
+              wowClass: target.wowClass,
+              spec: target.spec,
+              offSpec: target.offSpec,
+              level: target.level,
+              onyxiaAttuned: target.onyxiaAttuned,
+              snapshot: snap,
+              config: current.config,
+              itemCache: nextItemCache,
+            })
+            if (oldEval.normalizedEp > 0 && newEval.normalizedEp !== oldEval.normalizedEp) {
+              current.previousScores = {
+                ...(current.previousScores || {}),
+                [targetUsername]: {
+                  score: oldEval.normalizedEp,
+                  at: prevSnap.scannedAt || new Date().toISOString(),
+                },
+              }
+            }
+          }
           current.snapshots[targetUsername] = snap
         }
-        if (Object.keys(newCachedItems).length > 0) {
-          current.itemCache = { ...(current.itemCache || {}), ...newCachedItems }
-        }
+        current.itemCache = nextItemCache
         store.raidReadiness = current
         updatedStore = store
       })
@@ -629,23 +724,70 @@ export async function POST(request: Request) {
     let failedCount = 0
 
     let updatedStore!: GuildStore
+    const targetByUser = new Map(targets.map((t) => [t.username.toLowerCase(), t]))
     await mutateGuildStore((store) => {
       const current = normalizeRaidReadinessState(store.raidReadiness)
+      const nextItemCache =
+        Object.keys(newCachedItems).length > 0
+          ? { ...(current.itemCache || {}), ...newCachedItems }
+          : current.itemCache
+      const nextPrevScores = { ...(current.previousScores || {}) }
+
       for (const [uKey, snap] of scannedMap.entries()) {
         if (snap.found) {
+          const prevSnap = current.snapshots[uKey]
+          const t = targetByUser.get(uKey)
+          if (t && prevSnap && prevSnap.found && prevSnap.slug === t.slug) {
+            const oldEval = evaluateCharacterReadiness({
+              username: t.username,
+              characterName: t.characterName,
+              slug: t.slug,
+              armoryUrl: t.armoryUrl,
+              wowClass: t.wowClass,
+              spec: t.spec,
+              offSpec: t.offSpec,
+              level: t.level,
+              onyxiaAttuned: t.onyxiaAttuned,
+              snapshot: prevSnap,
+              config: current.config,
+              itemCache: nextItemCache,
+            })
+            const newEval = evaluateCharacterReadiness({
+              username: t.username,
+              characterName: t.characterName,
+              slug: t.slug,
+              armoryUrl: t.armoryUrl,
+              wowClass: t.wowClass,
+              spec: t.spec,
+              offSpec: t.offSpec,
+              level: t.level,
+              onyxiaAttuned: t.onyxiaAttuned,
+              snapshot: snap,
+              config: current.config,
+              itemCache: nextItemCache,
+            })
+            if (oldEval.normalizedEp > 0 && newEval.normalizedEp !== oldEval.normalizedEp) {
+              nextPrevScores[uKey] = {
+                score: oldEval.normalizedEp,
+                at: prevSnap.scannedAt || nowIso,
+              }
+            }
+          }
           current.snapshots[uKey] = snap
           foundCount += 1
         } else {
           failedCount += 1
         }
       }
-      if (Object.keys(newCachedItems).length > 0) {
-        current.itemCache = { ...(current.itemCache || {}), ...newCachedItems }
-      }
+      current.itemCache = nextItemCache
+      current.previousScores = nextPrevScores
       // Clean up snapshots for users no longer in guild store
       const validUsers = new Set(store.users.map((u) => u.username.toLowerCase()))
       for (const key of Object.keys(current.snapshots)) {
         if (!validUsers.has(key)) delete current.snapshots[key]
+      }
+      for (const key of Object.keys(current.previousScores)) {
+        if (!validUsers.has(key)) delete current.previousScores[key]
       }
       current.lastFullScanAt = nowIso
       current.lastFullScanBy = actorName

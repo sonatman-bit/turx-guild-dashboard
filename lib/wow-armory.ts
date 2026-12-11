@@ -344,7 +344,10 @@ type CharacterState = {
     gear?: Record<string, { id?: number; name?: string } | undefined>
     specs?: ArmorySpecTree[]
     professions?: {
-      primaries?: Array<{ name?: string } | null>
+      primaries?: Array<{
+        name?: string
+        tiers?: Array<{ skillPoints?: number; maxSkillPoints?: number } | null>
+      } | null>
     } | null
     guild?: {
       name?: string
@@ -917,6 +920,21 @@ function parseRawItemStats(raw: RawArmoryGearItem): GearItemStats {
       case 'BLOCK_VALUE':
         addStat(stats, 'blockValue', val)
         break
+      case 'FIRE_RESISTANCE':
+        addStat(stats, 'fireRes', val)
+        break
+      case 'SHADOW_RESISTANCE':
+        addStat(stats, 'shadowRes', val)
+        break
+      case 'NATURE_RESISTANCE':
+        addStat(stats, 'natureRes', val)
+        break
+      case 'FROST_RESISTANCE':
+        addStat(stats, 'frostRes', val)
+        break
+      case 'ARCANE_RESISTANCE':
+        addStat(stats, 'arcaneRes', val)
+        break
       case 'BONUS_STAT_FIRE_DAMAGE_DONE':
         addSchoolSp(stats, 'fire', val)
         break
@@ -1124,6 +1142,32 @@ export function parseForeverCharacterReadiness(
       }
     }
 
+    const professions = Array.isArray(character.professions?.primaries)
+      ? character.professions.primaries
+          .map((p) => {
+            const name = typeof p?.name === 'string' ? p.name.trim() : ''
+            if (!name) return null
+            const tiers = Array.isArray(p?.tiers) ? p.tiers : []
+            const bestTier = tiers.reduce<{ skill: number; maxSkill: number }>(
+              (acc, t) => {
+                const sp = typeof t?.skillPoints === 'number' ? t.skillPoints : 0
+                const mp = typeof t?.maxSkillPoints === 'number' ? t.maxSkillPoints : 300
+                return sp >= acc.skill ? { skill: sp, maxSkill: mp } : acc
+              },
+              { skill: 0, maxSkill: 300 },
+            )
+            return { name, skill: bestTier.skill, maxSkill: bestTier.maxSkill || 300 }
+          })
+          .filter((p): p is { name: string; skill: number; maxSkill: number } => p !== null)
+          .slice(0, 2)
+      : []
+
+    const hasDrakefireAmulet = Object.values(character.gear || {}).some(
+      (it) =>
+        it?.id === 16309 ||
+        (typeof it?.name === 'string' && it.name.toLowerCase().includes('drakefire amulet')),
+    )
+
     return {
       slug,
       characterName: displayName,
@@ -1137,6 +1181,8 @@ export function parseForeverCharacterReadiness(
       scannedAt: new Date().toISOString(),
       found: true,
       inTurxGuild: isTurxGuildMatch(guildName, guildSlug),
+      hasDrakefireAmulet,
+      professions,
       gear,
       activeSetBonuses,
       talents,

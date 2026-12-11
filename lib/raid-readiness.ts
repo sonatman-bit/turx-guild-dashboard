@@ -32,6 +32,7 @@ export type CombatSlotKey =
 
 export type EnchantableSlotKey =
   | 'head'
+  | 'neck'
   | 'shoulder'
   | 'back'
   | 'chest'
@@ -41,6 +42,8 @@ export type EnchantableSlotKey =
   | 'foot'
   | 'weapon'
   | 'offhand'
+
+export type EnchantQualityTier = 'high' | 'low' | 'missing'
 
 export const COMBAT_SLOT_LABELS: Record<CombatSlotKey, string> = {
   head: 'Kafa',
@@ -69,9 +72,10 @@ export const ENCHANTABLE_SLOTS: Array<{ key: EnchantableSlotKey; label: string }
   { key: 'back', label: 'Pelerin' },
   { key: 'wrist', label: 'Bileklik' },
   { key: 'foot', label: 'Bot' },
-  { key: 'shoulder', label: 'Omuz' },
   { key: 'head', label: 'Kafa' },
   { key: 'leg', label: 'Pantolon' },
+  { key: 'shoulder', label: 'Omuz' },
+  { key: 'neck', label: 'Boyun (Forever)' },
   { key: 'offhand', label: 'İkincil El (Silah/Kalkan)' },
 ]
 
@@ -304,6 +308,11 @@ export type GearItemStats = {
   avoidRating?: number
   blockValue?: number
   armor?: number
+  fireRes?: number
+  shadowRes?: number
+  natureRes?: number
+  frostRes?: number
+  arcaneRes?: number
   schoolSp?: Partial<Record<SpellSchoolKey, number>>
 }
 
@@ -347,6 +356,12 @@ export type ParsedCharacterStatSummary = {
   manaRegen: number | null
 }
 
+export type StoredProfessionSkill = {
+  name: string
+  skill: number
+  maxSkill: number
+}
+
 export type StoredReadinessSnapshot = {
   slug: string
   characterName: string
@@ -360,6 +375,8 @@ export type StoredReadinessSnapshot = {
   scannedAt: string
   found: boolean
   inTurxGuild: boolean
+  hasDrakefireAmulet?: boolean
+  professions?: StoredProfessionSkill[]
   gear: Partial<Record<CombatSlotKey, ParsedArmoryGearItem>>
   activeSetBonuses: Array<{ setName: string; text: string; stats: GearItemStats }>
   talents?: StoredTalentRank[]
@@ -371,6 +388,8 @@ export type StoredRaidReadinessState = {
   snapshots: Record<string, StoredReadinessSnapshot> // username.toLowerCase() -> snapshot
   /** Persistent foreverchanges.pro item DB cache keyed by Blizzard itemId */
   itemCache?: Record<string, ForeverCachedItem>
+  /** Previous normalized scores per username (lowercased) for score delta badges (+24 ▲) */
+  previousScores?: Record<string, { score: number; at: string }>
   lastFullScanAt: string | null
   lastFullScanBy: string | null
   lastFullScanSource: 'manual' | 'cron' | null
@@ -406,6 +425,7 @@ export type EvaluatedSlotDetail = {
   enrichedFromForeverDb?: boolean
   enchantRequired: boolean
   hasPermanentEnchant: boolean
+  enchantTier?: EnchantQualityTier
   enchantText: string | null
   isEmptyViolation: boolean
   isLowQuality: boolean
@@ -429,6 +449,9 @@ export type EvaluatedReadinessRow = {
   status: ReadinessStatus
   /** Universal 0-1000 Raid Readiness Score (Gear EP + Caps/Role + Enchants) */
   normalizedEp: number
+  /** Score change since previous scan where score changed (within 14 days) */
+  scoreDelta: number | null
+  previousScore: number | null
   normalizedWarnTarget: number
   scoreBreakdown: ReadinessScoreBreakdown
   /** Raw weighted EP before normalization */
@@ -495,9 +518,21 @@ export type EvaluatedReadinessRow = {
   enchants: {
     requiredCount: number
     presentCount: number
+    highCount: number
+    lowCount: number
     missingCount: number
     missingSlots: Array<{ slot: EnchantableSlotKey; label: string; itemName: string }>
+    lowSlots: Array<{ slot: EnchantableSlotKey; label: string; itemName: string; enchantText: string }>
   }
+  resistances: {
+    fire: number
+    shadow: number
+    nature: number
+    frost: number
+    arcane: number
+  }
+  professions: StoredProfessionSkill[]
+  onyxiaAttuned: boolean
   flags: ReadinessFlag[]
   quickTip: string | null
   slots: EvaluatedSlotDetail[]
@@ -1415,6 +1450,7 @@ export function createDefaultRaidReadinessState(): StoredRaidReadinessState {
     config: createDefaultReadinessConfig(),
     snapshots: {},
     itemCache: {},
+    previousScores: {},
     lastFullScanAt: null,
     lastFullScanBy: null,
     lastFullScanSource: null,
@@ -1605,6 +1641,8 @@ export function normalizeRaidReadinessState(
     config: normalizeReadinessConfig(raw.config),
     snapshots: raw.snapshots && typeof raw.snapshots === 'object' ? { ...raw.snapshots } : {},
     itemCache: raw.itemCache && typeof raw.itemCache === 'object' ? { ...raw.itemCache } : {},
+    previousScores:
+      raw.previousScores && typeof raw.previousScores === 'object' ? { ...raw.previousScores } : {},
     lastFullScanAt: typeof raw.lastFullScanAt === 'string' ? raw.lastFullScanAt : null,
     lastFullScanBy: typeof raw.lastFullScanBy === 'string' ? raw.lastFullScanBy : null,
     lastFullScanSource:
@@ -1655,6 +1693,94 @@ function isEnchantableOffhand(item?: ParsedArmoryGearItem | null): boolean {
   const t = (item.inventoryType || '').toUpperCase()
   // Shields and Offhand Weapons can be enchanted; caster "Held in Off-hand" (HOLDABLE) cannot be enchanted in Classic/Forever
   return t === 'SHIELD' || t === 'WEAPON' || t === 'WEAPONOFFHAND' || t === 'ONEHAND'
+}
+
+/**
+ * Classifies a permanent enchant into 3 quality tiers:
+ * - 'high' (🟢 Raid / Lv60 endgame tier)
+ * - 'low'  (🟡 Low-level / leveling / utility tier)
+ * - 'missing' (🔴 No permanent enchant)
+ */
+export function classifyEnchantTier(slot: CombatSlotKey, enchantText?: string | null): EnchantQualityTier {
+  const raw = (enchantText || '').trim()
+  if (!raw) return 'missing'
+  const low = raw.toLowerCase()
+
+  // Clearly utility / non-combat / leveling-only enchants
+  if (
+    /\b(?:riding\s+skill|mithril\s+spurs|herbalism|mining|skinning|fishing|beastslayer|demonslaying|winter's\s+might|minor\s+(?:striking|impact|health|mana|absorption|stamina|agility|strength|spirit|intellect|protection)|lesser\s+(?:striking|impact|health|mana|stamina|agility|strength|spirit|intellect|protection|block|deflection))\b/i.test(
+      low,
+    )
+  ) {
+    return 'low'
+  }
+
+  // Named high-tier / raid / Forever enchants (instant green!)
+  if (
+    /\b(?:crusader|lifestealing|unholy|fiery|icy\s+chill|insight|spell\s+power|healing\s+(?:power|spells)|fire\s+power|frost\s+power|shadow\s+power|arcane\s+power|nature\s+power|minor\s+speed|greater\s+stats|major\s+(?:health|mana)|arcanum|presence\s+of\s+sight|hoodoo|vodou|falcon's\s+call|prophetic|syncretist|death's\s+embrace|animist|zandalar|scourge|signet|dawn|sniper\s+scope|biznicks|thorium\s+shield\s+spike|mithril\s+shield\s+spike|haste|threat|subtlety|dodge|parry|hit\s+rating|critical\s+strike|expertise|defense\s*\+[3-9]|defense\s*\+1\d)\b/i.test(
+      low,
+    )
+  ) {
+    return 'high'
+  }
+
+  // Neck (Forever custom neck enchants) & Shoulder raid enchants
+  if (slot === 'neck') return 'high'
+
+  // Check numeric magnitudes for standard stat enchants
+  const allStats = low.match(/all\s+stats\s*\+(\d+)|\+(\d+)\s+all\s+stats/)
+  if (allStats) {
+    const v = Number(allStats[1] || allStats[2])
+    return v >= 3 ? 'high' : 'low'
+  }
+
+  const allRes = low.match(/all\s+resistances?\s*\+(\d+)|\+(\d+)\s+all\s+resistances?/)
+  if (allRes) {
+    const v = Number(allRes[1] || allRes[2])
+    return v >= 3 ? 'high' : 'low'
+  }
+
+  const singleRes = low.match(/(?:fire|shadow|nature|frost|arcane)\s+resistance\s*\+(\d+)|\+(\d+)\s+(?:fire|shadow|nature|frost|arcane)\s+resistance/)
+  if (singleRes) {
+    const v = Number(singleRes[1] || singleRes[2])
+    return v >= 7 ? 'high' : 'low'
+  }
+
+  const hpMana = low.match(/(?:health|mana)\s*\+(\d+)|\+(\d+)\s+(?:health|mana)/)
+  if (hpMana) {
+    const v = Number(hpMana[1] || hpMana[2])
+    return v >= 75 ? 'high' : 'low'
+  }
+
+  const armorMatch = low.match(/armor\s*\+(\d+)|\+(\d+)\s+armor/)
+  if (armorMatch) {
+    const v = Number(armorMatch[1] || armorMatch[2])
+    if (slot === 'head' || slot === 'leg') return v >= 30 ? 'high' : 'low'
+    return v >= 50 ? 'high' : 'low'
+  }
+
+  const weaponDmg = low.match(/(?:weapon\s+damage|damage|striking|impact)\s*\+(\d+)|\+(\d+)\s+(?:weapon\s+damage|damage)/)
+  if (weaponDmg) {
+    const v = Number(weaponDmg[1] || weaponDmg[2])
+    return v >= 4 ? 'high' : 'low'
+  }
+
+  const mp5Match = low.match(/mana\s+(?:per\s+5|regen).*?(\d+)|(\d+)\s+mp5/)
+  if (mp5Match) {
+    const v = Number(mp5Match[1] || mp5Match[2])
+    return v >= 4 ? 'high' : 'low'
+  }
+
+  const primaryStatMatches = [...low.matchAll(/(?:strength|agility|intellect|stamina|spirit)\s*\+(\d+)|\+(\d+)\s+(?:strength|agility|intellect|stamina|spirit)/g)]
+  if (primaryStatMatches.length > 0) {
+    const sum = primaryStatMatches.reduce((acc, m) => acc + Number(m[1] || m[2] || 0), 0)
+    if (slot === 'weapon') return sum >= 12 ? 'high' : 'low'
+    if (slot === 'back') return sum >= 3 ? 'high' : 'low'
+    return sum >= 5 ? 'high' : 'low'
+  }
+
+  // Default for unrecognized named/custom Forever enchants: treat as high rather than unfairly penalizing
+  return 'high'
 }
 
 function hasRangedSlotExpected(wowClass: WowClass): boolean {
@@ -1853,11 +1979,26 @@ export function evaluateCharacterReadiness(input: {
   spec: string
   offSpec?: string | null
   level?: number | null
+  onyxiaAttuned?: boolean
+  previousScoreEntry?: { score: number; at: string } | null
   snapshot: StoredReadinessSnapshot | null
   config: ReadinessConfig
   itemCache?: Record<string, ForeverCachedItem>
 }): EvaluatedReadinessRow {
-  const { username, characterName, slug, armoryUrl, wowClass, spec, offSpec, snapshot, config, itemCache } = input
+  const {
+    username,
+    characterName,
+    slug,
+    armoryUrl,
+    wowClass,
+    spec,
+    offSpec,
+    previousScoreEntry,
+    snapshot,
+    config,
+    itemCache,
+  } = input
+  const onyxiaAttuned = Boolean(input.onyxiaAttuned || snapshot?.hasDrakefireAmulet)
   const weights = resolveSpecWeights(config, wowClass, spec)
   const rules = config.rules
   const roleFallback = rules.roleThresholds[weights.roleGroup]
@@ -1886,6 +2027,8 @@ export function evaluateCharacterReadiness(input: {
       armoryLastUpdated: snapshot?.armoryLastUpdated || null,
       status: 'UNSCANNED',
       normalizedEp: 0,
+      scoreDelta: null,
+      previousScore: null,
       normalizedWarnTarget: sc.warnMinScore,
       scoreBreakdown: {
         gearScore: 0,
@@ -1939,7 +2082,18 @@ export function evaluateCharacterReadiness(input: {
         capSkill: weights.defCapSkill,
         status: weights.defCapSkill > 0 ? 'missing' : 'na',
       },
-      enchants: { requiredCount: 0, presentCount: 0, missingCount: 0, missingSlots: [] },
+      enchants: {
+        requiredCount: 0,
+        presentCount: 0,
+        highCount: 0,
+        lowCount: 0,
+        missingCount: 0,
+        missingSlots: [],
+        lowSlots: [],
+      },
+      resistances: { fire: 0, shadow: 0, nature: 0, frost: 0, arcane: 0 },
+      professions: snapshot?.professions || [],
+      onyxiaAttuned,
       flags: [],
       quickTip: 'Henüz Armory ekipman taraması yapılmadı.',
       slots: [],
@@ -1976,8 +2130,13 @@ export function evaluateCharacterReadiness(input: {
   const itemLevels: number[] = []
   const reqLevels: number[] = []
   const missingEnchantSlots: Array<{ slot: EnchantableSlotKey; label: string; itemName: string }> = []
+  const lowEnchantSlots: Array<{ slot: EnchantableSlotKey; label: string; itemName: string; enchantText: string }> = []
+  const resistances = { fire: 0, shadow: 0, nature: 0, frost: 0, arcane: 0 }
   let requiredEnchantCount = 0
   let presentEnchantCount = 0
+  let highEnchantCount = 0
+  let lowEnchantCount = 0
+  let weightedEnchantCredit = 0
   let emptySlotCount = 0
   let nonCapEp = 0
 
@@ -2055,6 +2214,11 @@ export function evaluateCharacterReadiness(input: {
     totals.avoidRating += st.avoidRating || 0
     totals.armor += itemArmor
     totals.blockValue += st.blockValue || 0
+    resistances.fire += st.fireRes || 0
+    resistances.shadow += st.shadowRes || 0
+    resistances.nature += st.natureRes || 0
+    resistances.frost += st.frostRes || 0
+    resistances.arcane += st.arcaneRes || 0
 
     const itemBaseEp = calculateItemBaseEp({ ...st, armor: itemArmor }, weights)
 
@@ -2168,10 +2332,27 @@ export function evaluateCharacterReadiness(input: {
       }
     }
     const hasPermanentEnchant = Array.isArray(item.permanentEnchants) && item.permanentEnchants.length > 0
+    const firstEnchantText = item.permanentEnchants?.[0] || null
+    const enchantTier: EnchantQualityTier = hasPermanentEnchant
+      ? classifyEnchantTier(slot, firstEnchantText)
+      : 'missing'
     if (enchantRequired) {
       requiredEnchantCount += 1
       if (hasPermanentEnchant) {
         presentEnchantCount += 1
+        if (enchantTier === 'low') {
+          lowEnchantCount += 1
+          weightedEnchantCredit += 0.65
+          lowEnchantSlots.push({
+            slot: slot as EnchantableSlotKey,
+            label: COMBAT_SLOT_LABELS[slot],
+            itemName: item.name,
+            enchantText: firstEnchantText || 'Düşük seviye enchant',
+          })
+        } else {
+          highEnchantCount += 1
+          weightedEnchantCredit += 1.0
+        }
       } else {
         missingEnchantSlots.push({
           slot: slot as EnchantableSlotKey,
@@ -2192,7 +2373,8 @@ export function evaluateCharacterReadiness(input: {
       enrichedFromForeverDb,
       enchantRequired,
       hasPermanentEnchant,
-      enchantText: item.permanentEnchants?.[0] || null,
+      enchantTier,
+      enchantText: firstEnchantText,
       isEmptyViolation: false,
       isLowQuality: item.quality === 'UNCOMMON' || item.quality === 'COMMON' || item.quality === 'POOR',
     })
@@ -2250,6 +2432,11 @@ export function evaluateCharacterReadiness(input: {
     totals.avoidRating += st.avoidRating || 0
     totals.armor += st.armor || 0
     totals.blockValue += st.blockValue || 0
+    resistances.fire += st.fireRes || 0
+    resistances.shadow += st.shadowRes || 0
+    resistances.nature += st.natureRes || 0
+    resistances.frost += st.frostRes || 0
+    resistances.arcane += st.arcaneRes || 0
     nonCapEp += calculateItemBaseEp(st, weights)
   }
 
@@ -2397,10 +2584,10 @@ export function evaluateCharacterReadiness(input: {
     capDetail = `Mana & İkincil ${capScore}/${capMax}`
   }
 
-  // Pillar 3: Permanent Enchants (0..150)
+  // Pillar 3: Permanent Enchants (0..150) — 3-tier quality: Raid-tier (1.0), Low-tier (0.65), Missing (0)
   const enchantScore =
     requiredEnchantCount > 0
-      ? Math.round((presentEnchantCount / requiredEnchantCount) * enchantMax)
+      ? Math.round((weightedEnchantCredit / requiredEnchantCount) * enchantMax)
       : enchantMax
 
   const totalScore = Math.min(totalMax, gearScore + capScore + enchantScore)
@@ -2544,6 +2731,18 @@ export function evaluateCharacterReadiness(input: {
       ? Math.round((reqLevels.reduce((a, b) => a + b, 0) / reqLevels.length) * 10) / 10
       : null
 
+  // Score delta vs previous recorded score (shown if within 14 days and non-zero)
+  let scoreDelta: number | null = null
+  let previousScore: number | null = null
+  if (previousScoreEntry && typeof previousScoreEntry.score === 'number' && previousScoreEntry.score > 0) {
+    const ageMs = Date.now() - new Date(previousScoreEntry.at).getTime()
+    if (!Number.isFinite(ageMs) || ageMs <= 14 * 24 * 60 * 60 * 1000) {
+      previousScore = previousScoreEntry.score
+      const diff = totalScore - previousScoreEntry.score
+      if (diff !== 0) scoreDelta = diff
+    }
+  }
+
   return {
     username,
     characterName,
@@ -2561,6 +2760,8 @@ export function evaluateCharacterReadiness(input: {
     armoryLastUpdated: snapshot.armoryLastUpdated,
     status,
     normalizedEp: totalScore,
+    scoreDelta,
+    previousScore,
     normalizedWarnTarget: sc.warnMinScore,
     scoreBreakdown,
     epScore,
@@ -2602,9 +2803,15 @@ export function evaluateCharacterReadiness(input: {
     enchants: {
       requiredCount: requiredEnchantCount,
       presentCount: presentEnchantCount,
+      highCount: highEnchantCount,
+      lowCount: lowEnchantCount,
       missingCount: missingEnchantCount,
       missingSlots: missingEnchantSlots,
+      lowSlots: lowEnchantSlots,
     },
+    resistances,
+    professions: snapshot.professions || [],
+    onyxiaAttuned,
     flags,
     quickTip,
     slots,

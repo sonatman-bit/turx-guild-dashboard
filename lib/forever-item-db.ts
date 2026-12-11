@@ -131,6 +131,33 @@ export function parseStaticCombatLine(
     matched = true
   }
 
+  // Resistances: "+8 All Resistances", "+15 Fire Resistance", "Fire Resistance +20"
+  const allResMatch =
+    clean.match(/\+(\d+)\s+all\s+resistances?/i) || clean.match(/all\s+resistances?\s*\+(\d+)/i)
+  if (allResMatch) {
+    const v = Number(allResMatch[1])
+    addStat(target, 'fireRes', v)
+    addStat(target, 'shadowRes', v)
+    addStat(target, 'natureRes', v)
+    addStat(target, 'frostRes', v)
+    addStat(target, 'arcaneRes', v)
+    matched = true
+  }
+  const singleResPatterns: Array<[keyof Omit<GearItemStats, 'schoolSp'>, RegExp, RegExp]> = [
+    ['fireRes', /\+(\d+)\s+fire\s+resistance\b/i, /\bfire\s+resistance\s*\+(\d+)/i],
+    ['shadowRes', /\+(\d+)\s+shadow\s+resistance\b/i, /\bshadow\s+resistance\s*\+(\d+)/i],
+    ['natureRes', /\+(\d+)\s+nature\s+resistance\b/i, /\bnature\s+resistance\s*\+(\d+)/i],
+    ['frostRes', /\+(\d+)\s+frost\s+resistance\b/i, /\bfrost\s+resistance\s*\+(\d+)/i],
+    ['arcaneRes', /\+(\d+)\s+arcane\s+resistance\b/i, /\barcane\s+resistance\s*\+(\d+)/i],
+  ]
+  for (const [key, r1, r2] of singleResPatterns) {
+    const rm = clean.match(r1) || clean.match(r2)
+    if (rm) {
+      addStat(target, key, Number(rm[1]))
+      matched = true
+    }
+  }
+
   // Dual Forever Healer/Caster line:
   // "Increases healing done by up to 135 and damage done by up to 45 for all magical spells and effects."
   const dualHealDmg = clean.match(
@@ -535,6 +562,9 @@ export function parseForeverChangesHtml(itemId: number, html: string): ForeverCa
           text,
         )
       ) {
+        if (/^\+\d+\s+(?:all\s+)?(?:fire|frost|shadow|arcane|nature)?\s*resistance/i.test(text)) {
+          parseStaticCombatLine(text, stats, { isEquipLine: false })
+        }
         tooltipLines.push({ kind: 'plain', text })
       }
     }
@@ -762,6 +792,11 @@ export function enrichArmoryItemWithForeverDb(
     'avoidRating',
     'blockValue',
     'armor',
+    'fireRes',
+    'shadowRes',
+    'natureRes',
+    'frostRes',
+    'arcaneRes',
   ]
 
   for (const key of numericKeys) {

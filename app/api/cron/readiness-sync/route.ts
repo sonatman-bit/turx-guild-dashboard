@@ -1,9 +1,10 @@
 import { NextResponse } from 'next/server'
 import { fetchMissingForeverItemsBatch } from '@/lib/forever-item-db'
 import { CLASS_COLORS, type WowClass } from '@/lib/guild-data'
-import { normalizeRaidReadinessState } from '@/lib/raid-readiness'
+import { evaluateCharacterReadiness, normalizeRaidReadinessState } from '@/lib/raid-readiness'
 import { blobConfigured, loadGuildStore, mutateGuildStore, type StoredAccount } from '@/lib/turx-store'
-import { foreverArmorySlug, loadArmoryReadinessProfilesBatch } from '@/lib/wow-armory'
+import { foreverArmorySlug, foreverArmoryUrl, loadArmoryReadinessProfilesBatch } from '@/lib/wow-armory'
+import { CLASS_SPECS } from '@/lib/wow-specs'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
@@ -12,6 +13,12 @@ type StoredChar = {
   firstName?: string
   lastName?: string
   wowClass?: string
+  spec?: string
+  offSpec?: string
+  level?: number
+  armoryLevel?: number | null
+  onyxiaAttuned?: boolean
+  hasDrakefireAmulet?: boolean
   isMain?: boolean
 }
 
@@ -34,6 +41,10 @@ function resolveScanTarget(account: StoredAccount): {
   firstName: string
   lastName: string
   wowClass: WowClass
+  spec: string
+  offSpec: string | null
+  level: number | null
+  onyxiaAttuned: boolean
   slug: string
 } | null {
   const chars = Array.isArray(account.characters) ? (account.characters as StoredChar[]) : []
@@ -45,11 +56,22 @@ function resolveScanTarget(account: StoredAccount): {
   const firstName = main.firstName.trim()
   const lastName = main.lastName.trim()
   const wowClass: WowClass = isWowClass(main.wowClass) ? main.wowClass : 'Warrior'
+  const spec = (main.spec || '').trim() || CLASS_SPECS[wowClass][0].label
+  const level =
+    typeof main.armoryLevel === 'number' && main.armoryLevel > 0
+      ? main.armoryLevel
+      : typeof main.level === 'number' && main.level > 0
+        ? main.level
+        : null
   return {
     username: account.username,
     firstName,
     lastName,
     wowClass,
+    spec,
+    offSpec: (main.offSpec || '').trim() || null,
+    level,
+    onyxiaAttuned: Boolean(main.onyxiaAttuned || main.hasDrakefireAmulet),
     slug: foreverArmorySlug(firstName, lastName),
   }
 }
@@ -96,19 +118,65 @@ export async function GET(request: Request) {
     let foundCount = 0
     let failedCount = 0
 
+    const targetByUser = new Map(targets.map((t) => [t.username.toLowerCase(), t]))
     await mutateGuildStore((store) => {
       const current = normalizeRaidReadinessState(store.raidReadiness)
+      const nextItemCache =
+        Object.keys(newCachedItems).length > 0
+          ? { ...(current.itemCache || {}), ...newCachedItems }
+          : current.itemCache
+      const nextPrevScores = { ...(current.previousScores || {}) }
+
       for (const [uKey, snap] of scannedMap.entries()) {
         if (snap.found) {
+          const prevSnap = current.snapshots[uKey]
+          const t = targetByUser.get(uKey)
+          if (t && prevSnap && prevSnap.found && prevSnap.slug === t.slug) {
+            const armoryUrl = foreverArmoryUrl(t.firstName, t.lastName)
+            const characterName = `${t.firstName} ${t.lastName}`
+            const oldEval = evaluateCharacterReadiness({
+              username: t.username,
+              characterName,
+              slug: t.slug,
+              armoryUrl,
+              wowClass: t.wowClass,
+              spec: t.spec,
+              offSpec: t.offSpec,
+              level: t.level,
+              onyxiaAttuned: t.onyxiaAttuned,
+              snapshot: prevSnap,
+              config: current.config,
+              itemCache: nextItemCache,
+            })
+            const newEval = evaluateCharacterReadiness({
+              username: t.username,
+              characterName,
+              slug: t.slug,
+              armoryUrl,
+              wowClass: t.wowClass,
+              spec: t.spec,
+              offSpec: t.offSpec,
+              level: t.level,
+              onyxiaAttuned: t.onyxiaAttuned,
+              snapshot: snap,
+              config: current.config,
+              itemCache: nextItemCache,
+            })
+            if (oldEval.normalizedEp > 0 && newEval.normalizedEp !== oldEval.normalizedEp) {
+              nextPrevScores[uKey] = {
+                score: oldEval.normalizedEp,
+                at: prevSnap.scannedAt || nowIso,
+              }
+            }
+          }
           current.snapshots[uKey] = snap
           foundCount += 1
         } else {
           failedCount += 1
         }
       }
-      if (Object.keys(newCachedItems).length > 0) {
-        current.itemCache = { ...(current.itemCache || {}), ...newCachedItems }
-      }
+      current.itemCache = nextItemCache
+      current.previousScores = nextPrevScores
       const validUsers = new Set(store.users.map((u) => u.username.toLowerCase()))
       for (const key of Object.keys(current.snapshots)) {
         if (!validUsers.has(key)) delete current.snapshots[key]

@@ -4,6 +4,7 @@ import {
   Activity,
   AlertTriangle,
   ArrowDown,
+  ArrowLeftRight,
   ArrowUp,
   ArrowUpDown,
   BookOpen,
@@ -14,6 +15,7 @@ import {
   ExternalLink,
   FileSpreadsheet,
   Filter,
+  Flame,
   HelpCircle,
   History,
   Info,
@@ -58,9 +60,11 @@ import { downloadXlsxWorkbook, type XlsxCellValue } from '@/lib/xlsx-export'
 import { useAuth } from '../auth-provider'
 import { useToast } from '../toast'
 import { Badge, GhostButton, GoldButton, Modal, Panel, PanelTitle, SectionHeader, inputClass } from '../ui'
+import { ComparePlayersModal } from '../compare-players-modal'
 import { ReadinessItemTooltipTrigger } from '../readiness-item-tooltip'
 
 type SubTab = 'report' | 'matrix' | 'guide'
+type TableViewMode = 'summary' | 'enchants' | 'readiness'
 type MatrixRoleTab = ReadinessRoleGroup | 'TALENTS' | 'RULES'
 type SortCol = 'player' | 'gear' | 'ep' | 'enchants' | 'flags' | 'status'
 type SortDir = 'asc' | 'desc'
@@ -388,7 +392,10 @@ export function RaidReadinessView({
   const [scanningOneUser, setScanningOneUser] = useState<string | null>(null)
 
   const [subTab, setSubTab] = useState<SubTab>('report')
+  const [tableView, setTableView] = useState<TableViewMode>('summary')
   const [showQuickExplainer, setShowQuickExplainer] = useState(false)
+  const [compareOpen, setCompareOpen] = useState(false)
+  const [compareLeftUser, setCompareLeftUser] = useState<string | null>(null)
 
   // Report Filters
   const [search, setSearch] = useState('')
@@ -1114,6 +1121,287 @@ export function RaidReadinessView({
         )}
       </div>
       <div className="overflow-x-auto">
+        {tableView === 'enchants' ? (
+          <table className="w-full min-w-[820px] border-collapse text-left text-xs">
+            <thead>
+              <tr className="border-b border-border/70 bg-[#06101d] text-[10px] font-bold tracking-wider text-muted-foreground uppercase">
+                <th className="px-4 py-2.5">Oyuncu &amp; Spec</th>
+                {(
+                  [
+                    ['head', 'Kafa'],
+                    ['neck', 'Boyun'],
+                    ['shoulder', 'Omuz'],
+                    ['back', 'Pelerin'],
+                    ['chest', 'Göğüs'],
+                    ['wrist', 'Bilek'],
+                    ['hand', 'El'],
+                    ['leg', 'Bacak'],
+                    ['foot', 'Bot'],
+                    ['weapon', 'Silah'],
+                    ['offhand', 'İkincil'],
+                  ] as const
+                ).map(([sk, sl]) => (
+                  <th key={sk} className="px-1.5 py-2.5 text-center">
+                    {sl}
+                  </th>
+                ))}
+                <th className="px-3 py-2.5 text-right">Puan</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border/40">
+              {rows.length === 0 ? (
+                <tr>
+                  <td colSpan={13} className="px-4 py-8 text-center text-muted-foreground">
+                    {emptyText}
+                  </td>
+                </tr>
+              ) : (
+                rows.map((row) => {
+                  const slotMap = new Map(row.slots.map((s) => [s.slot, s]))
+                  const enchantMatrixKeys = [
+                    'head',
+                    'neck',
+                    'shoulder',
+                    'back',
+                    'chest',
+                    'wrist',
+                    'hand',
+                    'leg',
+                    'foot',
+                    'weapon',
+                    'offhand',
+                  ] as const
+                  return (
+                    <tr
+                      key={row.username}
+                      onClick={() => {
+                        setSelectedUsername(row.username)
+                        setPreviewSpec(null)
+                      }}
+                      className="cursor-pointer bg-[#091626]/60 transition hover:bg-[#0e2238]"
+                    >
+                      <td className="px-4 py-2.5">
+                        <div className="flex items-center gap-2">
+                          <PlayerAvatar
+                            avatarUrl={row.avatarUrl}
+                            wowClass={row.wowClass}
+                            roleGroup={row.roleGroup}
+                            characterName={row.characterName}
+                            sizeClass="size-7 rounded-md"
+                          />
+                          <div className="min-w-0">
+                            <p className="truncate font-bold" style={{ color: CLASS_COLORS[row.wowClass] }}>
+                              {row.characterName}
+                            </p>
+                            <p className="text-[10px] text-muted-foreground">
+                              {row.spec} {row.wowClass}
+                            </p>
+                          </div>
+                        </div>
+                      </td>
+                      {enchantMatrixKeys.map((sk) => {
+                        const s = slotMap.get(sk)
+                        if (row.status === 'UNSCANNED' || !s || !s.item) {
+                          return (
+                            <td key={sk} className="px-1.5 py-2.5 text-center text-muted-foreground/35">
+                              —
+                            </td>
+                          )
+                        }
+                        if (s.hasPermanentEnchant) {
+                          const isLow = s.enchantTier === 'low'
+                          return (
+                            <td key={sk} className="px-1.5 py-2.5 text-center">
+                              <span
+                                title={`${s.slotLabel} (${s.item.name}): ${s.enchantText}${isLow ? ' — Düşük seviye enchant' : ' — Raid seviyesi'}`}
+                                className={cn(
+                                  'inline-flex size-6 items-center justify-center rounded-md border text-[11px] font-bold',
+                                  isLow
+                                    ? 'border-amber-400/50 bg-amber-500/15 text-amber-300'
+                                    : 'border-emerald-500/45 bg-emerald-500/15 text-emerald-300',
+                                )}
+                              >
+                                ✓
+                              </span>
+                            </td>
+                          )
+                        }
+                        if (s.enchantRequired) {
+                          return (
+                            <td key={sk} className="px-1.5 py-2.5 text-center">
+                              <span
+                                title={`${s.slotLabel} (${s.item.name}): Zorunlu enchant eksik`}
+                                className="inline-flex size-6 items-center justify-center rounded-md border border-rose-500/50 bg-rose-500/15 text-[11px] font-bold text-rose-300"
+                              >
+                                ✕
+                              </span>
+                            </td>
+                          )
+                        }
+                        return (
+                          <td key={sk} className="px-1.5 py-2.5 text-center">
+                            <span
+                              title={`${s.slotLabel} (${s.item.name}): Enchant opsiyonel`}
+                              className="text-[11px] text-muted-foreground/45"
+                            >
+                              ·
+                            </span>
+                          </td>
+                        )
+                      })}
+                      <td className="px-3 py-2.5 text-right font-mono font-bold text-gold tabular-nums">
+                        {row.status === 'UNSCANNED' ? '—' : row.normalizedEp}
+                      </td>
+                    </tr>
+                  )
+                })
+              )}
+            </tbody>
+          </table>
+        ) : tableView === 'readiness' ? (
+          <table className="w-full min-w-[780px] border-collapse text-left text-xs">
+            <thead>
+              <tr className="border-b border-border/70 bg-[#06101d] text-[10px] font-bold tracking-wider text-muted-foreground uppercase">
+                <th className="px-4 py-2.5">Oyuncu &amp; Spec</th>
+                <th className="px-3 py-2.5 text-center">Ort. iLvL</th>
+                <th className="px-3 py-2.5 text-center">Onyxia</th>
+                <th className="px-3 py-2.5 text-center">Fire Res</th>
+                <th className="px-3 py-2.5 text-center">Shadow / Nature</th>
+                <th className="px-3 py-2.5">Meslekler</th>
+                <th className="px-3 py-2.5 text-center">Enchant (🟢/🟡/🔴)</th>
+                <th className="px-3 py-2.5 text-right">Hazırlık Puanı</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border/40">
+              {rows.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="px-4 py-8 text-center text-muted-foreground">
+                    {emptyText}
+                  </td>
+                </tr>
+              ) : (
+                rows.map((row) => {
+                  const fire = row.resistances?.fire ?? 0
+                  const shadow = row.resistances?.shadow ?? 0
+                  const nature = row.resistances?.nature ?? 0
+                  return (
+                    <tr
+                      key={row.username}
+                      onClick={() => {
+                        setSelectedUsername(row.username)
+                        setPreviewSpec(null)
+                      }}
+                      className="cursor-pointer bg-[#091626]/60 transition hover:bg-[#0e2238]"
+                    >
+                      <td className="px-4 py-2.5">
+                        <div className="flex items-center gap-2">
+                          <PlayerAvatar
+                            avatarUrl={row.avatarUrl}
+                            wowClass={row.wowClass}
+                            roleGroup={row.roleGroup}
+                            characterName={row.characterName}
+                            sizeClass="size-7 rounded-md"
+                          />
+                          <div className="min-w-0">
+                            <p className="truncate font-bold" style={{ color: CLASS_COLORS[row.wowClass] }}>
+                              {row.characterName}{' '}
+                              {row.level !== null && (
+                                <span className="text-[10px] font-normal text-muted-foreground">Lv{row.level}</span>
+                              )}
+                            </p>
+                            <p className="text-[10px] text-muted-foreground">
+                              {row.spec} {row.wowClass}
+                            </p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-3 py-2.5 text-center font-mono font-bold text-foreground tabular-nums">
+                        {row.avgItemLevel ?? row.avgReqLevel ?? '—'}
+                      </td>
+                      <td className="px-3 py-2.5 text-center">
+                        {row.onyxiaAttuned ? (
+                          <span className="inline-flex items-center gap-1 rounded border border-emerald-500/40 bg-emerald-500/12 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+                            ✓ Hazır
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 rounded border border-border/60 bg-white/5 px-2 py-0.5 text-[10px] text-muted-foreground">
+                            —
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-3 py-2.5 text-center">
+                        <span
+                          className={cn(
+                            'inline-flex items-center gap-1 font-mono font-bold tabular-nums',
+                            fire >= 50 ? 'text-orange-300' : fire > 0 ? 'text-amber-200/80' : 'text-muted-foreground/50',
+                          )}
+                        >
+                          <Flame className="size-3 text-orange-400/80" />
+                          {fire}
+                        </span>
+                      </td>
+                      <td className="px-3 py-2.5 text-center font-mono text-[11px] text-muted-foreground tabular-nums">
+                        <span className={shadow > 0 ? 'text-purple-300' : ''}>{shadow}</span>
+                        {' / '}
+                        <span className={nature > 0 ? 'text-emerald-300' : ''}>{nature}</span>
+                      </td>
+                      <td className="px-3 py-2.5">
+                        {row.professions && row.professions.length > 0 ? (
+                          <div className="flex flex-wrap gap-1">
+                            {row.professions.map((p) => {
+                              const maxed = p.skill >= 300
+                              return (
+                                <span
+                                  key={p.name}
+                                  className={cn(
+                                    'rounded border px-1.5 py-0.5 text-[10px] font-medium',
+                                    maxed
+                                      ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300'
+                                      : 'border-border/60 bg-[#071422] text-muted-foreground',
+                                  )}
+                                >
+                                  {p.name} <strong className="font-mono">{p.skill}</strong>
+                                </span>
+                              )
+                            })}
+                          </div>
+                        ) : (
+                          <span className="text-[10px] text-muted-foreground/50">Tarama sonrası görünür</span>
+                        )}
+                      </td>
+                      <td className="px-3 py-2.5 text-center font-mono text-[11px] tabular-nums">
+                        {row.status === 'UNSCANNED' ? (
+                          <span className="text-muted-foreground/50">—</span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5">
+                            <span className="text-emerald-300">{row.enchants.highCount ?? row.enchants.presentCount}🟢</span>
+                            <span className="text-amber-300">{row.enchants.lowCount ?? 0}🟡</span>
+                            <span className="text-rose-300">{row.enchants.missingCount}🔴</span>
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-3 py-2.5 text-right font-mono font-bold text-gold tabular-nums">
+                        {row.status === 'UNSCANNED' ? '—' : row.normalizedEp}
+                        {row.scoreDelta ? (
+                          <span
+                            className={cn(
+                              'ml-1.5 rounded px-1 py-0.5 text-[9.5px] font-bold',
+                              row.scoreDelta > 0
+                                ? 'bg-emerald-500/15 text-emerald-300'
+                                : 'bg-rose-500/15 text-rose-300',
+                            )}
+                          >
+                            {row.scoreDelta > 0 ? `+${row.scoreDelta}` : row.scoreDelta}
+                          </span>
+                        ) : null}
+                      </td>
+                    </tr>
+                  )
+                })
+              )}
+            </tbody>
+          </table>
+        ) : (
         <table className="w-full min-w-[740px] border-collapse text-left text-xs">
           <thead>
             <tr className="border-b border-border/70 bg-[#06101d] text-[10px] font-bold tracking-wider text-muted-foreground uppercase">
@@ -1284,18 +1572,33 @@ export function RaidReadinessView({
                           title={`Ekipman: ${sb.gearScore}/${sb.gearMax} (Ham EP ${row.epScore}/${row.epReadyTarget}) · Cap/Rol: ${sb.capScore}/${sb.capMax} (${sb.capDetail}) · Enchant: ${sb.enchantScore}/${sb.enchantMax}`}
                         >
                           <div className="flex items-baseline justify-between gap-1">
-                            <span
-                              className={cn(
-                                'font-mono text-sm font-bold tabular-nums',
-                                row.normalizedEp >= readyMin
-                                  ? 'text-emerald-300'
-                                  : row.normalizedEp >= warnMin
-                                    ? 'text-gold'
-                                    : 'text-rose-400',
-                              )}
-                            >
-                              {row.normalizedEp.toLocaleString('tr-TR')}
-                            </span>
+                            <div className="flex items-baseline gap-1">
+                              <span
+                                className={cn(
+                                  'font-mono text-sm font-bold tabular-nums',
+                                  row.normalizedEp >= readyMin
+                                    ? 'text-emerald-300'
+                                    : row.normalizedEp >= warnMin
+                                      ? 'text-gold'
+                                      : 'text-rose-400',
+                                )}
+                              >
+                                {row.normalizedEp.toLocaleString('tr-TR')}
+                              </span>
+                              {row.scoreDelta ? (
+                                <span
+                                  title={`Önceki tarama: ${row.previousScore} → Şimdi: ${row.normalizedEp}`}
+                                  className={cn(
+                                    'rounded px-1 py-0.5 font-mono text-[9.5px] font-bold leading-none tabular-nums',
+                                    row.scoreDelta > 0
+                                      ? 'bg-emerald-500/15 text-emerald-300'
+                                      : 'bg-rose-500/15 text-rose-300',
+                                  )}
+                                >
+                                  {row.scoreDelta > 0 ? `+${row.scoreDelta}` : row.scoreDelta}
+                                </span>
+                              ) : null}
+                            </div>
                             <span className="text-[10px] text-muted-foreground">
                               /{totalMax.toLocaleString('tr-TR')}
                             </span>
@@ -1322,29 +1625,49 @@ export function RaidReadinessView({
                       )}
                     </td>
 
-                    {/* Missing Enchants (Count Only) */}
+                    {/* Missing Enchants (Count + Low-rank indicator) */}
                     <td className="px-3 py-3 text-center">
                       {row.status === 'UNSCANNED' ? (
                         <span className="text-muted-foreground/50">—</span>
                       ) : row.enchants.missingCount === 0 ? (
-                        <span
-                          title="Tüm zorunlu enchant'lar tamam"
-                          className="inline-flex items-center gap-1 rounded-md border border-emerald-500/35 bg-emerald-500/10 px-2 py-0.5 font-mono text-[11px] font-bold text-emerald-300"
-                        >
-                          <CheckCircle2 className="size-3" /> 0
-                        </span>
-                      ) : (
-                        <span
-                          title={`Eksik: ${row.enchants.missingSlots.map((m) => m.label).join(', ')} — Detay için tıklayın`}
-                          className={cn(
-                            'inline-flex min-w-[34px] items-center justify-center rounded-md border px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums',
-                            row.enchants.missingCount >= 3
-                              ? 'border-rose-500/45 bg-rose-500/12 text-rose-300'
-                              : 'border-amber-500/45 bg-amber-500/12 text-amber-300',
+                        <div className="inline-flex items-center gap-1">
+                          <span
+                            title="Tüm zorunlu enchant'lar tamam"
+                            className="inline-flex items-center gap-1 rounded-md border border-emerald-500/35 bg-emerald-500/10 px-2 py-0.5 font-mono text-[11px] font-bold text-emerald-300"
+                          >
+                            <CheckCircle2 className="size-3" /> 0
+                          </span>
+                          {(row.enchants.lowCount ?? 0) > 0 && (
+                            <span
+                              title={`Düşük seviye enchant: ${(row.enchants.lowSlots || []).map((l) => `${l.label} (${l.enchantText})`).join(', ')}`}
+                              className="rounded border border-amber-400/45 bg-amber-500/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-300"
+                            >
+                              {row.enchants.lowCount}🟡
+                            </span>
                           )}
-                        >
-                          {row.enchants.missingCount}
-                        </span>
+                        </div>
+                      ) : (
+                        <div className="inline-flex items-center gap-1">
+                          <span
+                            title={`Eksik: ${row.enchants.missingSlots.map((m) => m.label).join(', ')} — Detay için tıklayın`}
+                            className={cn(
+                              'inline-flex min-w-[34px] items-center justify-center rounded-md border px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums',
+                              row.enchants.missingCount >= 3
+                                ? 'border-rose-500/45 bg-rose-500/12 text-rose-300'
+                                : 'border-amber-500/45 bg-amber-500/12 text-amber-300',
+                            )}
+                          >
+                            {row.enchants.missingCount}
+                          </span>
+                          {(row.enchants.lowCount ?? 0) > 0 && (
+                            <span
+                              title={`Düşük seviye enchant: ${(row.enchants.lowSlots || []).map((l) => `${l.label} (${l.enchantText})`).join(', ')}`}
+                              className="rounded border border-amber-400/45 bg-amber-500/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-300"
+                            >
+                              {row.enchants.lowCount}🟡
+                            </span>
+                          )}
+                        </div>
                       )}
                     </td>
 
@@ -1419,6 +1742,7 @@ export function RaidReadinessView({
             )}
           </tbody>
         </table>
+        )}
       </div>
     </Panel>
   )
@@ -1443,6 +1767,18 @@ export function RaidReadinessView({
               <strong className="text-foreground">{formatRelativeTime(data.lastFullScanAt)}</strong>
               {data.lastFullScanBy ? ` (${data.lastFullScanBy})` : ''}
             </span>
+            <GhostButton
+              onClick={() => {
+                setCompareLeftUser(null)
+                setCompareOpen(true)
+              }}
+              disabled={summary.scannedCount < 2}
+              className="border-cyan-500/40 bg-cyan-500/10 text-xs text-cyan-200 hover:border-cyan-400/70 hover:bg-cyan-500/20"
+              title="İki oyuncunun 17 ekipman slotunu, enchantlarını ve puanını yan yana kıyasla"
+            >
+              <ArrowLeftRight className="size-3.5" />
+              Oyuncu Kıyasla
+            </GhostButton>
             <GhostButton
               onClick={handleExportExcel}
               disabled={filteredRows.length === 0}
@@ -1759,6 +2095,32 @@ export function RaidReadinessView({
                 ))}
               </div>
 
+              {/* Table View Switcher (Özet | Enchant Matrisi | Hazırlık & Dirençler) */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    ['summary', 'Özet Tablo'],
+                    ['enchants', 'Enchant Matrisi'],
+                    ['readiness', 'Hazırlık & Dirençler'],
+                  ] as const
+                ).map(([vKey, vLabel]) => (
+                  <button
+                    key={vKey}
+                    type="button"
+                    onClick={() => setTableView(vKey)}
+                    className={cn(
+                      'cursor-pointer rounded-md border px-2.5 py-1 text-[11px] font-semibold transition',
+                      tableView === vKey
+                        ? 'border-cyan-400/65 bg-cyan-500/20 text-cyan-200'
+                        : 'border-border/60 bg-[#071422] text-muted-foreground hover:text-foreground',
+                    )}
+                  >
+                    {vLabel}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-border/40 pt-2.5">
               {/* Status Filter Pills */}
               <div className="flex flex-wrap items-center gap-1.5">
                 {(['ALL', 'READY', 'WARNING', 'NOT_READY', 'UNSCANNED'] as const).map((st) => (
@@ -2948,6 +3310,21 @@ export function RaidReadinessView({
                   ))}
                 </select>
 
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = displayedDetailRow.username
+                    setSelectedUsername(null)
+                    setPreviewSpec(null)
+                    setCompareLeftUser(target)
+                    setCompareOpen(true)
+                  }}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-cyan-500/40 bg-cyan-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-cyan-200 transition hover:border-cyan-400/70 hover:bg-cyan-500/20"
+                  title="Bu oyuncuyu başka bir lonca üyesiyle yan yana kıyasla"
+                >
+                  <ArrowLeftRight className="size-3" /> Kıyasla
+                </button>
+
                 <a
                   href={displayedDetailRow.armoryUrl}
                   target="_blank"
@@ -3249,7 +3626,16 @@ export function RaidReadinessView({
                           {slot.item && (
                             <div className="mt-0.5 text-[10px]">
                               {slot.hasPermanentEnchant ? (
-                                <span className="text-emerald-300">✓ {slot.enchantText}</span>
+                                slot.enchantTier === 'low' ? (
+                                  <span
+                                    title="Düşük seviye enchant (%65 kredi) — Raid seviyesi enchant ile tam puan alınır"
+                                    className="font-medium text-amber-300"
+                                  >
+                                    🟡 {slot.enchantText} (Düşük seviye)
+                                  </span>
+                                ) : (
+                                  <span className="text-emerald-300">✓ {slot.enchantText}</span>
+                                )
                               ) : slot.enchantRequired ? (
                                 <span className="inline-flex items-center gap-1 font-semibold text-amber-300">
                                   <XCircle className="size-3" /> Zorunlu Enchant Eksik
@@ -3282,6 +3668,13 @@ export function RaidReadinessView({
           </div>
         )}
       </Modal>
+
+      <ComparePlayersModal
+        open={compareOpen}
+        onClose={() => setCompareOpen(false)}
+        rows={data.rows}
+        initialLeftUsername={compareLeftUser}
+      />
     </div>
   )
 }

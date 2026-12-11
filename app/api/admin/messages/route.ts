@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { sessionFromRequest } from '@/lib/auth-email'
-import { canAccessAdminPanel } from '@/lib/turx-identity'
+import { canAccessAdminPanel, normalizeGuildRank } from '@/lib/turx-identity'
 import {
   blobConfigured,
   deleteMessageById,
@@ -40,8 +40,9 @@ export async function GET(request: Request) {
       // Find targeted users
       let targetUsers = store.users
       if (msg.targetType === 'RANK' && msg.targetRank) {
+        const normalizedTargetRank = normalizeGuildRank(msg.targetRank)
         targetUsers = store.users.filter(
-          (u) => resolveUserRole(u).toLowerCase() === msg.targetRank?.toLowerCase(),
+          (u) => normalizeGuildRank(resolveUserRole(u)) === normalizedTargetRank,
         )
       } else if (msg.targetType === 'USER' && msg.targetUsername) {
         targetUsers = store.users.filter(

@@ -24,8 +24,14 @@ import {
   type OnboardingProfile,
 } from '@/lib/profile-gate'
 import { sanitizeStaffInterests } from '@/lib/staff-roles'
-import { isGuildMasterEmail, normalizeGuildRank, type GuildRank } from '@/lib/turx-identity'
-import { blobConfigured, loadGuildStore, mutateGuildStore, resolveUserRole } from '@/lib/turx-store'
+import { isGuildMasterEmail, isGuildMasterRole, normalizeGuildRank, type GuildRank } from '@/lib/turx-identity'
+import {
+  blobConfigured,
+  loadGuildStore,
+  mutateGuildStore,
+  promoteAccountIfArmoryVerified,
+  resolveUserRole,
+} from '@/lib/turx-store'
 
 export const dynamic = 'force-dynamic'
 
@@ -232,9 +238,16 @@ export async function PUT(request: Request) {
       )
       if (!target) throw new Error('NOT_FOUND')
 
-      const isTargetGm = isGuildMasterEmail(target.email) || resolveUserRole(target) === 'Guild Master'
-      if (!isTargetGm && body.role && body.role !== 'Guild Master') {
-        target.role = normalizeGuildRank(body.role)
+      const currentRole = resolveUserRole(target)
+      const isTargetGm = isGuildMasterEmail(target.email) || isGuildMasterRole(currentRole, target.email)
+      let manuallyChangedRole = false
+      if (!isTargetGm && body.role && !isGuildMasterRole(body.role)) {
+        const nextRole = normalizeGuildRank(body.role)
+        if (nextRole !== currentRole) {
+          target.role = nextRole
+          target.siteRankManual = true
+          manuallyChangedRole = true
+        }
       }
       if (!isTargetGm && nextAccountEmail) {
         target.email = nextAccountEmail
@@ -281,6 +294,9 @@ export async function PUT(request: Request) {
         profile as unknown as OnboardingProfile,
         finalCharacters,
       )
+      if (!manuallyChangedRole) {
+        promoteAccountIfArmoryVerified(target)
+      }
 
       const main =
         (finalCharacters as Array<{ firstName?: string; lastName?: string; wowClass?: string; spec?: string; isMain?: boolean }>).find(

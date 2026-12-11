@@ -4,6 +4,7 @@ import { isGuildMasterEmail } from '@/lib/turx-identity'
 import {
   loadGuildStore,
   mutateGuildStore,
+  promoteAccountIfArmoryVerified,
   resolveUserRole,
   type StoredAccount,
   type StoredArmoryAuditState,
@@ -316,6 +317,7 @@ export async function runAndPersistArmoryAudit(source: 'cron' | 'manual') {
           }
           return c
         })
+        promoteAccountIfArmoryVerified(account, nowIso)
       }
     }
   })

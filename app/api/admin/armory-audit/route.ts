@@ -146,7 +146,7 @@ export async function POST(request: Request) {
           if (isGuildMasterEmail(target.email) || targetRole === 'Guild Master') {
             throw new Error('CANNOT_KICK_GM')
           }
-          if ((targetRole === 'Görevli' || targetRole === 'Officer') && !isCallerGm) {
+          if (targetRole === 'Görevli' && !isCallerGm) {
             throw new Error('OFFICER_KICK_REQUIRES_GM')
           }
         }

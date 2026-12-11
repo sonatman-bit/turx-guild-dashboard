@@ -3,13 +3,12 @@
 import {
   Check,
   ChevronDown,
+  Clock,
   Crown,
   Eye,
   Lock,
   RotateCcw,
   Shield,
-  Swords,
-  User,
   Users,
   UserX,
 } from 'lucide-react'
@@ -29,7 +28,7 @@ type PreviewOption = {
 const PREVIEW_OPTIONS: PreviewOption[] = [
   {
     id: null,
-    label: 'Gerçek Hesabım (Guild Master)',
+    label: 'Gerçek Hesabım (GM)',
     shortLabel: 'GM',
     description: 'Varsayılan tam yetkili GM görünümü',
     badgeClass: 'border-gold/55 bg-gold/15 text-gold',
@@ -37,50 +36,34 @@ const PREVIEW_OPTIONS: PreviewOption[] = [
   },
   {
     id: 'Görevli',
-    label: 'Görevli (Officer)',
+    label: 'Görevli',
     shortLabel: 'Görevli',
-    description: 'Yönetim paneli ve subay araçları açık, GM ayarları gizli',
+    description: 'Yönetim paneli ve görevli araçları açık, GM ayarları gizli',
     badgeClass: 'border-neon/50 bg-neon/15 text-neon',
     icon: Shield,
-  },
-  {
-    id: 'Raider',
-    label: 'Raider',
-    shortLabel: 'Raider',
-    description: 'Onaylı üye görünümü — yalnızca canlı üye modülleri',
-    badgeClass: 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300',
-    icon: Swords,
   },
   {
     id: 'Turx',
     label: 'Turx',
     shortLabel: 'Turx',
-    description: 'Standart lonca üyesi görünümü',
+    description: 'Armory doğrulaması tamamlanmış onaylı lonca üyesi görünümü',
     badgeClass: 'border-sky-400/50 bg-sky-500/15 text-sky-300',
     icon: Users,
   },
   {
-    id: 'Alt',
-    label: 'Alt',
-    shortLabel: 'Alt',
-    description: 'Alt rütbesi üye görünümü',
-    badgeClass: 'border-purple-400/50 bg-purple-500/15 text-purple-300',
-    icon: User,
-  },
-  {
-    id: 'Sosyal',
-    label: 'Sosyal',
-    shortLabel: 'Sosyal',
-    description: 'Sosyal rütbesi üye görünümü',
-    badgeClass: 'border-slate-500/50 bg-slate-500/15 text-slate-300',
-    icon: User,
+    id: 'OnGoing',
+    label: 'OnGoing',
+    shortLabel: 'OnGoing',
+    description: 'Yeni kayıt — WoW Armory TURX doğrulaması bekleyen kullanıcı',
+    badgeClass: 'border-amber-400/55 bg-amber-500/15 text-amber-300',
+    icon: Clock,
   },
   {
     id: 'guest',
     label: 'Ziyaretçi (Giriş Yapmamış)',
     shortLabel: 'Ziyaretçi',
     description: 'Hesapsız dış ziyaretçi görünümü (Üye alanı kapalı)',
-    badgeClass: 'border-amber-400/55 bg-amber-500/15 text-amber-200',
+    badgeClass: 'border-slate-500/50 bg-slate-500/15 text-slate-300',
     icon: UserX,
   },
 ]
@@ -372,11 +355,9 @@ export function RankPreviewBanner() {
             }}
             className="h-8 cursor-pointer rounded-lg border border-border bg-[#0b1b2e] px-2.5 text-xs font-semibold text-foreground outline-none transition hover:border-gold/50 focus:border-amber-400"
           >
-            <option value="Görevli">Görevli (Officer)</option>
-            <option value="Raider">Raider</option>
+            <option value="Görevli">Görevli</option>
             <option value="Turx">Turx</option>
-            <option value="Alt">Alt</option>
-            <option value="Sosyal">Sosyal</option>
+            <option value="OnGoing">OnGoing</option>
             <option value="guest">Ziyaretçi (Girişsiz)</option>
             <option value="real-gm">Gerçek Hesabım (GM)</option>
           </select>

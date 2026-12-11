@@ -17,7 +17,13 @@ import {
   type OnboardingProfile,
 } from '@/lib/profile-gate'
 import { sanitizeStaffInterests } from '@/lib/staff-roles'
-import { blobConfigured, loadGuildStore, mutateGuildStore } from '@/lib/turx-store'
+import {
+  blobConfigured,
+  loadGuildStore,
+  mutateGuildStore,
+  promoteAccountIfArmoryVerified,
+  resolveUserRole,
+} from '@/lib/turx-store'
 import type { ArmoryVerificationResult } from '@/lib/wow-armory'
 import { roleForWowSpec } from '@/lib/wow-specs'
 
@@ -41,6 +47,7 @@ export async function GET(request: Request) {
     if (!found) return json({ error: 'Hesap bulunamadı.' }, 404)
 
     let characters = (found.characters || []) as OnboardingCharacter[]
+    let resolvedRole = resolveUserRole(found)
     const mainChar = characters.find((c) => c.isMain && c.firstName?.trim() && c.lastName?.trim())
     if (mainChar && mainChar.armoryVerified !== true) {
       const synced = await syncMainCharacterArmory(characters, characters)
@@ -50,6 +57,20 @@ export async function GET(request: Request) {
           const target = s.users.find((u) => u.username.toLowerCase() === session.username.toLowerCase())
           if (target) {
             target.characters = synced.characters
+            promoteAccountIfArmoryVerified(target)
+            resolvedRole = resolveUserRole(target)
+          }
+        }).catch(() => undefined)
+      }
+    } else if (resolvedRole === 'OnGoing' && !found.siteRankManual) {
+      const promoted = promoteAccountIfArmoryVerified(found)
+      if (promoted) {
+        resolvedRole = resolveUserRole(found)
+        await mutateGuildStore((s) => {
+          const target = s.users.find((u) => u.username.toLowerCase() === session.username.toLowerCase())
+          if (target) {
+            promoteAccountIfArmoryVerified(target)
+            resolvedRole = resolveUserRole(target)
           }
         }).catch(() => undefined)
       }
@@ -95,6 +116,7 @@ export async function GET(request: Request) {
       oauth: oauthConfigured(),
       staffInterests: sanitizeStaffInterests(found.staffInterests),
       profileComplete: hasRequiredOnboarding(profile, characters),
+      role: resolvedRole,
     })
   } catch (err) {
     console.error('profile GET', err)
@@ -229,6 +251,7 @@ export async function PUT(request: Request) {
       }
     }
 
+    let updatedRole = resolveUserRole(currentUser)
     await mutateGuildStore((store) => {
       const found = store.users.find((item) => item.username.toLowerCase() === session.username.toLowerCase())
       if (!found) throw new Error('NOT_FOUND')
@@ -286,6 +309,8 @@ export async function PUT(request: Request) {
       found.characters = verifiedCharacters
       found.staffInterests = staffInterests
       found.onboardingComplete = profileComplete
+      promoteAccountIfArmoryVerified(found)
+      updatedRole = resolveUserRole(found)
     })
 
     const profileComplete = hasRequiredOnboarding(
@@ -298,6 +323,7 @@ export async function PUT(request: Request) {
       profileComplete,
       characters: verifiedCharacters,
       armoryResult,
+      role: updatedRole,
     })
   } catch (err) {
     if (err instanceof Error && err.message === 'NOT_FOUND') {

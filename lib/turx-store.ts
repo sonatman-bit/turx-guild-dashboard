@@ -35,8 +35,16 @@ import {
   normalizeStoredAttuneSnapshot,
   type StoredAttuneSnapshot,
 } from '@/lib/attune-sync'
+import { hasVerifiedTurxMain, type OnboardingCharacter } from '@/lib/profile-gate'
 import { normalizeSiteCopy } from '@/lib/site-copy'
-import { GM_EMAIL, isGuildMasterEmail, isGuildMasterRole, type GuildRank } from '@/lib/turx-identity'
+import {
+  GM_EMAIL,
+  isGuildMasterEmail,
+  isGuildMasterRole,
+  normalizeGuildRank,
+  type GuildRank,
+  type SiteUserRank,
+} from '@/lib/turx-identity'
 
 export type StoredAccount = {
   username: string
@@ -49,6 +57,10 @@ export type StoredAccount = {
   onboardingComplete?: boolean
   staffInterests?: string[]
   links?: AccountLinks
+  /** Set when GM or Officer explicitly assigns a site rank from Admin panel. */
+  siteRankManual?: boolean
+  /** ISO timestamp when this account was auto-promoted from OnGoing -> Turx upon WoW Armory verification. */
+  armoryPromotedAt?: string
 }
 
 export type StoredApplication = {
@@ -560,10 +572,14 @@ function normalizeStore(data: Partial<GuildStore> | null | undefined): GuildStor
             : ch,
         )
       : user.characters
-    return {
+    const normalizedAccount = {
       ...user,
       profile,
       characters,
+    }
+    return {
+      ...normalizedAccount,
+      role: resolveUserRole(normalizedAccount),
     }
   })
   const armoryAudit =
@@ -685,21 +701,71 @@ function cloneStore(store: GuildStore): GuildStore {
   return structuredClone(store)
 }
 
-export function resolveUserRole(account: { email: string; role?: GuildRank }): GuildRank {
+export function resolveUserRole(account: {
+  email: string
+  role?: GuildRank
+  characters?: unknown[]
+  onboardingComplete?: boolean
+  siteRankManual?: boolean
+  armoryPromotedAt?: string
+}): SiteUserRank {
   if (isGuildMasterEmail(account.email)) return 'Guild Master'
-  const r = account.role as string | undefined
-  if (r === 'Görevli' || r === 'Officer') return 'Görevli'
-  if (r === 'Raider') return 'Raider'
-  if (r === 'Alt') return 'Alt'
-  if (r === 'Sosyal' || r === 'Newbie' || r === 'Social') return 'Sosyal'
-  if (r === 'Turx' || r === 'Member' || r === 'Raid Leader') return 'Turx'
-  return 'Turx'
+  const r = (account.role as string | undefined)?.trim()
+  const lower = (r || '').toLowerCase()
+  if (r === 'Guild Master' || lower === 'gm') return 'Guild Master'
+  if (r === 'Görevli' || lower === 'officer' || lower === 'görevli') return 'Görevli'
+  if (lower === 'ongoing') return 'OnGoing'
+
+  const hasCharsArray = Array.isArray(account.characters)
+  const verifiedTurx = hasCharsArray && hasVerifiedTurxMain(account.characters as OnboardingCharacter[])
+
+  if (r === 'Turx') {
+    if (
+      hasCharsArray &&
+      !account.siteRankManual &&
+      !account.armoryPromotedAt &&
+      account.onboardingComplete !== true &&
+      !verifiedTurx
+    ) {
+      return 'OnGoing'
+    }
+    return 'Turx'
+  }
+
+  // Legacy values (Raider, Alt, Sosyal, Member, Raid Leader, undefined):
+  // verified TURX accounts normalize to 'Turx', unverified accounts normalize to 'OnGoing'.
+  if (hasCharsArray) {
+    return verifiedTurx || account.onboardingComplete === true ? 'Turx' : 'OnGoing'
+  }
+  return r ? normalizeGuildRank(r) : 'OnGoing'
 }
 
-export function roleForEmail(email: string, currentRole?: GuildRank): GuildRank {
+export function roleForEmail(email: string, currentRole?: GuildRank): SiteUserRank {
   if (isGuildMasterEmail(email)) return 'Guild Master'
-  if (currentRole && currentRole !== 'Guild Master') return resolveUserRole({ email, role: currentRole })
-  return 'Turx'
+  if (currentRole && currentRole !== 'Guild Master' && currentRole !== 'GM') {
+    return resolveUserRole({ email, role: currentRole })
+  }
+  return 'OnGoing'
+}
+
+/**
+ * Automatically promotes an OnGoing user to 'Turx' once their Main character is verified
+ * as a TURX guild member on WoW Forever Armory.
+ * Never touches GM or Görevli accounts, and never auto-demotes existing Turx users.
+ */
+export function promoteAccountIfArmoryVerified(
+  account: StoredAccount,
+  nowIso: string = new Date().toISOString(),
+): boolean {
+  if (isGuildMasterEmail(account.email)) return false
+  const chars = Array.isArray(account.characters) ? (account.characters as OnboardingCharacter[]) : []
+  if (!hasVerifiedTurxMain(chars)) return false
+  const currentRole = resolveUserRole(account)
+  if (currentRole !== 'OnGoing') return false
+  if (account.siteRankManual) return false
+  account.role = 'Turx'
+  account.armoryPromotedAt = nowIso
+  return true
 }
 
 export function publicAccount(account: StoredAccount) {
@@ -1578,11 +1644,11 @@ export function getUserVisibleMessages(
     if (msg.targetType === 'RANK') {
       if (msg.senderUsername.trim().toLowerCase() === normUser) return true
       if (!msg.targetRank) return true
-      const targetRank = msg.targetRank.toLowerCase()
-      const userRank = rawRole.toLowerCase()
+      const normalizedTarget = normalizeGuildRank(msg.targetRank)
+      const normalizedUser = normalizeGuildRank(rawRole)
       // Officers and Guild Masters can see everything
-      if (userRank === 'guild master' || userRank === 'görevli' || userRank === 'officer') return true
-      return targetRank === userRank
+      if (normalizedUser === 'Guild Master' || normalizedUser === 'Görevli') return true
+      return normalizedTarget === normalizedUser
     }
     return true
   })

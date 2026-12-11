@@ -121,6 +121,7 @@ export function fallbackColorForSiteRank(siteRank?: string | null): ArmoryRankCo
   if (r === 'raider' || r === 'raid leader') return 'emerald'
   if (r === 'turx') return 'azure'
   if (r === 'alt') return 'violet'
+  if (r === 'ongoing') return 'amber'
   return 'silver'
 }
 
@@ -148,10 +149,17 @@ export function resolveArmoryDisplayRank(
     }
   }
 
-  const cleanFallback = (fallbackSiteRank || 'Turx').trim() || 'Turx'
+  const cleanFallback = (fallbackSiteRank || 'OnGoing').trim() || 'OnGoing'
+  const lowerFallback = cleanFallback.toLowerCase()
+  const label =
+    cleanFallback === 'Guild Master' || lowerFallback === 'gm'
+      ? 'GM'
+      : lowerFallback === 'ongoing'
+        ? 'OnGoing'
+        : cleanFallback
   return {
-    label: cleanFallback === 'Guild Master' ? 'GM' : cleanFallback,
-    color: fallbackColorForSiteRank(cleanFallback),
+    label,
+    color: fallbackColorForSiteRank(label),
     armoryRankId: null,
     source: 'site',
   }

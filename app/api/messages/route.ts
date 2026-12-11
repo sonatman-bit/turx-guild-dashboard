@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { sendGuildBroadcastNotificationEmails, sessionFromRequest } from '@/lib/auth-email'
-import { canAccessAdminPanel } from '@/lib/turx-identity'
+import { canAccessAdminPanel, normalizeGuildRank } from '@/lib/turx-identity'
 import {
   blobConfigured,
   getUserVisibleMessages,
@@ -141,8 +141,9 @@ export async function POST(request: Request) {
           characterName: resolveUserCharacterName(u),
         }))
       } else if (targetType === 'RANK' && targetRank) {
+        const normalizedTargetRank = normalizeGuildRank(targetRank)
         targetRecipients = store.users
-          .filter((u) => resolveUserRole(u).toLowerCase() === targetRank.toLowerCase())
+          .filter((u) => normalizeGuildRank(resolveUserRole(u)) === normalizedTargetRank)
           .map((u) => ({
             email: u.email,
             username: u.username,

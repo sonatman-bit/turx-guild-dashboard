@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { resolveArmoryDisplayRank } from '@/lib/armory-ranks'
+import { normalizeArmoryRankMappings, resolveArmoryDisplayRank } from '@/lib/armory-ranks'
 import { sessionFromRequest } from '@/lib/auth-email'
 import { CLASS_COLORS, type WowClass } from '@/lib/guild-data'
 import { isGuildMasterEmail } from '@/lib/turx-identity'
@@ -95,7 +95,7 @@ export async function GET(request: Request) {
     if (!blobConfigured()) {
       return summaryOnly
         ? NextResponse.json({ summary: buildPublicSummary([]) })
-        : NextResponse.json({ members: [] })
+        : NextResponse.json({ members: [], armoryRankMappings: normalizeArmoryRankMappings([]) })
     }
 
     const store = await loadGuildStore()
@@ -252,7 +252,12 @@ export async function GET(request: Request) {
               : typeof character.armoryRankId === 'number'
                 ? character.armoryRankId
                 : null
-          const fallbackRank = character.isMain ? pub.role : 'Alt'
+          const fallbackRank =
+            pub.role === 'OnGoing'
+              ? 'OnGoing'
+              : character.isMain
+                ? pub.role
+                : 'Alt'
           const resolvedRank = resolveArmoryDisplayRank(rawRankId, store.armoryRankMappings, fallbackRank)
           return {
             ...character,
@@ -267,7 +272,10 @@ export async function GET(request: Request) {
     })
 
     return NextResponse.json(
-      { members },
+      {
+        members,
+        armoryRankMappings: normalizeArmoryRankMappings(store.armoryRankMappings),
+      },
       { headers: { 'Cache-Control': 'no-store' } },
     )
   } catch (err) {

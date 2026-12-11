@@ -1,17 +1,23 @@
 export type GuildRank =
   | 'Guild Master'
+  | 'GM'
   | 'Görevli'
   | 'Turx'
-  | 'Alt'
-  | 'Sosyal'
-  // Legacy aliases for backward compatibility:
+  | 'OnGoing'
+  // Legacy aliases for backward compatibility (in-game ranks stay on character armoryRankMappings):
   | 'Officer'
   | 'Member'
   | 'Raid Leader'
   | 'Raider'
+  | 'Alt'
+  | 'Sosyal'
 
-export const PRIMARY_GUILD_RANKS = ['Guild Master', 'Görevli', 'Raider', 'Turx', 'Alt', 'Sosyal'] as const
-export type PrimaryGuildRank = (typeof PRIMARY_GUILD_RANKS)[number]
+/** Site-level user account ranks (4 ranks: GM, Görevli, Turx, OnGoing). */
+export const SITE_USER_RANKS = ['Guild Master', 'Görevli', 'Turx', 'OnGoing'] as const
+export type SiteUserRank = (typeof SITE_USER_RANKS)[number]
+
+export const PRIMARY_GUILD_RANKS = SITE_USER_RANKS
+export type PrimaryGuildRank = SiteUserRank
 
 export const GM_EMAIL = 'sonatman@hotmail.com'
 export const DATA_EPOCH = '2026-11-03-auth-passwords'
@@ -22,20 +28,26 @@ export function isGuildMasterEmail(email: string | null | undefined) {
 }
 
 export function isGuildMasterRole(role: string | null | undefined, email?: string | null) {
-  return role === 'Guild Master' || isGuildMasterEmail(email)
+  return role === 'Guild Master' || role === 'GM' || isGuildMasterEmail(email)
 }
 
 export function canAccessAdminPanel(role: string | null | undefined) {
-  return role === 'Guild Master' || role === 'Görevli' || role === 'Officer'
+  return role === 'Guild Master' || role === 'GM' || role === 'Görevli' || role === 'Officer'
 }
 
-export function normalizeGuildRank(role: string | null | undefined): PrimaryGuildRank {
-  if (role === 'Guild Master') return 'Guild Master'
-  if (role === 'Görevli' || role === 'Officer') return 'Görevli'
-  if (role === 'Raider') return 'Raider'
-  if (role === 'Alt') return 'Alt'
-  if (role === 'Sosyal' || role === 'Newbie' || role === 'Social') return 'Sosyal'
+export function normalizeGuildRank(role: string | null | undefined): SiteUserRank {
+  const clean = (role ?? '').trim()
+  const lower = clean.toLowerCase()
+  if (clean === 'Guild Master' || lower === 'gm') return 'Guild Master'
+  if (clean === 'Görevli' || lower === 'officer' || lower === 'görevli') return 'Görevli'
+  if (lower === 'ongoing') return 'OnGoing'
   return 'Turx'
+}
+
+export function formatSiteRankLabel(role: string | null | undefined): 'GM' | 'Görevli' | 'Turx' | 'OnGoing' {
+  const normalized = normalizeGuildRank(role)
+  if (normalized === 'Guild Master') return 'GM'
+  return normalized
 }
 
 export function wipeLegacyTurxData() {

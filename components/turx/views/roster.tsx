@@ -2,10 +2,14 @@
 
 import { Crown, Lock, Search, Star, Wrench, Shield, Swords, Cross, Target, Users } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import type { ArmoryRankColorId } from '@/lib/armory-ranks'
+import {
+  DEFAULT_ARMORY_RANK_MAPPINGS,
+  type ArmoryRankColorId,
+  type ArmoryRankMapping,
+} from '@/lib/armory-ranks'
 import { authHeaders } from '@/lib/client-session'
 import { CLASS_COLORS, type WowClass } from '@/lib/guild-data'
-import { canAccessAdminPanel } from '@/lib/turx-identity'
+import { canAccessAdminPanel, isGuildMasterRole } from '@/lib/turx-identity'
 import { cn } from '@/lib/utils'
 import { classIconUrl, type ArmorySnapshot } from '@/lib/wow-armory'
 import { useAuth, type GuildRank } from '../auth-provider'
@@ -109,9 +113,11 @@ interface RosterMemberRow {
 
 const RANK_STYLES: Record<string, string> = {
   'Guild Master': 'border-gold/60 bg-gold/15 text-gold',
+  'GM': 'border-gold/60 bg-gold/15 text-gold',
   'Görevli': 'border-neon/50 bg-neon/10 text-neon',
   'Raider': 'border-gold/50 bg-gold/15 text-gold',
   'Turx': 'border-azure/50 bg-azure/10 text-azure',
+  'OnGoing': 'border-amber-400/50 bg-amber-500/15 text-amber-300',
   'Alt': 'border-purple-500/40 bg-purple-500/10 text-purple-300',
   'Sosyal': 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300',
   'Officer': 'border-neon/50 bg-neon/10 text-neon',
@@ -128,6 +134,7 @@ function rankSortOrder(row: Pick<RosterMemberRow, 'armoryRankId' | 'armoryRankLa
     return row.armoryRankId
   }
   const label = (row.armoryRankLabel || (row.type === 'Alt' ? 'Alt' : row.rank) || '').toLowerCase()
+  if (label === 'ongoing') return 90
   if (label === 'gm' || label === 'guild master') return 0
   if (label === 'officer' || label === 'görevli') return 1
   if (label === 'raider' || label === 'raid leader') return 2
@@ -145,16 +152,32 @@ function sortByRankAndName(a: RosterMemberRow, b: RosterMemberRow): number {
   return a.charName.localeCompare(b.charName, 'tr')
 }
 
-function matchesRankFilter(row: RosterMemberRow, selectedRank: GuildRank | 'all'): boolean {
+function matchesRankFilter(
+  row: RosterMemberRow,
+  selectedRank: string,
+  armoryMappings: ArmoryRankMapping[],
+): boolean {
   if (selectedRank === 'all') return true
-  const label = (row.armoryRankLabel || '').toLowerCase()
-  if (selectedRank === 'Guild Master') return row.rank === 'Guild Master' || label === 'gm' || label === 'guild master'
-  if (selectedRank === 'Görevli') return row.rank === 'Görevli' || row.rank === 'Officer' || label === 'officer' || label === 'görevli'
-  if (selectedRank === 'Raider') return row.rank === 'Raider' || label === 'raider'
-  if (selectedRank === 'Turx') return (row.type === 'Main' && row.rank === 'Turx') || label === 'turx'
-  if (selectedRank === 'Alt') return row.type === 'Alt' || row.rank === 'Alt' || label === 'alt'
-  if (selectedRank === 'Sosyal') return row.rank === 'Sosyal' || label === 'sosyal'
-  return row.rank === selectedRank
+  const label = (row.armoryRankLabel || '').trim().toLowerCase()
+  if (selectedRank === 'OnGoing') {
+    return label === 'ongoing' || (row.armoryRankId == null && row.rank === 'OnGoing')
+  }
+  if (selectedRank.startsWith('armory:')) {
+    const targetId = Number(selectedRank.slice('armory:'.length))
+    if (Number.isFinite(targetId)) {
+      if (typeof row.armoryRankId === 'number') {
+        return row.armoryRankId === targetId
+      }
+      const mapping = armoryMappings.find((m) => m.rankId === targetId)
+      if (!mapping) return false
+      const targetLabel = mapping.label.trim().toLowerCase()
+      if (label === targetLabel) return true
+      if (targetId === 0) return isGuildMasterRole(row.rank) || label === 'gm' || label === 'guild master'
+      if (targetId === 1) return row.rank === 'Görevli' || row.rank === 'Officer' || label === 'officer' || label === 'görevli'
+      return false
+    }
+  }
+  return label === selectedRank.toLowerCase() || row.rank === selectedRank
 }
 
 function mapServerMembers(accounts: ServerMember[]): RosterMemberRow[] {
@@ -182,10 +205,14 @@ function mapServerMembers(accounts: ServerMember[]): RosterMemberRow[] {
         spec: character.spec || '—',
         offSpec: character.offSpec || 'Yok',
         role: character.role || 'MELEE',
-        rank: isMainChar ? account.role : 'Alt',
+        rank: account.role === 'OnGoing' ? 'OnGoing' : isMainChar ? account.role : 'Alt',
         armoryRankId: character.armoryRankId ?? null,
-        armoryRankLabel: character.armoryRankLabel || (isMainChar ? undefined : 'Alt'),
-        armoryRankColor: character.armoryRankColor || (isMainChar ? undefined : 'violet'),
+        armoryRankLabel:
+          character.armoryRankLabel ||
+          (account.role === 'OnGoing' ? 'OnGoing' : isMainChar ? undefined : 'Alt'),
+        armoryRankColor:
+          character.armoryRankColor ||
+          (account.role === 'OnGoing' ? 'amber' : isMainChar ? undefined : 'violet'),
         bnet: account.bnet,
         discord: account.discord,
         type: isMainChar ? 'Main' : 'Alt',
@@ -229,19 +256,26 @@ export function RosterView() {
   const [query, setQuery] = useState('')
   const [cls, setCls] = useState<WowClass | 'all'>('all')
   const [role, setRole] = useState<string | 'all'>('all')
-  const [rank, setRank] = useState<GuildRank | 'all'>('all')
+  const [rank, setRank] = useState<string>('all')
   const [professionFilter, setProfessionFilter] = useState<string>('all')
 
   const [defaultMembers, setDefaultMembers] = useState<RosterMemberRow[]>([])
+  const [armoryRankMappings, setArmoryRankMappings] = useState<ArmoryRankMapping[]>(DEFAULT_ARMORY_RANK_MAPPINGS)
   const [pointsByUser, setPointsByUser] = useState<Map<string, number> | null>(null)
 
   useEffect(() => {
     let cancelled = false
     fetch('/api/roster', { credentials: 'same-origin', headers: authHeaders(), cache: 'no-store' })
       .then(async (response) => {
-        const data = (await response.json().catch(() => ({}))) as { members?: ServerMember[] }
+        const data = (await response.json().catch(() => ({}))) as {
+          members?: ServerMember[]
+          armoryRankMappings?: ArmoryRankMapping[]
+        }
         if (!response.ok || cancelled) return
         setDefaultMembers(mapServerMembers(Array.isArray(data.members) ? data.members : []))
+        if (Array.isArray(data.armoryRankMappings) && data.armoryRankMappings.length > 0) {
+          setArmoryRankMappings(data.armoryRankMappings)
+        }
       })
       .catch(() => {
         if (!cancelled) setDefaultMembers([])
@@ -315,7 +349,7 @@ export function RosterView() {
       )
     const matchesClass = cls === 'all' || m.wowClass === cls
     const matchesRole = role === 'all' || m.role === role
-    const matchesRank = matchesRankFilter(m, rank)
+    const matchesRank = matchesRankFilter(m, rank, armoryRankMappings)
     const matchesProf = professionFilter === 'all' || m.professions.includes(professionFilter)
     return matchesQuery && matchesClass && matchesRole && matchesRank && matchesProf
   }
@@ -325,12 +359,12 @@ export function RosterView() {
   const filteredMains = useMemo(
     () => allMains.filter(matchesFilters).sort(sortByRankAndName),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [allMains, query, cls, role, rank, professionFilter],
+    [allMains, query, cls, role, rank, professionFilter, armoryRankMappings],
   )
   const filteredAlts = useMemo(
     () => allAlts.filter(matchesFilters).sort(sortByRankAndName),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [allAlts, query, cls, role, rank, professionFilter],
+    [allAlts, query, cls, role, rank, professionFilter, armoryRankMappings],
   )
 
   const renderBnetCell = (m: RosterMemberRow) => {
@@ -425,14 +459,14 @@ export function RosterView() {
               <option value="MELEE">Melee</option>
               <option value="RANGED">Ranged</option>
             </select>
-            <select aria-label="Rank filtresi" value={rank} onChange={(e) => setRank(e.target.value as GuildRank | 'all')} className={inputClass}>
-              <option value="all">Tüm Ranklar</option>
-              <option value="Guild Master">Guild Master</option>
-              <option value="Görevli">Görevli</option>
-              <option value="Raider">Raider</option>
-              <option value="Turx">Turx</option>
-              <option value="Alt">Alt</option>
-              <option value="Sosyal">Sosyal</option>
+            <select aria-label="Rank filtresi" value={rank} onChange={(e) => setRank(e.target.value)} className={inputClass}>
+              <option value="all">Tüm Guild Rankları</option>
+              {armoryRankMappings.map((m) => (
+                <option key={m.rankId} value={`armory:${m.rankId}`}>
+                  {m.label}
+                </option>
+              ))}
+              <option value="OnGoing">OnGoing (Doğrulama Bekleyen)</option>
             </select>
             <select aria-label="Meslek filtresi" value={professionFilter} onChange={(e) => setProfessionFilter(e.target.value)} className={inputClass}>
               <option value="all">Tüm Meslekler</option>
@@ -498,7 +532,7 @@ export function RosterView() {
                       )}
                       <span className="min-w-0">
                         <span className="flex flex-wrap items-center gap-1.5 font-bold" style={{ color: CLASS_COLORS[m.wowClass] }}>
-                          {m.rank === 'Guild Master' && <Crown className="size-3.5 text-gold shrink-0" />}
+                          {(isGuildMasterRole(m.rank) || m.armoryRankId === 0) && <Crown className="size-3.5 text-gold shrink-0" />}
                           {m.armoryUrl ? (
                             <a
                               href={m.armoryUrl}

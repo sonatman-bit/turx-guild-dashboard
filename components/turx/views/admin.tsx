@@ -57,7 +57,7 @@ import {
 import type { PublicModuleFlags } from '@/lib/raid-loot-system'
 import { DEFAULT_RECRUITMENT_MATRIX, RECRUIT_NEEDS, type RecruitClassNeed, type RecruitNeed } from '@/lib/recruitment'
 import { STAFF_ROLES, type StaffRoleId } from '@/lib/staff-roles'
-import type { GuildRank } from '@/lib/turx-identity'
+import { formatSiteRankLabel, isGuildMasterRole, type GuildRank } from '@/lib/turx-identity'
 import { roleDisplayLabel, type ExtendedRole } from '@/lib/wow-specs'
 import { cn } from '@/lib/utils'
 import { StaffRoleBadge } from '../staff-role-icons'
@@ -122,8 +122,10 @@ interface ArmoryAuditReport {
 
 const RANK_STYLES: Record<string, string> = {
   'Guild Master': 'border-gold/60 bg-gold/15 text-gold',
+  'GM': 'border-gold/60 bg-gold/15 text-gold',
   'Görevli': 'border-neon/50 bg-neon/10 text-neon',
   'Turx': 'border-azure/50 bg-azure/10 text-azure',
+  'OnGoing': 'border-amber-400/50 bg-amber-500/15 text-amber-300',
   'Alt': 'border-purple-500/40 bg-purple-500/10 text-purple-300',
   'Sosyal': 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300',
   'Officer': 'border-neon/50 bg-neon/10 text-neon',
@@ -604,7 +606,7 @@ interface AdminMainChangeRequestDto {
               mainCharacter: charName || '—',
               class: (mainChar?.wowClass || 'Warrior') as WowClass,
               spec: mainChar?.spec || '—',
-              rank: m.role || 'Member',
+              rank: m.role || 'OnGoing',
               joinDate: 'Kayıtlı',
             }
           })
@@ -2306,8 +2308,13 @@ interface AdminMainChangeRequestDto {
           </Panel>
 
         <Panel className="flex flex-col gap-4">
-          <div className="flex items-center justify-between">
-            <PanelTitle icon={Users}>Hesap & Rütbe Matrisi</PanelTitle>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <PanelTitle icon={Users}>Hesap &amp; Site Rütbe Matrisi</PanelTitle>
+              <p className="-mt-2 text-xs text-muted-foreground">
+                Tekil kullanıcıların site rütbeleri (<strong>GM · Görevli · Turx · OnGoing</strong>). Yeni kayıtlar Armory TURX doğrulamasına kadar <strong>OnGoing</strong> kalır, doğrulama tamamlanınca otomatik <strong>Turx</strong> olur.
+              </p>
+            </div>
             <span className="text-xs text-muted-foreground">Toplam Hesap: {members.length}</span>
           </div>
           <div className="overflow-x-auto">
@@ -2317,7 +2324,7 @@ interface AdminMainChangeRequestDto {
                   <th className="py-3 px-4">Hesap / Profil İsmi</th>
                   <th className="py-3 px-4">Ana Karakter (Ad Soyad)</th>
                   <th className="py-3 px-4">Sınıf & Spec</th>
-                  <th className="py-3 px-4">Rütbesi</th>
+                  <th className="py-3 px-4">Site Rütbesi</th>
                   <th className="py-3 px-4">Kayıt Tarihi</th>
                   <th className="py-3 px-4 text-right">Aksiyonlar</th>
                 </tr>
@@ -2352,20 +2359,23 @@ interface AdminMainChangeRequestDto {
                     <td className="py-3 px-4">
                       <select
                         value={member.rank}
-                        disabled={member.rank === 'Guild Master'}
+                        disabled={isGuildMasterRole(member.rank)}
                         onChange={(e) => handleRankChange(member.id, member.accountName, member.rank, e.target.value as GuildRank)}
                         className={cn(
                           'border rounded-lg px-2 py-1 text-xs font-semibold',
-                          member.rank === 'Guild Master' 
-                            ? 'bg-gold/10 border-gold/40 text-gold cursor-not-allowed opacity-90' 
-                            : 'bg-background border-border text-gold cursor-pointer'
+                          isGuildMasterRole(member.rank)
+                            ? 'bg-gold/10 border-gold/40 text-gold cursor-not-allowed opacity-90'
+                            : member.rank === 'OnGoing'
+                              ? 'bg-amber-500/10 border-amber-400/50 text-amber-300 cursor-pointer'
+                              : member.rank === 'Görevli'
+                                ? 'bg-neon/10 border-neon/40 text-neon cursor-pointer'
+                                : 'bg-background border-border text-sky-300 cursor-pointer',
                         )}
                       >
-                        <option value="Guild Master">Guild Master (GM)</option>
+                        {isGuildMasterRole(member.rank) && <option value="Guild Master">GM</option>}
                         <option value="Görevli">Görevli</option>
                         <option value="Turx">Turx</option>
-                        <option value="Alt">Alt</option>
-                        <option value="Sosyal">Sosyal</option>
+                        <option value="OnGoing">OnGoing</option>
                       </select>
                     </td>
                     <td className="py-3 px-4 text-xs text-muted-foreground font-mono">{member.joinDate}</td>
@@ -2793,7 +2803,7 @@ interface AdminMainChangeRequestDto {
                             </span>
                             <div className="mt-1 flex flex-wrap items-center gap-1">
                               <Badge className={cn("text-[10px] py-0 px-1.5", RANK_STYLES[m.guildRank])}>
-                                {m.guildRank}
+                                {formatSiteRankLabel(m.guildRank)}
                               </Badge>
                               {m.skipRaidsForNow && (
                                 <Badge className="text-[10px] py-0 px-1.5 border-gold/40 bg-gold/10 text-gold">
@@ -2977,11 +2987,10 @@ interface AdminMainChangeRequestDto {
                     onChange={(e) => setMsgTargetRank(e.target.value)}
                     className={inputClass}
                   >
-                    <option value="Görevli">🛡️ Görevli (Officer)</option>
-                    <option value="Turx">⚔️ Turx (Üye / Raider)</option>
-                    <option value="Alt">🔮 Alt</option>
-                    <option value="Sosyal">🌿 Sosyal</option>
-                    <option value="Guild Master">👑 Guild Master</option>
+                    <option value="Guild Master">👑 GM</option>
+                    <option value="Görevli">🛡️ Görevli</option>
+                    <option value="Turx">⚔️ Turx (Armory Doğrulanmış Üyeler)</option>
+                    <option value="OnGoing">⏳ OnGoing (Doğrulama Bekleyenler)</option>
                   </select>
                 </div>
               ) : msgTargetType === 'USER' ? (
@@ -2996,7 +3005,7 @@ interface AdminMainChangeRequestDto {
                     <option value="">Üye Seçiniz...</option>
                     {members.map((m) => (
                       <option key={m.id} value={m.accountName}>
-                        {m.accountName} ({m.mainCharacter} - {m.rank})
+                        {m.accountName} ({m.mainCharacter} - {formatSiteRankLabel(m.rank)})
                       </option>
                     ))}
                   </select>
@@ -3231,12 +3240,12 @@ interface AdminMainChangeRequestDto {
                             {msg.targetType === 'ALL'
                               ? 'Tüm Lonca'
                               : msg.targetType === 'RANK'
-                                ? `Rütbe: ${msg.targetRank}`
+                                ? `Rütbe: ${formatSiteRankLabel(msg.targetRank)}`
                                 : `Kişi: ${msg.targetUsername}`}
                           </span>
                         </td>
                         <td className="py-3 px-3 text-muted-foreground">
-                          {msg.senderUsername} ({msg.senderRole})
+                          {msg.senderUsername} ({formatSiteRankLabel(msg.senderRole)})
                         </td>
                         <td className="py-3 px-3 text-muted-foreground whitespace-nowrap">
                           {new Date(msg.createdAt).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
@@ -3290,7 +3299,7 @@ interface AdminMainChangeRequestDto {
               open={Boolean(selectedReportMessage)}
               onClose={() => setSelectedReportMessage(null)}
               title={`Okundu Raporu: ${selectedReportMessage.icon || '📢'} ${selectedReportMessage.title}`}
-              description={`Hedef: ${selectedReportMessage.targetType === 'ALL' ? 'Tüm Lonca' : selectedReportMessage.targetType === 'RANK' ? selectedReportMessage.targetRank : selectedReportMessage.targetUsername} • Toplam: ${selectedReportMessage.totalTargetCount} Üye • Okunma Oranı: %${selectedReportMessage.readPercentage}`}
+              description={`Hedef: ${selectedReportMessage.targetType === 'ALL' ? 'Tüm Lonca' : selectedReportMessage.targetType === 'RANK' ? formatSiteRankLabel(selectedReportMessage.targetRank) : selectedReportMessage.targetUsername} • Toplam: ${selectedReportMessage.totalTargetCount} Üye • Okunma Oranı: %${selectedReportMessage.readPercentage}`}
             >
               <div className="flex flex-col gap-5 text-xs">
                 {/* İlerleme Özeti */}

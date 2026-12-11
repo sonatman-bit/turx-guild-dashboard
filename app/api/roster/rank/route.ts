@@ -1,20 +1,16 @@
 import { NextResponse } from 'next/server'
 import { sessionFromRequest } from '@/lib/auth-email'
-import { isGuildMasterEmail, normalizeGuildRank, type GuildRank } from '@/lib/turx-identity'
-import { blobConfigured, mutateGuildStore } from '@/lib/turx-store'
+import { isGuildMasterEmail, isGuildMasterRole, normalizeGuildRank, type GuildRank } from '@/lib/turx-identity'
+import { blobConfigured, mutateGuildStore, resolveUserRole } from '@/lib/turx-store'
 
 export const dynamic = 'force-dynamic'
 
 const VALID_RANKS: GuildRank[] = [
   'Görevli',
   'Turx',
-  'Alt',
-  'Sosyal',
-  // legacy:
+  'OnGoing',
+  // legacy aliases accepted and normalized:
   'Officer',
-  'Raid Leader',
-  'Raider',
-  'Member',
 ]
 
 export async function POST(request: Request) {
@@ -37,7 +33,7 @@ export async function POST(request: Request) {
     }
 
     if (!VALID_RANKS.includes(rawRank)) {
-      return NextResponse.json({ error: 'Geçersiz rütbe değeri.' }, { status: 400 })
+      return NextResponse.json({ error: 'Geçersiz site rütbesi değeri. Geçerli değerler: Görevli, Turx, OnGoing.' }, { status: 400 })
     }
 
     const newRank = normalizeGuildRank(rawRank)
@@ -50,8 +46,9 @@ export async function POST(request: Request) {
       const caller = store.users.find((u) => u.username.toLowerCase() === session.username.toLowerCase())
       if (!caller) throw new Error('CALLER_NOT_FOUND')
 
-      const isCallerGm = isGuildMasterEmail(caller.email) || caller.role === 'Guild Master'
-      const isCallerOfficer = caller.role === 'Görevli' || caller.role === 'Officer'
+      const callerRole = resolveUserRole(caller)
+      const isCallerGm = isGuildMasterRole(callerRole, caller.email)
+      const isCallerOfficer = callerRole === 'Görevli'
       if (!isCallerGm && !isCallerOfficer) {
         throw new Error('FORBIDDEN')
       }
@@ -60,18 +57,20 @@ export async function POST(request: Request) {
       const target = store.users.find((u) => u.username.toLowerCase() === username.toLowerCase())
       if (!target) throw new Error('TARGET_NOT_FOUND')
 
-      if (isGuildMasterEmail(target.email) || target.role === 'Guild Master') {
+      const currentTargetRole = resolveUserRole(target)
+      if (isGuildMasterEmail(target.email) || isGuildMasterRole(currentTargetRole, target.email)) {
         throw new Error('CANNOT_MODIFY_GM')
       }
 
-      // Only GM can promote to or demote from Görevli / Officer
-      const isTargetOfficer = target.role === 'Görevli' || target.role === 'Officer'
+      // Only GM can promote to or demote from Görevli
+      const isTargetOfficer = currentTargetRole === 'Görevli'
       const isNewRankOfficer = newRank === 'Görevli'
       if ((isNewRankOfficer || isTargetOfficer) && !isCallerGm) {
         throw new Error('OFFICER_CHANGE_REQUIRES_GM')
       }
 
       target.role = newRank
+      target.siteRankManual = true
       targetRole = newRank
       targetUpdated = true
     })

@@ -211,7 +211,9 @@ export function RankPill({
   const defaultTitle =
     typeof armoryRankId === 'number'
       ? `WoW Armory Rütbesi: ${cleanLabel} (${formatArmoryRankKey(armoryRankId)})`
-      : `Guild Rütbesi: ${cleanLabel}`
+      : cleanLabel.toLowerCase() === 'ongoing'
+        ? 'Site Rütbesi: OnGoing (WoW Armory TURX doğrulaması bekleniyor)'
+        : `Guild Rütbesi: ${cleanLabel}`
 
   return (
     <span

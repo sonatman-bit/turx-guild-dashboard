@@ -24,6 +24,7 @@ import {
   saveOnboardingSnapshot,
 } from '@/lib/profile-gate'
 import { openPositionsLabel, STAFF_ROLES, type StaffRoleId } from '@/lib/staff-roles'
+import { formatSiteRankLabel } from '@/lib/turx-identity'
 import { cn } from '@/lib/utils'
 import { foreverArmoryUrl, type ArmoryVerificationResult } from '@/lib/wow-armory'
 import { getAvatarName, getAvatarSrc, WOW_AVATARS, WOW_AVATAR_CATEGORIES, type WowAvatarCategory } from '@/lib/wow-avatars'
@@ -2274,8 +2275,19 @@ export function ProfileView() {
                 <h2 className="font-display text-xl sm:text-2xl font-bold tracking-wide text-gold">
                   {displayName}
                 </h2>
-                <Badge className="border-gold/40 bg-gold/10 text-gold text-xs px-2.5 py-0.5">
-                  {user.role}
+                <Badge
+                  className={cn(
+                    'text-xs px-2.5 py-0.5',
+                    formatSiteRankLabel(user.role) === 'OnGoing'
+                      ? 'border-amber-400/50 bg-amber-500/15 text-amber-300'
+                      : formatSiteRankLabel(user.role) === 'Görevli'
+                        ? 'border-neon/40 bg-neon/10 text-neon'
+                        : formatSiteRankLabel(user.role) === 'Turx'
+                          ? 'border-sky-400/40 bg-sky-500/15 text-sky-300'
+                          : 'border-gold/40 bg-gold/10 text-gold',
+                  )}
+                >
+                  {formatSiteRankLabel(user.role)}
                 </Badge>
               </div>
               <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">

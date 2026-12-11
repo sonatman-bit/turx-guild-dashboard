@@ -16,6 +16,7 @@ import {
 import { hashPassword, MIN_PASSWORD_LENGTH, randomSalt, verifyPassword } from '@/lib/password'
 import {
   canAccessAdminPanel,
+  formatSiteRankLabel,
   isGuildMasterEmail,
   isGuildMasterRole,
   PRIMARY_GUILD_RANKS,
@@ -66,7 +67,7 @@ interface AuthContextType {
 }
 
 function roleForEmail(email: string): GuildRank {
-  return isGuildMasterEmail(email) ? 'Guild Master' : 'Member'
+  return isGuildMasterEmail(email) ? 'Guild Master' : 'OnGoing'
 }
 
 function publicUser(account: StoredAccount): UserAccount {
@@ -225,7 +226,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!canPreviewRanks) return
       if (locked) {
         const nextRank: PreviewRankMode =
-          previewRankState === null || previewRankState === 'guest' ? 'Turx' : previewRankState
+          previewRankState === null || previewRankState === 'guest' ? 'OnGoing' : previewRankState
         setPreviewRankState(nextRank)
         setPreviewOnboardingLockedState(true)
         persistPreviewState(nextRank, true)
@@ -338,9 +339,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     try {
       const response = await fetch('/api/profile', { credentials: 'same-origin', headers: authHeaders() })
-      const data = (await response.json().catch(() => ({}))) as { profileComplete?: boolean }
+      const data = (await response.json().catch(() => ({}))) as { profileComplete?: boolean; role?: GuildRank }
       if (response.ok && typeof data.profileComplete === 'boolean') {
         setRealProfileComplete(data.profileComplete)
+        if (data.role && data.role !== realUser.role) {
+          setRealUser((prev) => (prev ? { ...prev, role: data.role! } : prev))
+        }
         return
       }
     } catch {
@@ -463,7 +467,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const updateUser = (username: string, email: string) => {
     if (realUser) {
-      const updated = { ...realUser, username, email, role: roleForEmail(email) }
+      const nextRole = isGuildMasterEmail(email) ? 'Guild Master' : realUser.role
+      const updated = { ...realUser, username, email, role: nextRole }
       setRealUser(updated)
     }
   }
@@ -1070,8 +1075,19 @@ export function AuthNavbarWidget({
             <div className="flex flex-col text-left leading-tight">
               <span className="text-sm font-bold text-foreground flex items-center gap-1.5 group-hover:text-gold transition">
                 {user.username}
-                <span className="rounded bg-gold/15 px-1.5 py-0.2 text-[10px] font-semibold text-gold border border-gold/30">
-                  {user.role}
+                <span
+                  className={cn(
+                    'rounded px-1.5 py-0.2 text-[10px] font-semibold border',
+                    formatSiteRankLabel(user.role) === 'OnGoing'
+                      ? 'bg-amber-500/15 text-amber-300 border-amber-400/40'
+                      : formatSiteRankLabel(user.role) === 'Görevli'
+                        ? 'bg-neon/10 text-neon border-neon/40'
+                        : formatSiteRankLabel(user.role) === 'Turx'
+                          ? 'bg-sky-500/15 text-sky-300 border-sky-400/40'
+                          : 'bg-gold/15 text-gold border-gold/30',
+                  )}
+                >
+                  {formatSiteRankLabel(user.role)}
                 </span>
               </span>
               <span className="text-xs text-muted-foreground mt-0.5">{user.email}</span>

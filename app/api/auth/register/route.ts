@@ -45,6 +45,8 @@ export async function POST(request: Request) {
           profile: {
             availability: defaultWeekAvailability(),
           },
+          characters: [],
+          onboardingComplete: false,
         }
         store.users.push(account)
         if (store.deletedUsers?.[username.toLowerCase()]) {

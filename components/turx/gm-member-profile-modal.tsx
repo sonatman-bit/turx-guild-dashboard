@@ -510,19 +510,17 @@ export function GmMemberProfileModal({
               </div>
 
               <div className="flex flex-col gap-1">
-                <label className="font-semibold text-silver">Lonca Rütbesi</label>
+                <label className="font-semibold text-silver">Site Rütbesi</label>
                 <select
                   value={role}
                   disabled={role === 'Guild Master'}
                   onChange={(e) => setRole(e.target.value as GuildRank)}
                   className={inputClass}
                 >
-                  {role === 'Guild Master' && <option value="Guild Master">Guild Master (GM)</option>}
+                  {role === 'Guild Master' && <option value="Guild Master">GM</option>}
                   <option value="Görevli">Görevli</option>
-                  <option value="Raider">Raider</option>
                   <option value="Turx">Turx</option>
-                  <option value="Alt">Alt</option>
-                  <option value="Sosyal">Sosyal</option>
+                  <option value="OnGoing">OnGoing</option>
                 </select>
               </div>
 

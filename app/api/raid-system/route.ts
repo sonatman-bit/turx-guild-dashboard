@@ -90,7 +90,7 @@ function getCallerInfo(username: string | null | undefined, store: GuildStore) {
   if (!account) return { account: null, isGm: false, isOfficer: false, role: null }
   const role = resolveUserRole(account)
   const isGm = isGuildMasterEmail(account.email) || role === 'Guild Master'
-  const isOfficer = isGm || role === 'Görevli' || role === 'Officer'
+  const isOfficer = isGm || role === 'Görevli'
   return { account, isGm, isOfficer, role }
 }
 

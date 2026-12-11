@@ -3,7 +3,14 @@ import { syncMainCharacterArmory } from '@/lib/armory-account'
 import { attachSessionCookie, createSessionToken } from '@/lib/auth-email'
 import { verifyPassword } from '@/lib/password'
 import { hasRequiredOnboarding, type OnboardingCharacter, type OnboardingProfile } from '@/lib/profile-gate'
-import { blobConfigured, findStoredUser, loadGuildStore, mutateGuildStore, publicAccount } from '@/lib/turx-store'
+import {
+  blobConfigured,
+  findStoredUser,
+  loadGuildStore,
+  mutateGuildStore,
+  promoteAccountIfArmoryVerified,
+  publicAccount,
+} from '@/lib/turx-store'
 
 export async function POST(request: Request) {
   try {
@@ -37,11 +44,21 @@ export async function POST(request: Request) {
       const synced = await syncMainCharacterArmory(characters, characters)
       if (synced.changed && synced.armoryResult?.ok) {
         characters = synced.characters
+        found.characters = synced.characters
+        promoteAccountIfArmoryVerified(found)
         await mutateGuildStore((s) => {
           const target = s.users.find((u) => u.username.toLowerCase() === found.username.toLowerCase())
-          if (target) target.characters = synced.characters
+          if (target) {
+            target.characters = synced.characters
+            promoteAccountIfArmoryVerified(target)
+          }
         }).catch(() => undefined)
       }
+    } else if (promoteAccountIfArmoryVerified(found)) {
+      await mutateGuildStore((s) => {
+        const target = s.users.find((u) => u.username.toLowerCase() === found.username.toLowerCase())
+        if (target) promoteAccountIfArmoryVerified(target)
+      }).catch(() => undefined)
     }
     const token = createSessionToken(found.username)
     return attachSessionCookie(

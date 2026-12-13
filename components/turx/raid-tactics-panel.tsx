@@ -1,0 +1,2231 @@
+'use client'
+
+import {
+  AlertTriangle,
+  Check,
+  Compass,
+  Crosshair,
+  DoorOpen,
+  Flame,
+  Heart,
+  Info,
+  KeyRound,
+  Map as MapIcon,
+  Maximize2,
+  Pencil,
+  Plus,
+  RotateCcw,
+  Save,
+  Shield,
+  ShieldAlert,
+  Skull,
+  Sparkles,
+  Swords,
+  Trash2,
+  Users,
+  X,
+} from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  placeRosterOnBoss,
+  type LiveRosterPlayer,
+  type PlacedPlayer,
+  type TacticalZone,
+} from '@/lib/barrow-deeps-guide'
+import type { RaidBossGuide, RaidGuideConfig } from '@/lib/raid-tactics-types'
+import { authHeaders } from '@/lib/client-session'
+import { CLASS_COLORS } from '@/lib/guild-data'
+import type { RaidEvent, RaidRoleType } from '@/lib/raid-loot-system'
+import type {
+  StoredBossAbilityOverride,
+  StoredBossTacticOverride,
+  StoredBossTacticsMap,
+  StoredBossTotemBreakdownOverride,
+} from '@/lib/turx-store'
+import { useRaidSystem } from '@/lib/use-raid-system'
+import { cn } from '@/lib/utils'
+import { useToast } from './toast'
+import { Badge, Modal, inputClass } from './ui'
+
+type CustomTacticalMarker = {
+  id: string
+  icon: string
+  x: number
+  y: number
+  note: string
+}
+
+const CUSTOM_MARKER_PRESETS = [
+  { id: 'skull', symbol: '💀', label: 'Kurukafa', defaultNote: '1. Öncelik Hedef', color: '#f8fafc', ring: '#ef4444' },
+  { id: 'cross', symbol: '❌', label: 'Çarpı', defaultNote: '2. Hedef / Switch', color: '#fca5a5', ring: '#f97316' },
+  { id: 'star', symbol: '⭐', label: 'Yıldız', defaultNote: 'Toplanma / Lider Noktası', color: '#fde047', ring: '#eab308' },
+  { id: 'triangle', symbol: '🔺', label: 'Üçgen', defaultNote: 'Totem / Güvenli Nokta', color: '#86efac', ring: '#22c55e' },
+  { id: 'diamond', symbol: '💎', label: 'Elmas', defaultNote: 'Kite / Özel Nokta', color: '#e879f9', ring: '#a855f7' },
+  { id: 'square', symbol: '🟦', label: 'Kare', defaultNote: 'Tank / Trap Noktası', color: '#7dd3fc', ring: '#38bdf8' },
+  { id: 'moon', symbol: '🌙', label: 'Ay', defaultNote: 'CC / Kontrol', color: '#cbd5e1', ring: '#94a3b8' },
+  { id: 'circle', symbol: '🟠', label: 'Daire', defaultNote: 'Soak / Stack Alanı', color: '#fdba74', ring: '#f97316' },
+  { id: 'hazard', symbol: '⚠️', label: 'Tehlike', defaultNote: 'Kaçış / Dikkat', color: '#fde047', ring: '#ef4444' },
+] as const
+
+function getMarkerPreset(iconId: string) {
+  return CUSTOM_MARKER_PRESETS.find((p) => p.id === iconId) || CUSTOM_MARKER_PRESETS[0]
+}
+
+type RaidRosterOption = {
+  key: string
+  eventId: string
+  eventDate: string
+  rosterId: string
+  rosterName: string
+  color?: string
+  leader?: string
+  players: LiveRosterPlayer[]
+}
+
+function formatEventShortDate(iso: string): string {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  return new Intl.DateTimeFormat('tr-TR', {
+    day: '2-digit',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(d)
+}
+
+function roleIcon(role: RaidRoleType) {
+  if (role === 'TANK') return Shield
+  if (role === 'HEALER') return Heart
+  if (role === 'MELEE') return Swords
+  return Crosshair
+}
+
+function roleLabel(role: RaidRoleType): string {
+  if (role === 'TANK') return 'Tank'
+  if (role === 'HEALER') return 'Healer'
+  if (role === 'MELEE') return 'Melee DPS'
+  return 'Ranged DPS'
+}
+
+function zoneColors(tone: TacticalZone['tone']): { fill: string; stroke: string; text: string } {
+  switch (tone) {
+    case 'danger':
+      return { fill: 'rgba(239, 68, 68, 0.22)', stroke: 'rgba(248, 113, 113, 0.85)', text: '#fca5a5' }
+    case 'frost':
+      return { fill: 'rgba(56, 189, 248, 0.22)', stroke: 'rgba(56, 189, 248, 0.85)', text: '#7dd3fc' }
+    case 'poison':
+      return { fill: 'rgba(34, 197, 94, 0.22)', stroke: 'rgba(74, 222, 128, 0.85)', text: '#86efac' }
+    case 'arcane':
+      return { fill: 'rgba(168, 85, 247, 0.22)', stroke: 'rgba(192, 132, 252, 0.85)', text: '#d8b4fe' }
+    case 'gold':
+      return { fill: 'rgba(212, 175, 55, 0.14)', stroke: 'rgba(212, 175, 55, 0.8)', text: '#fde68a' }
+    case 'safe':
+    default:
+      return { fill: 'rgba(0, 242, 254, 0.08)', stroke: 'rgba(0, 242, 254, 0.5)', text: '#67e8f9' }
+  }
+}
+
+function arrowStroke(tone: 'gold' | 'neon' | 'danger' | 'emerald'): string {
+  if (tone === 'gold') return '#f5c842'
+  if (tone === 'danger') return '#f87171'
+  if (tone === 'emerald') return '#34d399'
+  return '#00f2fe'
+}
+
+function shortPlayerTag(name: string): string {
+  const clean = (name || '').trim()
+  if (!clean) return '---'
+  return Array.from(clean).slice(0, 3).join('')
+}
+
+function buildConePath(x: number, y: number, angleDeg: number, spreadDeg: number, length: number): string {
+  const half = spreadDeg / 2
+  const a1 = ((angleDeg - half) * Math.PI) / 180
+  const a2 = ((angleDeg + half) * Math.PI) / 180
+  const x1 = x + Math.cos(a1) * length
+  const y1 = y + Math.sin(a1) * length
+  const x2 = x + Math.cos(a2) * length
+  const y2 = y + Math.sin(a2) * length
+  const largeArc = spreadDeg > 180 ? 1 : 0
+  return `M ${x.toFixed(2)} ${y.toFixed(2)} L ${x1.toFixed(2)} ${y1.toFixed(2)} A ${length} ${length} 0 ${largeArc} 1 ${x2.toFixed(2)} ${y2.toFixed(2)} Z`
+}
+
+function slugifyTeamKey(name?: string): string {
+  const clean = (name || 'default')
+    .trim()
+    .toLocaleLowerCase('tr-TR')
+    .replace(/ı/g, 'i')
+    .replace(/ğ/g, 'g')
+    .replace(/ü/g, 'u')
+    .replace(/ş/g, 's')
+    .replace(/ö/g, 'o')
+    .replace(/ç/g, 'c')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+  return clean || 'default'
+}
+
+function TacticalArenaBoard({
+  boss,
+  placedPlayers,
+  customPositions,
+  onMoveSlot,
+  onDragEnd,
+  customMarkers,
+  selectedMarkerId,
+  onSelectMarker,
+  onMoveMarker,
+  onMarkerDragEnd,
+  highlightedSlotId,
+  onHighlightSlot,
+  showOverlays,
+  interactiveDrag = true,
+}: {
+  boss: RaidBossGuide
+  placedPlayers: PlacedPlayer[]
+  customPositions: Record<string, { x: number; y: number }>
+  onMoveSlot: (slotId: string, x: number, y: number) => void
+  onDragEnd?: () => void
+  customMarkers: CustomTacticalMarker[]
+  selectedMarkerId: string | null
+  onSelectMarker: (markerId: string | null) => void
+  onMoveMarker: (markerId: string, x: number, y: number) => void
+  onMarkerDragEnd?: () => void
+  highlightedSlotId: string | null
+  onHighlightSlot: (slotId: string | null) => void
+  showOverlays: boolean
+  interactiveDrag?: boolean
+}) {
+  const containerRef = useRef<HTMLDivElement>(null)
+  const [draggingTarget, setDraggingTarget] = useState<{ kind: 'slot' | 'marker'; id: string } | null>(null)
+  const didMoveRef = useRef(false)
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!draggingTarget || !interactiveDrag || !containerRef.current) return
+    const rect = containerRef.current.getBoundingClientRect()
+    if (rect.width <= 0 || rect.height <= 0) return
+    const x = Math.max(4, Math.min(96, ((e.clientX - rect.left) / rect.width) * 100))
+    const y = Math.max(6, Math.min(94, ((e.clientY - rect.top) / rect.height) * 100))
+    const rx = Math.round(x * 10) / 10
+    const ry = Math.round(y * 10) / 10
+    didMoveRef.current = true
+    if (draggingTarget.kind === 'slot') {
+      onMoveSlot(draggingTarget.id, rx, ry)
+    } else {
+      onMoveMarker(draggingTarget.id, rx, ry)
+    }
+  }
+
+  const finishDrag = () => {
+    if (draggingTarget) {
+      const finishedKind = draggingTarget.kind
+      setDraggingTarget(null)
+      if (didMoveRef.current) {
+        didMoveRef.current = false
+        if (finishedKind === 'slot') {
+          onDragEnd?.()
+        } else {
+          onMarkerDragEnd?.()
+        }
+      }
+    }
+  }
+
+  return (
+    <div
+      ref={containerRef}
+      onPointerMove={handlePointerMove}
+      onPointerUp={finishDrag}
+      onPointerLeave={finishDrag}
+      className="relative aspect-video w-full select-none overflow-hidden rounded-xl border border-gold/30 bg-[#050d17] shadow-[0_0_32px_rgb(0_0_0/0.6)]"
+    >
+      <img
+        src={boss.arenaImage}
+        alt={`${boss.name} taktik haritası`}
+        draggable={false}
+        className="pointer-events-none size-full object-cover"
+      />
+      <div className="pointer-events-none absolute inset-0 bg-[#050d17]/25" />
+
+      {showOverlays && (
+        <svg
+          viewBox="0 0 160 90"
+          preserveAspectRatio="xMidYMid meet"
+          className="pointer-events-none absolute inset-0 size-full"
+        >
+          <defs>
+            {(['gold', 'neon', 'danger', 'emerald'] as const).map((tone) => (
+              <marker
+                key={tone}
+                id={`arrow-${boss.id}-${tone}`}
+                markerWidth="5.5"
+                markerHeight="5.5"
+                refX="3.8"
+                refY="2.75"
+                orient="auto"
+              >
+                <path d="M 0 0 L 5.5 2.75 L 0 5.5 z" fill={arrowStroke(tone)} />
+              </marker>
+            ))}
+          </defs>
+
+          {boss.zones.map((z, idx) => {
+            const c = zoneColors(z.tone)
+            const sx = z.x * 1.6
+            const sy = z.y * 0.9
+            if (z.kind === 'circle') {
+              return (
+                <g key={`z-${idx}`}>
+                  <circle
+                    cx={sx}
+                    cy={sy}
+                    r={z.r}
+                    fill={c.fill}
+                    stroke={c.stroke}
+                    strokeWidth="0.55"
+                    strokeDasharray={z.dashed ? '2 1.4' : undefined}
+                  />
+                  {z.label && (
+                    <text
+                      x={sx}
+                      y={sy + z.r + 3.2}
+                      textAnchor="middle"
+                      fill={c.text}
+                      fontSize="2.7"
+                      fontWeight="700"
+                      style={{ paintOrder: 'stroke', stroke: '#050d17', strokeWidth: '0.8px' }}
+                    >
+                      {z.label}
+                    </text>
+                  )}
+                </g>
+              )
+            }
+            const d = buildConePath(sx, sy, z.angleDeg, z.spreadDeg, z.length)
+            const rad = (z.angleDeg * Math.PI) / 180
+            const lx = sx + Math.cos(rad) * (z.length * 0.62)
+            const ly = sy + Math.sin(rad) * (z.length * 0.62)
+            return (
+              <g key={`z-${idx}`}>
+                <path d={d} fill={c.fill} stroke={c.stroke} strokeWidth="0.55" />
+                {z.label && (
+                  <text
+                    x={lx}
+                    y={ly}
+                    textAnchor="middle"
+                    fill={c.text}
+                    fontSize="2.6"
+                    fontWeight="700"
+                    style={{ paintOrder: 'stroke', stroke: '#050d17', strokeWidth: '0.8px' }}
+                  >
+                    {z.label}
+                  </text>
+                )}
+              </g>
+            )
+          })}
+
+          {boss.arrows.map((a, idx) => {
+            const stroke = arrowStroke(a.tone)
+            const fx = a.fromX * 1.6
+            const fy = a.fromY * 0.9
+            const tx = a.toX * 1.6
+            const ty = a.toY * 0.9
+            const cx = a.curveX !== undefined ? a.curveX * 1.6 : undefined
+            const cy = a.curveY !== undefined ? a.curveY * 0.9 : undefined
+            const d =
+              cx !== undefined && cy !== undefined
+                ? `M ${fx} ${fy} Q ${cx} ${cy} ${tx} ${ty}`
+                : `M ${fx} ${fy} L ${tx} ${ty}`
+            const mx = cx ?? (fx + tx) / 2
+            const my = cy ?? (fy + ty) / 2
+            return (
+              <g key={`a-${idx}`}>
+                <path
+                  d={d}
+                  fill="none"
+                  stroke={stroke}
+                  strokeWidth="0.8"
+                  strokeDasharray="2.2 1.4"
+                  markerEnd={`url(#arrow-${boss.id}-${a.tone})`}
+                />
+                {a.label && (
+                  <text
+                    x={mx}
+                    y={my - 2}
+                    textAnchor="middle"
+                    fill={stroke}
+                    fontSize="2.7"
+                    fontWeight="700"
+                    style={{ paintOrder: 'stroke', stroke: '#050d17', strokeWidth: '0.8px' }}
+                  >
+                    {a.label}
+                  </text>
+                )}
+              </g>
+            )
+          })}
+        </svg>
+      )}
+
+      {boss.bossMarkers.map((bm, idx) => (
+        <div
+          key={`bm-${idx}`}
+          style={{ left: `${bm.x}%`, top: `${bm.y}%` }}
+          className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2"
+        >
+          <div className="flex flex-col items-center">
+            <div
+              className={cn(
+                'flex items-center justify-center rounded-full border-2 shadow-[0_0_20px_rgb(0_0_0/0.8)]',
+                bm.tone === 'boss'
+                  ? 'size-10 border-rose-400 bg-rose-950/90 text-rose-200 sm:size-12'
+                  : bm.tone === 'totem'
+                    ? 'size-8 border-amber-400 bg-amber-950/90 text-amber-200 sm:size-9'
+                    : bm.tone === 'object'
+                      ? 'size-10 border-purple-400 bg-purple-950/90 text-purple-200 sm:size-11'
+                      : 'size-9 border-orange-400 bg-orange-950/90 text-orange-200 sm:size-10',
+              )}
+            >
+              {bm.tone === 'totem' ? (
+                <Flame className="size-4 sm:size-5" />
+              ) : bm.tone === 'object' ? (
+                <Sparkles className="size-4 sm:size-5" />
+              ) : (
+                <Skull className="size-5 sm:size-6" />
+              )}
+            </div>
+            <span className="mt-1 rounded-md border border-white/15 bg-[#050d17]/90 px-2 py-0.5 text-[10px] font-bold whitespace-nowrap text-white shadow sm:text-[11px]">
+              {bm.label}
+            </span>
+            {bm.sublabel && (
+              <span className="rounded bg-black/75 px-1.5 text-[9px] font-medium whitespace-nowrap text-gold">
+                {bm.sublabel}
+              </span>
+            )}
+          </div>
+        </div>
+      ))}
+
+      {placedPlayers.map(({ slot, player }) => {
+        const pos = customPositions[slot.slotId] || { x: slot.x, y: slot.y }
+        const isHighlighted = highlightedSlotId === slot.slotId
+        const effectiveRole = player?.role || slot.preferredRole
+        const Icon = roleIcon(effectiveRole)
+        const color = player ? CLASS_COLORS[player.wowClass] || '#c0c8d4' : '#8ea1b8'
+
+        return (
+          <div
+            key={slot.slotId}
+            style={{ left: `${pos.x}%`, top: `${pos.y}%` }}
+            onPointerDown={(e) => {
+              if (!interactiveDrag) return
+              e.stopPropagation()
+              setDraggingTarget({ kind: 'slot', id: slot.slotId })
+              onSelectMarker(null)
+              onHighlightSlot(slot.slotId)
+            }}
+            onClick={(e) => {
+              e.stopPropagation()
+              onSelectMarker(null)
+              onHighlightSlot(isHighlighted ? null : slot.slotId)
+            }}
+            className={cn(
+              'group absolute -translate-x-1/2 -translate-y-1/2 transition-transform',
+              interactiveDrag ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer',
+              isHighlighted ? 'z-30 scale-110' : 'z-20 hover:z-30 hover:scale-105',
+            )}
+            title={
+              player
+                ? `${player.characterName} (${player.wowClass} · ${player.spec}) — ${slot.duty}`
+                : `${slot.shortLabel} (${roleLabel(slot.preferredRole)}) — ${slot.duty}`
+            }
+          >
+            <div className="flex flex-col items-center">
+              <div
+                style={{
+                  borderColor: color,
+                  boxShadow: isHighlighted
+                    ? `0 0 0 2.5px rgba(0,242,254,0.5), 0 0 14px ${color}`
+                    : `0 0 8px rgba(0,0,0,0.85)`,
+                }}
+                className={cn(
+                  'relative flex size-5 items-center justify-center rounded-full border-[1.5px] bg-[#071422]/95 sm:size-6',
+                  !player && 'border-dashed opacity-75',
+                )}
+              >
+                <Icon className="size-2.5 sm:size-3" style={{ color }} />
+                <span className="absolute -top-1.5 -right-2 rounded border border-white/20 bg-[#050d17] px-0.5 font-mono text-[7px] leading-tight font-bold text-white">
+                  {slot.shortLabel}
+                </span>
+              </div>
+              <span
+                style={{ color: player ? color : '#94a3b8' }}
+                className={cn(
+                  'mt-0.5 rounded border bg-[#050d17]/92 px-1 py-0.5 font-mono text-[9px] leading-none font-bold tracking-tight shadow',
+                  isHighlighted ? 'border-neon/75' : 'border-white/15',
+                )}
+              >
+                {player ? shortPlayerTag(player.characterName) : slot.shortLabel}
+              </span>
+            </div>
+          </div>
+        )
+      })}
+
+      {customMarkers.map((marker) => {
+        const preset = getMarkerPreset(marker.icon)
+        const isSel = selectedMarkerId === marker.id
+        return (
+          <div
+            key={marker.id}
+            style={{ left: `${marker.x}%`, top: `${marker.y}%` }}
+            onPointerDown={(e) => {
+              if (!interactiveDrag) return
+              e.stopPropagation()
+              setDraggingTarget({ kind: 'marker', id: marker.id })
+              onHighlightSlot(null)
+              onSelectMarker(marker.id)
+            }}
+            onClick={(e) => {
+              e.stopPropagation()
+              onHighlightSlot(null)
+              onSelectMarker(isSel ? null : marker.id)
+            }}
+            title={`${preset.label}${marker.note ? `: ${marker.note}` : ''}`}
+            className={cn(
+              'absolute -translate-x-1/2 -translate-y-1/2 transition-transform',
+              interactiveDrag ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer',
+              isSel ? 'z-30 scale-125' : 'z-25 hover:z-30 hover:scale-115',
+            )}
+          >
+            <div
+              style={{
+                borderColor: preset.ring,
+                boxShadow: isSel
+                  ? `0 0 0 2.5px rgba(0,242,254,0.6), 0 0 14px ${preset.ring}`
+                  : '0 0 10px rgba(0,0,0,0.9)',
+              }}
+              className="flex size-6 items-center justify-center rounded-full border-2 bg-[#050d17]/95 text-xs leading-none sm:size-7 sm:text-sm"
+            >
+              <span aria-hidden>{preset.symbol}</span>
+            </div>
+          </div>
+        )
+      })}
+
+      {customMarkers.length > 0 && (
+        <div
+          onPointerDown={(e) => e.stopPropagation()}
+          className="absolute top-2.5 right-2.5 z-30 max-w-[210px] rounded-xl border border-gold/40 bg-[#050d17]/88 p-2.5 shadow-[0_8px_28px_rgb(0_0_0/0.75)] backdrop-blur-md sm:max-w-[255px]"
+        >
+          <div className="mb-1.5 flex items-center justify-between gap-2 border-b border-white/10 pb-1">
+            <span className="font-display text-[10px] font-bold tracking-wider text-gold uppercase">
+              Harita İşaretleri
+            </span>
+            <span className="font-mono text-[9px] text-muted-foreground">{customMarkers.length}</span>
+          </div>
+          <ul className="space-y-1">
+            {customMarkers.map((m) => {
+              const preset = getMarkerPreset(m.icon)
+              const isSel = selectedMarkerId === m.id
+              return (
+                <li key={m.id}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onHighlightSlot(null)
+                      onSelectMarker(isSel ? null : m.id)
+                    }}
+                    className={cn(
+                      'flex w-full items-start gap-1.5 rounded-md px-1.5 py-0.5 text-left text-[10px] leading-snug transition sm:text-[11px]',
+                      isSel ? 'bg-neon/15 text-neon' : 'text-silver hover:bg-white/5',
+                    )}
+                  >
+                    <span className="shrink-0 text-xs leading-tight">{preset.symbol}</span>
+                    <span className="min-w-0 break-words">
+                      {m.note || <em className="text-muted-foreground">{preset.label} (açıklama yok)</em>}
+                    </span>
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      )}
+
+      <div className="pointer-events-none absolute right-2.5 bottom-2.5 left-2.5 flex flex-wrap items-center justify-between gap-2">
+        <span className="rounded-lg border border-white/15 bg-[#050d17]/85 px-2.5 py-1 text-[10px] font-medium text-silver backdrop-blur-sm sm:text-xs">
+          {boss.arenaLegend}
+        </span>
+        {interactiveDrag && (
+          <span className="hidden rounded-lg border border-neon/30 bg-[#050d17]/85 px-2 py-1 text-[10px] text-neon backdrop-blur-sm sm:inline-flex">
+            Oyuncu & işaret ikonlarını sürükleyerek yerleştirebilirsiniz
+          </span>
+        )}
+      </div>
+    </div>
+  )
+}
+
+export function RaidTacticsPanel({ config }: { config: RaidGuideConfig }) {
+  const { data: raidData, loading: rosterLoading } = useRaidSystem()
+  const toast = useToast()
+
+  const [subView, setSubView] = useState<'tactics' | 'roadmap'>('tactics')
+  const [selectedBossId, setSelectedBossId] = useState<string>(config.bosses[0].id)
+  const [selectedRosterKey, setSelectedRosterKey] = useState<string>('')
+  const [highlightedSlotId, setHighlightedSlotId] = useState<string | null>(null)
+  const [showOverlays, setShowOverlays] = useState(true)
+  const [fullscreenOpen, setFullscreenOpen] = useState(false)
+  const [canEditPositions, setCanEditPositions] = useState(false)
+  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>('idle')
+  const [customPositionsByKey, setCustomPositionsByKey] = useState<
+    Record<string, Record<string, { x: number; y: number }>>
+  >({})
+  const [customMarkersByKey, setCustomMarkersByKey] = useState<Record<string, CustomTacticalMarker[]>>({})
+  const [tacticsByBossId, setTacticsByBossId] = useState<StoredBossTacticsMap>({})
+  const [editingSection, setEditingSection] = useState<
+    null | 'summary' | 'totems' | 'abilities' | 'role:tank' | 'role:healer' | 'role:melee' | 'role:ranged'
+  >(null)
+  const [tacticSaving, setTacticSaving] = useState(false)
+
+  const [summaryDraft, setSummaryDraft] = useState('')
+  const [ptrNoteDraft, setPtrNoteDraft] = useState('')
+  const [potionsDraft, setPotionsDraft] = useState<string[]>([])
+  const [newPotionInput, setNewPotionInput] = useState('')
+  const [totemDraft, setTotemDraft] = useState<StoredBossTotemBreakdownOverride | null>(null)
+  const [abilitiesDraft, setAbilitiesDraft] = useState<StoredBossAbilityOverride[]>([])
+  const [roleLinesDraft, setRoleLinesDraft] = useState<string[]>([])
+
+  const [selectedMarkerId, setSelectedMarkerId] = useState<string | null>(null)
+  const [markerNoteDraft, setMarkerNoteDraft] = useState('')
+  const latestPositionsRef = useRef<Record<string, Record<string, { x: number; y: number }>>>({})
+  const latestMarkersRef = useRef<Record<string, CustomTacticalMarker[]>>({})
+
+  useEffect(() => {
+    setSelectedBossId(config.bosses[0].id)
+    setHighlightedSlotId(null)
+    setEditingSection(null)
+  }, [config.raidId, config.bosses])
+
+  useEffect(() => {
+    let cancelled = false
+    fetch('/api/strategy/positions', {
+      credentials: 'same-origin',
+      headers: authHeaders(),
+      cache: 'no-store',
+    })
+      .then(async (res) => {
+        const json = (await res.json().catch(() => ({}))) as {
+          ok?: boolean
+          positions?: Record<string, Record<string, { x: number; y: number }>>
+          markers?: Record<string, CustomTacticalMarker[]>
+          tactics?: StoredBossTacticsMap
+          canEdit?: boolean
+        }
+        if (cancelled || !res.ok || !json.ok) return
+        const serverPositions = json.positions || {}
+        const serverMarkers = json.markers || {}
+        latestPositionsRef.current = serverPositions
+        latestMarkersRef.current = serverMarkers
+        setCustomPositionsByKey(serverPositions)
+        setCustomMarkersByKey(serverMarkers)
+        setTacticsByBossId(json.tactics || {})
+        setCanEditPositions(Boolean(json.canEdit))
+      })
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const rosterOptions = useMemo<RaidRosterOption[]>(() => {
+    const events: RaidEvent[] = raidData?.raidSystem?.events || []
+    const matching = events
+      .filter(
+        (ev) =>
+          ev.raidId === config.raidId ||
+          ev.raidName.toLowerCase().includes(config.raidId),
+      )
+      .sort((a, b) => {
+        const archDiff = (a.status === 'ARCHIVED' ? 1 : 0) - (b.status === 'ARCHIVED' ? 1 : 0)
+        if (archDiff !== 0) return archDiff
+        return new Date(b.scheduledAt).getTime() - new Date(a.scheduledAt).getTime()
+      })
+
+    const options: RaidRosterOption[] = []
+    for (const ev of matching) {
+      if (ev.rosters && ev.rosters.length > 0) {
+        for (const r of ev.rosters) {
+          const assignedPlayers: LiveRosterPlayer[] = (ev.signups || [])
+            .filter((s) => s.assignment === r.id)
+            .map((s) => ({
+              id: s.id,
+              characterName: s.characterName,
+              wowClass: s.wowClass,
+              spec: s.spec,
+              role: s.role,
+              level: s.level,
+            }))
+          options.push({
+            key: `${ev.id}::${r.id}`,
+            eventId: ev.id,
+            eventDate: formatEventShortDate(ev.scheduledAt),
+            rosterId: r.id,
+            rosterName: r.name,
+            color: r.color,
+            leader: r.leader,
+            players: assignedPlayers,
+          })
+        }
+      }
+      if (!ev.rosters || ev.rosters.length === 0) {
+        const confirmed = (ev.signups || [])
+          .filter((s) => s.assignment !== 'BENCH')
+          .map((s) => ({
+            id: s.id,
+            characterName: s.characterName,
+            wowClass: s.wowClass,
+            spec: s.spec,
+            role: s.role,
+            level: s.level,
+          }))
+        options.push({
+          key: `${ev.id}::all`,
+          eventId: ev.id,
+          eventDate: formatEventShortDate(ev.scheduledAt),
+          rosterId: 'all',
+          rosterName: ev.raidName,
+          players: confirmed,
+        })
+      }
+    }
+
+    options.sort((a, b) => (b.players.length > 0 ? 1 : 0) - (a.players.length > 0 ? 1 : 0))
+    return options
+  }, [raidData, config.raidId])
+
+  useEffect(() => {
+    if (rosterOptions.length === 0) {
+      setSelectedRosterKey('')
+      return
+    }
+    if (!selectedRosterKey || !rosterOptions.some((o) => o.key === selectedRosterKey)) {
+      setSelectedRosterKey(rosterOptions[0].key)
+    }
+  }, [rosterOptions, selectedRosterKey])
+
+  const activeRoster = useMemo(
+    () => rosterOptions.find((o) => o.key === selectedRosterKey) || rosterOptions[0] || null,
+    [rosterOptions, selectedRosterKey],
+  )
+
+  const activePlayers = useMemo(() => activeRoster?.players ?? [], [activeRoster])
+
+  const boss = useMemo(
+    () => config.bosses.find((b) => b.id === selectedBossId) || config.bosses[0],
+    [config.bosses, selectedBossId],
+  )
+
+  const placedPlayers = useMemo(
+    () => placeRosterOnBoss(boss.slots, activePlayers),
+    [boss.slots, activePlayers],
+  )
+
+  const utilityCallouts = useMemo(
+    () => config.buildUtilityCallouts(boss.id, activePlayers),
+    [config, boss.id, activePlayers],
+  )
+
+  const roleCounts = useMemo(() => {
+    const counts: Record<RaidRoleType, number> = { TANK: 0, HEALER: 0, MELEE: 0, RANGED: 0 }
+    for (const p of activePlayers) counts[p.role] = (counts[p.role] || 0) + 1
+    return counts
+  }, [activePlayers])
+
+  const layoutKey = `${boss.id}::${slugifyTeamKey(activeRoster?.rosterName || config.raidId)}`
+  const customPositions = customPositionsByKey[layoutKey] || customPositionsByKey[boss.id] || {}
+  const customMarkers = useMemo(
+    () => customMarkersByKey[layoutKey] || customMarkersByKey[boss.id] || [],
+    [customMarkersByKey, layoutKey, boss.id],
+  )
+  const hasCustomPositions = Object.keys(customPositions).length > 0
+  const allowDrag = canEditPositions || Boolean(raidData?.isOfficer || raidData?.isGm)
+
+  const selectedMarker = useMemo(
+    () => customMarkers.find((m) => m.id === selectedMarkerId) || null,
+    [customMarkers, selectedMarkerId],
+  )
+
+  useEffect(() => {
+    setMarkerNoteDraft(selectedMarker?.note ?? '')
+  }, [selectedMarker?.id, selectedMarker?.note])
+
+  const persistLayout = useCallback(
+    async (
+      targetKey: string,
+      payload: {
+        positions?: Record<string, { x: number; y: number }> | null
+        markers?: CustomTacticalMarker[] | null
+      },
+    ) => {
+      if (!allowDrag) return
+      setSaveState('saving')
+      try {
+        const res = await fetch('/api/strategy/positions', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: authHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({ layoutKey: targetKey, ...payload }),
+        })
+        const json = (await res.json().catch(() => ({}))) as {
+          ok?: boolean
+          error?: string
+          positions?: Record<string, Record<string, { x: number; y: number }>>
+          markers?: Record<string, CustomTacticalMarker[]>
+        }
+        if (!res.ok || !json.ok) {
+          throw new Error(json.error || 'Değişiklikler kaydedilemedi.')
+        }
+        if (json.positions) {
+          latestPositionsRef.current = json.positions
+          setCustomPositionsByKey(json.positions)
+        }
+        if (json.markers) {
+          latestMarkersRef.current = json.markers
+          setCustomMarkersByKey(json.markers)
+        }
+        setSaveState('saved')
+        setTimeout(() => setSaveState((s) => (s === 'saved' ? 'idle' : s)), 2500)
+      } catch (err) {
+        setSaveState('idle')
+        toast({
+          title: 'Kaydedilemedi',
+          description: err instanceof Error ? err.message : 'Sunucuya kaydedilirken hata oluştu.',
+          variant: 'error',
+        })
+      }
+    },
+    [allowDrag, toast],
+  )
+
+  const handleMoveSlot = (slotId: string, x: number, y: number) => {
+    setCustomPositionsByKey((prev) => {
+      const updatedForKey = {
+        ...(prev[layoutKey] || prev[boss.id] || {}),
+        [slotId]: { x, y },
+      }
+      const nextAll = { ...prev, [layoutKey]: updatedForKey }
+      latestPositionsRef.current = nextAll
+      return nextAll
+    })
+  }
+
+  const handleDragEnd = () => {
+    const currentLayout = latestPositionsRef.current[layoutKey]
+    if (currentLayout && Object.keys(currentLayout).length > 0) {
+      void persistLayout(layoutKey, { positions: currentLayout })
+    }
+  }
+
+  const handleResetPositions = () => {
+    setCustomPositionsByKey((prev) => {
+      const next = { ...prev }
+      delete next[layoutKey]
+      delete next[boss.id]
+      latestPositionsRef.current = next
+      return next
+    })
+    void persistLayout(layoutKey, { positions: null })
+  }
+
+  const handleAddMarker = (iconId: string) => {
+    if (!allowDrag) return
+    const preset = getMarkerPreset(iconId)
+    const existing = latestMarkersRef.current[layoutKey] || latestMarkersRef.current[boss.id] || []
+    const offset = existing.length % 6
+    const newMarker: CustomTacticalMarker = {
+      id: `m-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      icon: preset.id,
+      x: Math.min(82, 22 + offset * 6),
+      y: Math.min(78, 22 + (existing.length % 4) * 7),
+      note: preset.defaultNote,
+    }
+    const nextList = [...existing, newMarker]
+    latestMarkersRef.current = { ...latestMarkersRef.current, [layoutKey]: nextList }
+    setCustomMarkersByKey((prev) => ({ ...prev, [layoutKey]: nextList }))
+    setHighlightedSlotId(null)
+    setSelectedMarkerId(newMarker.id)
+    setMarkerNoteDraft(newMarker.note)
+    void persistLayout(layoutKey, { markers: nextList })
+  }
+
+  const handleMoveMarker = (markerId: string, x: number, y: number) => {
+    setCustomMarkersByKey((prev) => {
+      const curr = prev[layoutKey] || prev[boss.id] || []
+      const nextList = curr.map((m) => (m.id === markerId ? { ...m, x, y } : m))
+      const nextAll = { ...prev, [layoutKey]: nextList }
+      latestMarkersRef.current = nextAll
+      return nextAll
+    })
+  }
+
+  const handleMarkerDragEnd = () => {
+    const nextList = latestMarkersRef.current[layoutKey]
+    if (Array.isArray(nextList)) {
+      void persistLayout(layoutKey, { markers: nextList })
+    }
+  }
+
+  const handleSaveMarkerNote = () => {
+    if (!selectedMarkerId) return
+    const curr = latestMarkersRef.current[layoutKey] || latestMarkersRef.current[boss.id] || []
+    const nextList = curr.map((m) =>
+      m.id === selectedMarkerId ? { ...m, note: markerNoteDraft.trim().slice(0, 140) } : m,
+    )
+    latestMarkersRef.current = { ...latestMarkersRef.current, [layoutKey]: nextList }
+    setCustomMarkersByKey((prev) => ({ ...prev, [layoutKey]: nextList }))
+    void persistLayout(layoutKey, { markers: nextList })
+  }
+
+  const handleDeleteMarker = (markerId: string) => {
+    const curr = latestMarkersRef.current[layoutKey] || latestMarkersRef.current[boss.id] || []
+    const nextList = curr.filter((m) => m.id !== markerId)
+    latestMarkersRef.current = { ...latestMarkersRef.current, [layoutKey]: nextList }
+    setCustomMarkersByKey((prev) => ({ ...prev, [layoutKey]: nextList }))
+    if (selectedMarkerId === markerId) setSelectedMarkerId(null)
+    void persistLayout(layoutKey, { markers: nextList })
+  }
+
+  useEffect(() => {
+    setEditingSection(null)
+  }, [boss.id])
+
+  const bossOverride: StoredBossTacticOverride | undefined = tacticsByBossId[boss.id]
+  const effectiveSummary = bossOverride?.summary ?? boss.summary
+  const effectivePtrNote =
+    bossOverride && 'ptrNote' in bossOverride ? bossOverride.ptrNote : boss.ptrNote
+  const effectivePotions = bossOverride?.recommendedPotions ?? boss.recommendedPotions
+  const effectiveTotemBreakdown: StoredBossTotemBreakdownOverride | undefined =
+    bossOverride?.totemBreakdown ?? boss.totemBreakdown
+  const effectiveAbilities: StoredBossAbilityOverride[] =
+    bossOverride?.abilities ?? boss.abilities
+  const effectiveRoleDirectives = {
+    tank: bossOverride?.roleDirectives?.tank ?? boss.roleDirectives.tank,
+    healer: bossOverride?.roleDirectives?.healer ?? boss.roleDirectives.healer,
+    melee: bossOverride?.roleDirectives?.melee ?? boss.roleDirectives.melee,
+    ranged: bossOverride?.roleDirectives?.ranged ?? boss.roleDirectives.ranged,
+  }
+
+  const persistBossTacticPatch = useCallback(
+    async (
+      bossId: string,
+      patch: {
+        summary?: string | null
+        ptrNote?: string | null
+        recommendedPotions?: string[] | null
+        totemBreakdown?: StoredBossTotemBreakdownOverride | null
+        abilities?: StoredBossAbilityOverride[] | null
+        roleDirectives?: {
+          tank?: string[] | null
+          healer?: string[] | null
+          melee?: string[] | null
+          ranged?: string[] | null
+        } | null
+      },
+      successMsg = 'Taktik notları kaydedildi.',
+    ) => {
+      if (!allowDrag) return false
+      setTacticSaving(true)
+      try {
+        const res = await fetch('/api/strategy/tactics', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: authHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({ bossId, patch }),
+        })
+        const json = (await res.json().catch(() => ({}))) as {
+          ok?: boolean
+          error?: string
+          tactics?: StoredBossTacticsMap
+        }
+        if (!res.ok || !json.ok) {
+          throw new Error(json.error || 'Taktik kaydedilemedi.')
+        }
+        if (json.tactics) {
+          setTacticsByBossId(json.tactics)
+        }
+        setEditingSection(null)
+        toast({ title: 'Kaydedildi', description: successMsg, variant: 'success' })
+        return true
+      } catch (err) {
+        toast({
+          title: 'Kaydedilemedi',
+          description: err instanceof Error ? err.message : 'Taktik kaydedilirken hata oluştu.',
+          variant: 'error',
+        })
+        return false
+      } finally {
+        setTacticSaving(false)
+      }
+    },
+    [allowDrag, toast],
+  )
+
+  const openSummaryEditor = () => {
+    setSummaryDraft(effectiveSummary)
+    setPtrNoteDraft(effectivePtrNote || '')
+    setPotionsDraft([...effectivePotions])
+    setNewPotionInput('')
+    setEditingSection('summary')
+  }
+
+  const openAbilitiesEditor = () => {
+    setAbilitiesDraft(effectiveAbilities.map((ab) => ({ ...ab })))
+    setEditingSection('abilities')
+  }
+
+  const openRoleEditor = (roleKey: 'tank' | 'healer' | 'melee' | 'ranged') => {
+    setRoleLinesDraft([...effectiveRoleDirectives[roleKey]])
+    setEditingSection(`role:${roleKey}`)
+  }
+
+  const hasSummaryOverride = Boolean(
+    bossOverride &&
+      (bossOverride.summary !== undefined ||
+        bossOverride.ptrNote !== undefined ||
+        bossOverride.recommendedPotions !== undefined),
+  )
+  const hasAbilitiesOverride = Boolean(bossOverride?.abilities !== undefined)
+
+  const highlightedEntry = placedPlayers.find((p) => p.slot.slotId === highlightedSlotId) || null
+
+  return (
+    <div className="space-y-5">
+      {/* Top Sub-Navigation & Live Roster Bar */}
+      <div className="rounded-xl border border-gold/25 bg-gradient-to-br from-[#0b1f35] via-[#081626] to-[#071422] p-4">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              {config.badges.map((b) => (
+                <Badge
+                  key={b.label}
+                  className={
+                    b.tone === 'gold'
+                      ? 'border-gold/50 bg-gold/15 text-gold'
+                      : b.tone === 'rose'
+                        ? 'border-rose-500/45 bg-rose-500/15 text-rose-300'
+                        : b.tone === 'emerald'
+                          ? 'border-emerald-500/45 bg-emerald-500/10 text-emerald-300'
+                          : 'border-neon/45 bg-neon/10 text-neon'
+                  }
+                >
+                  {b.label}
+                </Badge>
+              ))}
+            </div>
+            <h3 className="mt-2 font-display text-lg font-bold text-foreground">{config.overview.title}</h3>
+            <p className="mt-0.5 text-xs text-muted-foreground">{config.overview.subtitle}</p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setSubView('tactics')}
+              className={cn(
+                'inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition',
+                subView === 'tactics'
+                  ? 'border-gold bg-gold/15 text-gold'
+                  : 'border-border bg-[#071422] text-silver hover:border-neon/40',
+              )}
+            >
+              <Swords className="size-3.5" />
+              {config.tacticsTabLabel}
+            </button>
+            <button
+              type="button"
+              onClick={() => setSubView('roadmap')}
+              className={cn(
+                'inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition',
+                subView === 'roadmap'
+                  ? 'border-neon bg-neon/15 text-neon'
+                  : 'border-border bg-[#071422] text-silver hover:border-neon/40',
+              )}
+            >
+              <MapIcon className="size-3.5" />
+              {config.roadmapTabLabel}
+            </button>
+          </div>
+        </div>
+
+        {/* Live Team Strip */}
+        <div className="mt-4 rounded-xl border border-border/80 bg-[#071422]/90 p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Users className="size-4 text-neon" />
+              <span className="text-xs font-bold text-foreground">Aktif Raid Kadrosu:</span>
+              {rosterOptions.length > 0 ? (
+                <select
+                  value={selectedRosterKey}
+                  onChange={(e) => {
+                    setSelectedRosterKey(e.target.value)
+                    setHighlightedSlotId(null)
+                  }}
+                  aria-label="Raid takım seçimi"
+                  className="rounded-lg border border-neon/45 bg-neon/10 px-2.5 py-1 text-xs font-semibold text-neon focus:border-gold focus:outline-none"
+                >
+                  {rosterOptions.map((opt) => (
+                    <option key={opt.key} value={opt.key} className="bg-[#08121e] text-foreground">
+                      {opt.rosterName} ({opt.players.length} Oyuncu{opt.eventDate ? ` · ${opt.eventDate}` : ''})
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <Badge className="border-amber-500/40 bg-amber-500/10 text-amber-300">
+                  {rosterLoading
+                    ? 'Raid kadrosu yükleniyor...'
+                    : `Açık ${config.defaultRosterLabel} etkinliği eklenince kadro otomatik yerleşir`}
+                </Badge>
+              )}
+              {activeRoster?.leader && (
+                <span className="text-[11px] text-muted-foreground">
+                  Lider: <strong className="text-gold">{activeRoster.leader}</strong>
+                </span>
+              )}
+            </div>
+
+            {activePlayers.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                <Badge className="border-sky-500/40 bg-sky-500/10 text-sky-300">{roleCounts.TANK} Tank</Badge>
+                <Badge className="border-emerald-500/40 bg-emerald-500/10 text-emerald-300">
+                  {roleCounts.HEALER} Healer
+                </Badge>
+                <Badge className="border-amber-500/40 bg-amber-500/10 text-amber-300">
+                  {roleCounts.MELEE} Melee
+                </Badge>
+                <Badge className="border-purple-500/40 bg-purple-500/10 text-purple-300">
+                  {roleCounts.RANGED} Ranged
+                </Badge>
+              </div>
+            )}
+          </div>
+
+          {activePlayers.length > 0 && (
+            <div className="mt-2.5 flex flex-wrap gap-1.5">
+              {placedPlayers
+                .filter((entry) => entry.player)
+                .map(({ slot, player }) => {
+                  if (!player) return null
+                  const color = CLASS_COLORS[player.wowClass] || '#c0c8d4'
+                  const isHi = highlightedSlotId === slot.slotId
+                  return (
+                    <button
+                      key={player.id}
+                      type="button"
+                      onClick={() => {
+                        setSubView('tactics')
+                        setHighlightedSlotId(isHi ? null : slot.slotId)
+                      }}
+                      className={cn(
+                        'inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] transition',
+                        isHi
+                          ? 'border-neon bg-neon/15 shadow-[0_0_12px_rgb(0_242_254/0.25)]'
+                          : 'border-border/80 bg-[#0b1b2d] hover:border-gold/50',
+                      )}
+                      title={`${player.characterName} — ${player.wowClass} (${player.spec}) · Görev: ${slot.duty}`}
+                    >
+                      <span className="rounded bg-[#050d17] px-1 font-mono text-[9px] font-bold text-gold">
+                        {slot.shortLabel}
+                      </span>
+                      <span className="font-semibold" style={{ color }}>
+                        {player.characterName}
+                      </span>
+                      <span className="text-[10px] text-muted-foreground">{player.spec}</span>
+                    </button>
+                  )
+                })}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {subView === 'roadmap' ? (
+        <div className="space-y-5">
+          <div className="rounded-xl border border-border bg-[#071422] p-4">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h4 className="flex items-center gap-2 font-display text-sm font-bold text-gold uppercase">
+                <Compass className="size-4 text-neon" />
+                {config.overview.roadmapTitle}
+              </h4>
+              <span className="text-xs text-muted-foreground">{config.overview.roadmapSubtitle}</span>
+            </div>
+
+            <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-gold/30 bg-[#050d17]">
+              <img
+                src={config.overview.roadmapImage}
+                alt={config.overview.roadmapTitle}
+                className="size-full object-cover"
+              />
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#050d17]/70 via-transparent to-[#050d17]/25" />
+
+              {config.overview.entrances
+                .filter((e) => e.mapPin)
+                .map((ent) => (
+                  <div
+                    key={ent.name}
+                    style={{ left: `${ent.mapPin!.x}%`, top: `${ent.mapPin!.y}%` }}
+                    className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-1/2"
+                  >
+                    <div className="flex flex-col items-center">
+                      <div className="flex size-7 items-center justify-center rounded-full border-2 border-emerald-400 bg-emerald-950/95 text-emerald-300 shadow-[0_0_16px_rgb(52_211_153/0.65)]">
+                        <DoorOpen className="size-3.5" />
+                      </div>
+                      <span className="mt-0.5 rounded border border-emerald-400/60 bg-[#050d17]/95 px-1.5 py-0.5 text-[9px] font-bold whitespace-nowrap text-emerald-300 shadow sm:text-[10px]">
+                        GİRİŞ · {ent.name.split('(')[0].trim()}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+
+              {config.bosses.map((b) => (
+                <button
+                  key={b.id}
+                  type="button"
+                  style={{ left: `${b.mapPin.x}%`, top: `${b.mapPin.y}%` }}
+                  onClick={() => {
+                    setSelectedBossId(b.id)
+                    setSubView('tactics')
+                  }}
+                  className="group absolute -translate-x-1/2 -translate-y-1/2 cursor-pointer transition hover:z-30 hover:scale-110"
+                  title={`${b.name} — Taktik Panosunu Aç`}
+                >
+                  <div className="flex flex-col items-center">
+                    <span className="flex size-7 items-center justify-center rounded-full border-2 border-neon bg-neon/20 font-mono text-xs font-bold text-neon ring-4 ring-neon/20 shadow-[0_0_16px_rgb(0_0_0/0.85)] group-hover:bg-neon group-hover:text-[#050d17] sm:size-8">
+                      {b.order}
+                    </span>
+                    <span className="mt-1 rounded border border-neon/60 bg-[#050d17]/95 px-1.5 py-0.5 text-[9px] font-bold whitespace-nowrap text-neon shadow sm:text-[10px]">
+                      {b.name}
+                    </span>
+                  </div>
+                </button>
+              ))}
+            </div>
+
+            <div className="mt-4 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+              {config.overview.facts.map((f) => (
+                <div key={f.label} className="rounded-lg border border-border/80 bg-[#0b1b2d]/70 px-3 py-2">
+                  <div className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
+                    {f.label}
+                  </div>
+                  <div className="mt-0.5 text-xs font-bold text-foreground">{f.value}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid gap-4 lg:grid-cols-2">
+            <div className="rounded-xl border border-border bg-[#071422] p-4">
+              <h4 className="flex items-center gap-2 font-display text-sm font-bold text-neon uppercase">
+                <Compass className="size-4" />
+                {config.overview.entrancesTitle}
+              </h4>
+              <ul className="mt-3 space-y-2.5">
+                {config.overview.entrances.map((e) => (
+                  <li key={e.name} className="rounded-lg border border-border/70 bg-[#0b1b2d]/60 p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-foreground">{e.name}</span>
+                      <Badge className="border-neon/35 text-[10px] text-neon">{e.coords}</Badge>
+                    </div>
+                    <p className="mt-1 text-xs text-muted-foreground">{e.note}</p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            {config.overview.keyGate && (
+              <div className="rounded-xl border border-gold/30 bg-[#071422] p-4">
+                <h4 className="flex items-center gap-2 font-display text-sm font-bold text-gold uppercase">
+                  <KeyRound className="size-4" />
+                  {config.overview.keyGate.title}
+                </h4>
+                <p className="mt-2 text-xs leading-relaxed text-silver">{config.overview.keyGate.summary}</p>
+                <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                  {config.overview.keyGate.items.map((item, idx) => (
+                    <div
+                      key={item.boss}
+                      className="flex items-center gap-2 rounded-lg border border-border/80 bg-[#0b1b2d]/70 px-2.5 py-2 text-xs"
+                    >
+                      <span className="flex size-5 shrink-0 items-center justify-center rounded bg-gold/15 font-mono text-[10px] font-bold text-gold">
+                        {idx + 1}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="truncate font-semibold text-foreground">{item.boss}</div>
+                        <div className="truncate text-[10px] text-amber-300/90">{item.label}</div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="grid gap-4 lg:grid-cols-[1fr_1.4fr]">
+            <div className="rounded-xl border border-rose-500/30 bg-rose-950/15 p-4">
+              <h4 className="flex items-center gap-2 font-display text-sm font-bold text-rose-300 uppercase">
+                <AlertTriangle className="size-4" />
+                Trash & Kritik Uyarılar
+              </h4>
+              <ul className="mt-3 space-y-2">
+                {config.overview.trashWarnings.map((w) => (
+                  <li key={w} className="flex items-start gap-2 text-xs leading-relaxed text-silver">
+                    <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-rose-400" />
+                    <span>{w}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="rounded-xl border border-border bg-[#071422] p-4">
+              <h4 className="flex items-center gap-2 font-display text-sm font-bold text-gold uppercase">
+                <Sparkles className="size-4 text-neon" />
+                Zorunlu Hazırlık & Consumable Paketi
+              </h4>
+              <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                {config.overview.prepChecklist.map((cat) => (
+                  <div key={cat.title} className="rounded-lg border border-border/70 bg-[#0b1b2d]/60 p-3">
+                    <div className="text-xs font-bold text-neon">{cat.title}</div>
+                    <ul className="mt-2 space-y-1.5">
+                      {cat.items.map((it) => (
+                        <li key={it} className="text-[11px] leading-snug text-silver/90">
+                          • {it}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-5">
+          {/* Wing-Grouped Boss Selector Strip */}
+          <div
+            className={cn(
+              'grid gap-3',
+              config.wings.length >= 4
+                ? 'lg:grid-cols-2'
+                : config.wings.length === 2
+                  ? 'lg:grid-cols-[1.65fr_1fr]'
+                  : 'grid-cols-1',
+            )}
+          >
+            {config.wings.map((wing) => {
+              const wingBosses = config.bosses.filter((b) => b.wing === wing.id)
+              const accentClass =
+                wing.accentTone === 'amber'
+                  ? 'border-amber-500/30'
+                  : wing.accentTone === 'gold'
+                    ? 'border-gold/30'
+                    : 'border-border'
+              const headerTextClass =
+                wing.accentTone === 'amber'
+                  ? 'text-amber-300'
+                  : wing.accentTone === 'gold'
+                    ? 'text-gold'
+                    : wing.accentTone === 'emerald'
+                      ? 'text-emerald-300'
+                      : 'text-neon'
+
+              return (
+                <div key={wing.id} className={cn('rounded-xl border bg-[#071422] p-3', accentClass)}>
+                  <div className={cn('mb-2 flex items-center justify-between text-[11px] font-semibold tracking-wide uppercase', headerTextClass)}>
+                    <span>{wing.title}</span>
+                    <span className="font-mono text-[10px] opacity-80">{wing.badgeText}</span>
+                  </div>
+                  <div
+                    className={cn(
+                      'grid gap-1.5',
+                      wingBosses.length >= 4
+                        ? 'sm:grid-cols-2 xl:grid-cols-4'
+                        : wingBosses.length === 3
+                          ? 'sm:grid-cols-3'
+                          : 'sm:grid-cols-2',
+                    )}
+                  >
+                    {wingBosses.map((b) => (
+                      <button
+                        key={b.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedBossId(b.id)
+                          setHighlightedSlotId(null)
+                        }}
+                        className={cn(
+                          'flex flex-col rounded-lg border px-2.5 py-2 text-left transition',
+                          selectedBossId === b.id
+                            ? 'border-gold bg-gold/15 text-gold shadow-[0_0_16px_rgb(212_175_55/0.15)]'
+                            : 'border-border/80 bg-[#0b1b2d]/70 text-silver hover:border-neon/40',
+                        )}
+                      >
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="font-mono text-[10px] opacity-75">
+                            {config.raidId === 'onyxia' ? `FAZ #${b.order}` : `BOSS #${b.order}`}
+                          </span>
+                          <span className="rounded bg-emerald-500/20 px-1 py-0.5 font-mono text-[8px] font-bold text-emerald-300">
+                            AKTİF
+                          </span>
+                        </div>
+                        <span className="mt-0.5 truncate text-xs font-bold">{b.name}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+
+          {/* Boss Header + Summary */}
+          <div className="rounded-xl border border-border bg-[#071422] p-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge className="border-gold/50 bg-gold/15 text-gold">
+                    {config.raidId === 'onyxia' ? `Faz #${boss.order}` : `Boss #${boss.order}`}
+                  </Badge>
+                  <Badge className="border-neon/40 bg-neon/10 text-neon">{boss.wingLabel}</Badge>
+                  <Badge
+                    className={
+                      boss.difficulty === 'Çok Zor' || boss.difficulty === 'Final'
+                        ? 'border-rose-500/50 bg-rose-500/15 text-rose-300'
+                        : boss.difficulty === 'Zor'
+                          ? 'border-amber-500/50 bg-amber-500/15 text-amber-300'
+                          : 'border-emerald-500/45 bg-emerald-500/10 text-emerald-300'
+                    }
+                  >
+                    Zorluk: {boss.difficulty}
+                  </Badge>
+                </div>
+                <h4 className="mt-2 font-display text-xl font-bold text-gold">{boss.name}</h4>
+                <p className="text-xs text-muted-foreground">
+                  {boss.subtitle} · Konum: {boss.locationLabel}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                {boss.damageSchools.map((sc) => (
+                  <Badge key={sc} className="border-border bg-[#0b1b2d] text-silver">
+                    {sc}
+                  </Badge>
+                ))}
+                {allowDrag && editingSection !== 'summary' && (
+                  <button
+                    type="button"
+                    onClick={openSummaryEditor}
+                    className="inline-flex items-center gap-1 rounded-lg border border-gold/40 bg-gold/10 px-2.5 py-1 text-[11px] font-semibold text-gold transition hover:bg-gold/20"
+                  >
+                    <Pencil className="size-3" />
+                    Düzenle
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {editingSection === 'summary' ? (
+              <div className="mt-3 space-y-3 rounded-xl border border-gold/35 bg-[#0b1b2d]/85 p-3.5">
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-gold uppercase">
+                    Boss Özeti / Genel Taktik
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={summaryDraft}
+                    onChange={(e) => setSummaryDraft(e.target.value)}
+                    maxLength={1200}
+                    className={cn(inputClass, 'w-full resize-y text-xs leading-relaxed')}
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-amber-300 uppercase">
+                    Önemli / Raid Lideri Uyarı Notu
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={ptrNoteDraft}
+                    onChange={(e) => setPtrNoteDraft(e.target.value)}
+                    maxLength={800}
+                    className={cn(inputClass, 'w-full resize-y text-xs leading-relaxed')}
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-[11px] font-semibold text-emerald-300 uppercase">
+                    Önerilen İksirler & Consumable Listesi
+                  </label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {potionsDraft.map((pot, idx) => (
+                      <span
+                        key={`${pot}-${idx}`}
+                        className="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1 text-[11px] text-emerald-200"
+                      >
+                        {pot}
+                        <button
+                          type="button"
+                          onClick={() => setPotionsDraft((prev) => prev.filter((_, i) => i !== idx))}
+                          className="rounded-full p-0.5 text-emerald-300 hover:bg-rose-500/30 hover:text-rose-200"
+                        >
+                          <X className="size-3" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <input
+                      type="text"
+                      value={newPotionInput}
+                      onChange={(e) => setNewPotionInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault()
+                          const clean = newPotionInput.trim()
+                          if (clean && potionsDraft.length < 16) {
+                            setPotionsDraft((prev) => [...prev, clean])
+                            setNewPotionInput('')
+                          }
+                        }
+                      }}
+                      placeholder="Yeni iksir veya eşya ekle..."
+                      maxLength={100}
+                      className={cn(inputClass, 'min-w-[200px] flex-1 py-1.5 text-xs')}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const clean = newPotionInput.trim()
+                        if (clean && potionsDraft.length < 16) {
+                          setPotionsDraft((prev) => [...prev, clean])
+                          setNewPotionInput('')
+                        }
+                      }}
+                      className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/45 bg-emerald-500/15 px-2.5 py-1.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/25"
+                    >
+                      <Plus className="size-3.5" />
+                      Ekle
+                    </button>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-2.5">
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={tacticSaving}
+                      onClick={() =>
+                        void persistBossTacticPatch(
+                          boss.id,
+                          {
+                            summary: summaryDraft.trim() || boss.summary,
+                            ptrNote: ptrNoteDraft.trim(),
+                            recommendedPotions: potionsDraft,
+                          },
+                          'Boss özeti ve iksir listesi güncellendi.',
+                        )
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-b from-[#e8c65a] to-[#b8922a] px-3 py-1.5 text-xs font-semibold text-[#1a1305] hover:brightness-110 disabled:opacity-60"
+                    >
+                      <Save className="size-3.5" />
+                      {tacticSaving ? 'Kaydediliyor...' : 'Kaydet'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={tacticSaving}
+                      onClick={() => setEditingSection(null)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-border bg-[#071422] px-3 py-1.5 text-xs text-silver"
+                    >
+                      <X className="size-3.5" />
+                      İptal
+                    </button>
+                  </div>
+                  {hasSummaryOverride && (
+                    <button
+                      type="button"
+                      disabled={tacticSaving}
+                      onClick={() =>
+                        void persistBossTacticPatch(
+                          boss.id,
+                          { summary: null, ptrNote: null, recommendedPotions: null },
+                          'Boss özeti varsayılana döndürüldü.',
+                        )
+                      }
+                      className="inline-flex items-center gap-1 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-xs text-amber-300"
+                    >
+                      <RotateCcw className="size-3" />
+                      Varsayılana Dön
+                    </button>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <>
+                <p className="mt-3 text-sm leading-relaxed text-silver">{effectiveSummary}</p>
+                {effectivePtrNote && (
+                  <p className="mt-3 flex items-start gap-2 rounded-lg border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+                    <Info className="mt-0.5 size-3.5 shrink-0 text-amber-400" />
+                    <span>{effectivePtrNote}</span>
+                  </p>
+                )}
+                <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-border/60 pt-3">
+                  <span className="text-[11px] font-semibold text-muted-foreground uppercase">Önerilen İksirler:</span>
+                  {effectivePotions.map((pot) => (
+                    <Badge key={pot} className="border-emerald-500/35 bg-emerald-500/10 text-[11px] text-emerald-300">
+                      {pot}
+                    </Badge>
+                  ))}
+                  {hasSummaryOverride && (
+                    <Badge className="ml-auto border-neon/35 bg-neon/10 text-[10px] text-neon">Özel Not</Badge>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+
+          {/* FULL-WIDTH TACTICAL ARENA VISUAL */}
+          <div className="space-y-4">
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h5 className="flex items-center gap-2 font-display text-xs font-bold tracking-wider text-neon uppercase">
+                  <Crosshair className="size-4" />
+                  Taktik Arena Görseli & {activeRoster?.rosterName || config.defaultRosterLabel} Dizilimi
+                </h5>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {saveState === 'saving' && (
+                    <Badge className="border-neon/40 bg-neon/10 text-[10px] text-neon">
+                      <Save className="size-3 animate-pulse" />
+                      Kaydediliyor...
+                    </Badge>
+                  )}
+                  {saveState === 'saved' && (
+                    <Badge className="border-emerald-500/50 bg-emerald-500/15 text-[10px] text-emerald-300">
+                      <Check className="size-3" />
+                      Kaydedildi
+                    </Badge>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setShowOverlays((v) => !v)}
+                    className="rounded-lg border border-border bg-[#071422] px-2.5 py-1 text-[11px] text-silver transition hover:border-neon/40 hover:text-neon"
+                  >
+                    {showOverlays ? 'Ok/Alan Gizle' : 'Ok/Alan Göster'}
+                  </button>
+                  {hasCustomPositions && allowDrag && (
+                    <button
+                      type="button"
+                      onClick={handleResetPositions}
+                      className="inline-flex items-center gap-1 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-1 text-[11px] text-amber-300 transition hover:bg-amber-500/20"
+                    >
+                      <RotateCcw className="size-3" />
+                      Sıfırla
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setFullscreenOpen(true)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-gold/40 bg-gold/10 px-2.5 py-1 text-[11px] font-semibold text-gold transition hover:bg-gold/20"
+                  >
+                    <Maximize2 className="size-3" />
+                    Tam Ekran
+                  </button>
+                </div>
+              </div>
+
+              {allowDrag && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/80 bg-[#071422] px-3 py-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="mr-1 text-[11px] font-semibold text-gold">İkon Ekle:</span>
+                    {CUSTOM_MARKER_PRESETS.map((preset) => (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() => handleAddMarker(preset.id)}
+                        title={`${preset.label} ekle (${preset.defaultNote})`}
+                        className="inline-flex items-center gap-1 rounded-lg border border-border/80 bg-[#0b1b2d] px-2 py-1 text-xs transition hover:border-gold/60 hover:bg-gold/10"
+                      >
+                        <span className="text-sm leading-none">{preset.symbol}</span>
+                        <span className="hidden text-[10px] text-silver sm:inline">{preset.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                  <span className="text-[10px] text-muted-foreground">
+                    Tıkla → ekle, sürükle → köşede açıklama yaz
+                  </span>
+                </div>
+              )}
+
+              <TacticalArenaBoard
+                boss={boss}
+                placedPlayers={placedPlayers}
+                customPositions={customPositions}
+                onMoveSlot={handleMoveSlot}
+                onDragEnd={handleDragEnd}
+                customMarkers={customMarkers}
+                selectedMarkerId={selectedMarkerId}
+                onSelectMarker={setSelectedMarkerId}
+                onMoveMarker={handleMoveMarker}
+                onMarkerDragEnd={handleMarkerDragEnd}
+                highlightedSlotId={highlightedSlotId}
+                onHighlightSlot={setHighlightedSlotId}
+                showOverlays={showOverlays}
+                interactiveDrag={allowDrag}
+              />
+
+              {selectedMarker && allowDrag && (
+                <div className="flex flex-wrap items-center gap-2 rounded-xl border border-gold/45 bg-gold/10 px-3 py-2.5 text-xs">
+                  <span className="text-base leading-none">{getMarkerPreset(selectedMarker.icon).symbol}</span>
+                  <span className="font-semibold text-gold">{getMarkerPreset(selectedMarker.icon).label}:</span>
+                  <input
+                    type="text"
+                    value={markerNoteDraft}
+                    onChange={(e) => setMarkerNoteDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') handleSaveMarkerNote()
+                    }}
+                    placeholder="Köşede görünecek ikon açıklamasını yazın..."
+                    maxLength={140}
+                    className={cn(inputClass, 'min-w-[200px] flex-1 py-1.5 text-xs')}
+                  />
+                  <button
+                    type="button"
+                    onClick={handleSaveMarkerNote}
+                    className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-b from-[#e8c65a] to-[#b8922a] px-3 py-1.5 text-xs font-semibold text-[#1a1305]"
+                  >
+                    <Save className="size-3.5" />
+                    Açıklamayı Kaydet
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteMarker(selectedMarker.id)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-rose-500/45 bg-rose-500/15 px-2.5 py-1.5 text-xs font-medium text-rose-300"
+                  >
+                    <Trash2 className="size-3.5" />
+                    Sil
+                  </button>
+                </div>
+              )}
+
+              {highlightedEntry && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-neon/40 bg-neon/10 px-3 py-2 text-xs">
+                  <div>
+                    <span className="font-mono font-bold text-gold">[{highlightedEntry.slot.shortLabel}]</span>{' '}
+                    <strong
+                      style={{
+                        color: highlightedEntry.player
+                          ? CLASS_COLORS[highlightedEntry.player.wowClass]
+                          : '#e6edf5',
+                      }}
+                    >
+                      {highlightedEntry.player
+                        ? `${highlightedEntry.player.characterName} (${highlightedEntry.player.wowClass} · ${highlightedEntry.player.spec})`
+                        : `Boş ${roleLabel(highlightedEntry.slot.preferredRole)} Slotu`}
+                    </strong>
+                    <span className="text-silver"> — {highlightedEntry.slot.duty}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setHighlightedSlotId(null)}
+                    className="text-[11px] text-neon underline"
+                  >
+                    Seçimi Kaldır
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Below Arena: Position Duty List & Utility Callouts */}
+            <div className="grid gap-4 lg:grid-cols-[1.2fr_1fr]">
+              <div className="rounded-xl border border-border bg-[#071422] p-4">
+                <h5 className="mb-3 flex items-center justify-between font-display text-xs font-bold tracking-wider text-gold uppercase">
+                  <span>Pozisyon Görev Listesi ({activeRoster?.rosterName || config.defaultRosterLabel})</span>
+                  <span className="font-mono text-[10px] text-muted-foreground">{config.teamSizeLabel}</span>
+                </h5>
+                <ul className="grid gap-1.5 sm:grid-cols-2">
+                  {placedPlayers.map(({ slot, player }) => {
+                    const color = player ? CLASS_COLORS[player.wowClass] || '#c0c8d4' : '#64748b'
+                    const isHi = highlightedSlotId === slot.slotId
+                    return (
+                      <li key={slot.slotId}>
+                        <button
+                          type="button"
+                          onClick={() => setHighlightedSlotId(isHi ? null : slot.slotId)}
+                          className={cn(
+                            'flex w-full items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-left text-xs transition',
+                            isHi
+                              ? 'border-neon bg-neon/10'
+                              : 'border-border/60 bg-[#0b1b2d]/60 hover:border-gold/40',
+                          )}
+                        >
+                          <div className="flex min-w-0 items-center gap-2">
+                            <span className="w-7 shrink-0 rounded bg-[#050d17] py-0.5 text-center font-mono text-[10px] font-bold text-gold">
+                              {slot.shortLabel}
+                            </span>
+                            <span className="truncate font-semibold" style={{ color }}>
+                              {player ? player.characterName : `Boş (${roleLabel(slot.preferredRole)})`}
+                            </span>
+                          </div>
+                          <span className="shrink-0 text-[10px] text-muted-foreground">{slot.duty}</span>
+                        </button>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </div>
+
+              {utilityCallouts.length > 0 && (
+                <div className="rounded-xl border border-neon/30 bg-[#071422] p-3.5">
+                  <h5 className="mb-2 flex items-center gap-1.5 font-display text-xs font-bold tracking-wider text-neon uppercase">
+                    <Sparkles className="size-3.5" />
+                    Takım Sınıf Görev Dağılımı
+                  </h5>
+                  <ul className="space-y-2">
+                    {utilityCallouts.map((c) => (
+                      <li key={c.roleTag} className="rounded-lg border border-border/70 bg-[#0b1b2d]/70 p-2.5 text-xs">
+                        <div className="font-bold text-gold">{c.roleTag}</div>
+                        <div className="mt-0.5 text-[11px] font-semibold text-foreground">
+                          {c.players.join(', ')}
+                        </div>
+                        <p className="mt-1 text-[11px] text-muted-foreground">{c.note}</p>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Boss Abilities & Counters */}
+          <div className="rounded-xl border border-border bg-[#071422] p-4">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h5 className="flex items-center gap-2 font-display text-xs font-bold tracking-wider text-rose-300 uppercase">
+                <ShieldAlert className="size-4" />
+                Boss Yetenekleri & Optimum Karşı Hamleler
+              </h5>
+              <div className="flex items-center gap-2">
+                {hasAbilitiesOverride && editingSection !== 'abilities' && (
+                  <Badge className="border-neon/35 bg-neon/10 text-[10px] text-neon">Özel</Badge>
+                )}
+                {allowDrag && editingSection !== 'abilities' && (
+                  <button
+                    type="button"
+                    onClick={openAbilitiesEditor}
+                    className="inline-flex items-center gap-1 rounded-lg border border-gold/40 bg-gold/10 px-2.5 py-1 text-[11px] font-semibold text-gold transition hover:bg-gold/20"
+                  >
+                    <Pencil className="size-3" />
+                    Düzenle
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {editingSection === 'abilities' ? (
+              <div className="space-y-3">
+                {abilitiesDraft.map((ab, idx) => (
+                  <div key={idx} className="space-y-2 rounded-xl border border-gold/30 bg-[#0b1b2d]/80 p-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        type="text"
+                        value={ab.name}
+                        onChange={(e) =>
+                          setAbilitiesDraft((prev) =>
+                            prev.map((item, i) => (i === idx ? { ...item, name: e.target.value } : item)),
+                          )
+                        }
+                        placeholder="Yetenek veya not başlığı..."
+                        maxLength={140}
+                        className={cn(inputClass, 'min-w-[180px] flex-1 py-1.5 text-xs font-semibold')}
+                      />
+                      <input
+                        type="text"
+                        value={ab.school}
+                        onChange={(e) =>
+                          setAbilitiesDraft((prev) =>
+                            prev.map((item, i) => (i === idx ? { ...item, school: e.target.value } : item)),
+                          )
+                        }
+                        placeholder="Okul / Tür"
+                        maxLength={60}
+                        className={cn(inputClass, 'w-40 py-1.5 text-xs')}
+                      />
+                      <select
+                        value={ab.severity}
+                        onChange={(e) =>
+                          setAbilitiesDraft((prev) =>
+                            prev.map((item, i) =>
+                              i === idx
+                                ? {
+                                    ...item,
+                                    severity:
+                                      e.target.value === 'critical'
+                                        ? 'critical'
+                                        : e.target.value === 'medium'
+                                          ? 'medium'
+                                          : 'high',
+                                  }
+                                : item,
+                            ),
+                          )
+                        }
+                        className="rounded-lg border border-border bg-[#071422] px-2.5 py-1.5 text-xs text-foreground"
+                      >
+                        <option value="critical">Kritik</option>
+                        <option value="high">Yüksek</option>
+                        <option value="medium">Orta</option>
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => setAbilitiesDraft((prev) => prev.filter((_, i) => i !== idx))}
+                        className="inline-flex items-center gap-1 rounded-lg border border-rose-500/45 bg-rose-500/15 px-2.5 py-1.5 text-xs text-rose-300"
+                      >
+                        <Trash2 className="size-3.5" />
+                        Sil
+                      </button>
+                    </div>
+                    <div className="grid gap-2 md:grid-cols-2">
+                      <textarea
+                        rows={2}
+                        value={ab.description}
+                        onChange={(e) =>
+                          setAbilitiesDraft((prev) =>
+                            prev.map((item, i) => (i === idx ? { ...item, description: e.target.value } : item)),
+                          )
+                        }
+                        placeholder="Yetenek açıklaması..."
+                        maxLength={700}
+                        className={cn(inputClass, 'w-full resize-y text-xs')}
+                      />
+                      <textarea
+                        rows={2}
+                        value={ab.counter}
+                        onChange={(e) =>
+                          setAbilitiesDraft((prev) =>
+                            prev.map((item, i) => (i === idx ? { ...item, counter: e.target.value } : item)),
+                          )
+                        }
+                        placeholder="Çözüm / karşı hamle..."
+                        maxLength={700}
+                        className={cn(inputClass, 'w-full resize-y text-xs')}
+                      />
+                    </div>
+                  </div>
+                ))}
+
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-2.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={abilitiesDraft.length >= 20}
+                      onClick={() =>
+                        setAbilitiesDraft((prev) => [
+                          ...prev,
+                          { name: '', school: 'Taktik Notu', severity: 'high', description: '', counter: '' },
+                        ])
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-neon/45 bg-neon/10 px-3 py-1.5 text-xs font-semibold text-neon"
+                    >
+                      <Plus className="size-3.5" />
+                      Yeni Yetenek / Not Ekle
+                    </button>
+                    <button
+                      type="button"
+                      disabled={tacticSaving}
+                      onClick={() =>
+                        void persistBossTacticPatch(
+                          boss.id,
+                          { abilities: abilitiesDraft.filter((a) => a.name.trim()) },
+                          'Boss yetenekleri güncellendi.',
+                        )
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-b from-[#e8c65a] to-[#b8922a] px-3 py-1.5 text-xs font-semibold text-[#1a1305]"
+                    >
+                      <Save className="size-3.5" />
+                      {tacticSaving ? 'Kaydediliyor...' : 'Kaydet'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={tacticSaving}
+                      onClick={() => setEditingSection(null)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-border bg-[#071422] px-3 py-1.5 text-xs text-silver"
+                    >
+                      <X className="size-3.5" />
+                      İptal
+                    </button>
+                  </div>
+                  {hasAbilitiesOverride && (
+                    <button
+                      type="button"
+                      disabled={tacticSaving}
+                      onClick={() =>
+                        void persistBossTacticPatch(
+                          boss.id,
+                          { abilities: null },
+                          'Boss yetenekleri varsayılana döndürüldü.',
+                        )
+                      }
+                      className="inline-flex items-center gap-1 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-xs text-amber-300"
+                    >
+                      <RotateCcw className="size-3" />
+                      Varsayılana Dön
+                    </button>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <div className="grid gap-3 md:grid-cols-2">
+                {effectiveAbilities.map((ab, idx) => (
+                  <div
+                    key={`${ab.name}-${idx}`}
+                    className={cn(
+                      'rounded-xl border p-3.5',
+                      ab.severity === 'critical'
+                        ? 'border-rose-500/35 bg-rose-950/15'
+                        : 'border-border/80 bg-[#0b1b2d]/60',
+                    )}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-display text-sm font-bold text-foreground">{ab.name}</span>
+                      <div className="flex items-center gap-1.5">
+                        <Badge className="border-border bg-[#071422] text-[10px] text-silver">{ab.school}</Badge>
+                        <Badge
+                          className={
+                            ab.severity === 'critical'
+                              ? 'border-rose-500/50 bg-rose-500/15 text-[10px] text-rose-300'
+                              : ab.severity === 'medium'
+                                ? 'border-sky-500/45 bg-sky-500/15 text-[10px] text-sky-300'
+                                : 'border-amber-500/50 bg-amber-500/15 text-[10px] text-amber-300'
+                          }
+                        >
+                          {ab.severity === 'critical' ? 'Kritik' : ab.severity === 'medium' ? 'Orta' : 'Yüksek'}
+                        </Badge>
+                      </div>
+                    </div>
+                    {ab.description && <p className="mt-2 text-xs leading-relaxed text-silver/90">{ab.description}</p>}
+                    {ab.counter && (
+                      <p className="mt-2 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1.5 text-xs text-emerald-200">
+                        <strong>Çözüm:</strong> {ab.counter}
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Role Directives (4 Cards) */}
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {(
+              [
+                { key: 'tank', label: 'Tanklar', icon: Shield, tone: 'text-sky-300 border-sky-500/30' },
+                { key: 'healer', label: 'Healerlar', icon: Heart, tone: 'text-emerald-300 border-emerald-500/30' },
+                { key: 'melee', label: 'Melee DPS', icon: Swords, tone: 'text-amber-300 border-amber-500/30' },
+                { key: 'ranged', label: 'Ranged DPS', icon: Crosshair, tone: 'text-purple-300 border-purple-500/30' },
+              ] as const
+            ).map((r) => {
+              const Icon = r.icon
+              const lines = effectiveRoleDirectives[r.key]
+              const isEditingRole = editingSection === `role:${r.key}`
+              const hasRoleOverride = Boolean(bossOverride?.roleDirectives?.[r.key] !== undefined)
+
+              return (
+                <div key={r.key} className={cn('rounded-xl border bg-[#071422] p-3.5', r.tone.split(' ')[1])}>
+                  <div className="flex items-center justify-between gap-2">
+                    <h6 className={cn('flex items-center gap-1.5 font-display text-xs font-bold uppercase', r.tone.split(' ')[0])}>
+                      <Icon className="size-3.5" />
+                      {r.label}
+                    </h6>
+                    <div className="flex items-center gap-1">
+                      {hasRoleOverride && !isEditingRole && (
+                        <span className="rounded bg-neon/15 px-1.5 py-0.5 text-[9px] font-bold text-neon">Özel</span>
+                      )}
+                      {allowDrag && !isEditingRole && (
+                        <button
+                          type="button"
+                          onClick={() => openRoleEditor(r.key)}
+                          className="inline-flex items-center gap-1 rounded-md border border-gold/35 bg-gold/10 px-1.5 py-0.5 text-[10px] font-semibold text-gold transition hover:bg-gold/20"
+                        >
+                          <Pencil className="size-2.5" />
+                          Düzenle
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {isEditingRole ? (
+                    <div className="mt-2.5 space-y-2">
+                      {roleLinesDraft.map((line, idx) => (
+                        <div key={idx} className="flex items-start gap-1.5">
+                          <textarea
+                            rows={2}
+                            value={line}
+                            onChange={(e) =>
+                              setRoleLinesDraft((prev) =>
+                                prev.map((item, i) => (i === idx ? e.target.value : item)),
+                              )
+                            }
+                            maxLength={400}
+                            className={cn(inputClass, 'min-w-0 flex-1 resize-y px-2 py-1 text-[11px] leading-snug')}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setRoleLinesDraft((prev) => prev.filter((_, i) => i !== idx))}
+                            className="mt-0.5 rounded-md border border-rose-500/40 bg-rose-500/15 p-1 text-rose-300"
+                          >
+                            <Trash2 className="size-3" />
+                          </button>
+                        </div>
+                      ))}
+                      <button
+                        type="button"
+                        disabled={roleLinesDraft.length >= 16}
+                        onClick={() => setRoleLinesDraft((prev) => [...prev, ''])}
+                        className="inline-flex w-full items-center justify-center gap-1 rounded-lg border border-dashed border-neon/45 bg-neon/5 py-1 text-[11px] font-semibold text-neon"
+                      >
+                        <Plus className="size-3" />
+                        Madde Ekle
+                      </button>
+                      <div className="flex flex-wrap items-center gap-1.5 border-t border-border/60 pt-2">
+                        <button
+                          type="button"
+                          disabled={tacticSaving}
+                          onClick={() =>
+                            void persistBossTacticPatch(
+                              boss.id,
+                              {
+                                roleDirectives: {
+                                  [r.key]: roleLinesDraft.map((s) => s.trim()).filter(Boolean),
+                                },
+                              },
+                              `${r.label} notları güncellendi.`,
+                            )
+                          }
+                          className="inline-flex items-center gap-1 rounded-md bg-gradient-to-b from-[#e8c65a] to-[#b8922a] px-2.5 py-1 text-[11px] font-semibold text-[#1a1305]"
+                        >
+                          <Save className="size-3" />
+                          Kaydet
+                        </button>
+                        <button
+                          type="button"
+                          disabled={tacticSaving}
+                          onClick={() => setEditingSection(null)}
+                          className="inline-flex items-center gap-1 rounded-md border border-border bg-[#0b1b2d] px-2 py-1 text-[11px] text-silver"
+                        >
+                          İptal
+                        </button>
+                        {hasRoleOverride && (
+                          <button
+                            type="button"
+                            disabled={tacticSaving}
+                            onClick={() =>
+                              void persistBossTacticPatch(
+                                boss.id,
+                                { roleDirectives: { [r.key]: null } },
+                                `${r.label} notları varsayılana döndürüldü.`,
+                              )
+                            }
+                            className="ml-auto inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-[10px] text-amber-300"
+                          >
+                            <RotateCcw className="size-2.5" />
+                            Sıfırla
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ) : (
+                    <ul className="mt-2 space-y-2">
+                      {lines.map((line, idx) => (
+                        <li key={`${idx}-${line}`} className="text-xs leading-relaxed text-silver/90">
+                          • {line}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Fullscreen Tactical Map Modal */}
+      <Modal
+        open={fullscreenOpen}
+        onClose={() => setFullscreenOpen(false)}
+        title={`${boss.name} — Taktik Arena (${activeRoster?.rosterName || config.defaultRosterLabel})`}
+        description="Oyuncu tokenlarını ve işaret ikonlarını sürükleyerek canlı pozisyon planlayabilirsiniz."
+        className="max-h-[96dvh] w-[96vw] max-w-[96vw] sm:max-w-[94vw] xl:max-w-[1600px]"
+      >
+        <div className="mx-auto w-full max-w-[min(90vw,calc(80dvh*16/9))] space-y-2.5">
+          {allowDrag && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/80 bg-[#071422] px-3 py-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="mr-1 text-[11px] font-semibold text-gold">İkon Ekle:</span>
+                {CUSTOM_MARKER_PRESETS.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => handleAddMarker(preset.id)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-border/80 bg-[#0b1b2d] px-2 py-1 text-xs transition hover:border-gold/60 hover:bg-gold/10"
+                  >
+                    <span className="text-sm leading-none">{preset.symbol}</span>
+                    <span className="text-[10px] text-silver">{preset.label}</span>
+                  </button>
+                ))}
+              </div>
+              {selectedMarker && (
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    value={markerNoteDraft}
+                    onChange={(e) => setMarkerNoteDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') handleSaveMarkerNote()
+                    }}
+                    placeholder="İkon açıklaması..."
+                    maxLength={140}
+                    className={cn(inputClass, 'w-56 py-1 text-xs')}
+                  />
+                  <button
+                    type="button"
+                    onClick={handleSaveMarkerNote}
+                    className="rounded-lg bg-gold px-2.5 py-1 text-xs font-semibold text-[#1a1305]"
+                  >
+                    Kaydet
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteMarker(selectedMarker.id)}
+                    className="rounded-lg border border-rose-500/45 bg-rose-500/15 px-2 py-1 text-xs text-rose-300"
+                  >
+                    Sil
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+          <TacticalArenaBoard
+            boss={boss}
+            placedPlayers={placedPlayers}
+            customPositions={customPositions}
+            onMoveSlot={handleMoveSlot}
+            onDragEnd={handleDragEnd}
+            customMarkers={customMarkers}
+            selectedMarkerId={selectedMarkerId}
+            onSelectMarker={setSelectedMarkerId}
+            onMoveMarker={handleMoveMarker}
+            onMarkerDragEnd={handleMarkerDragEnd}
+            highlightedSlotId={highlightedSlotId}
+            onHighlightSlot={setHighlightedSlotId}
+            showOverlays={showOverlays}
+            interactiveDrag={allowDrag}
+          />
+        </div>
+      </Modal>
+    </div>
+  )
+}

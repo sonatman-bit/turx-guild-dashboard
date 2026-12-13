@@ -776,7 +776,6 @@ export function RaidSignupView({
   const [manualAddQuery, setManualAddQuery] = useState('')
   const [manualAddRole, setManualAddRole] = useState<'ALL' | RaidRoleType>('ALL')
   const [manualAddConfirmStatus, setManualAddConfirmStatus] = useState<'PENDING' | 'CONFIRMED'>('PENDING')
-  const [manualAddAwardSignupPt, setManualAddAwardSignupPt] = useState(false)
   const [manualAddNotify, setManualAddNotify] = useState(true)
   const [manualAddIncludeBelow60, setManualAddIncludeBelow60] = useState(false)
   const [manualAddOffSpecMap, setManualAddOffSpecMap] = useState<Record<string, boolean>>({})
@@ -1360,7 +1359,6 @@ export function RaidSignupView({
             setManualAddQuery('')
             setManualAddRole('ALL')
             setManualAddConfirmStatus('PENDING')
-            setManualAddAwardSignupPt(false)
             setManualAddNotify(true)
             setManualAddIncludeBelow60(isGuildMeetingEvent(selectedEvent.raidId))
             setManualAddOffSpecMap({})
@@ -1834,10 +1832,9 @@ export function RaidSignupView({
               assignment,
               useOffSpec,
               confirmStatus: manualAddConfirmStatus,
-              awardSignupPoint: manualAddAwardSignupPt,
               notifyMember: manualAddNotify,
             },
-            `${member.characterName}${useOffSpec ? ` (Off-Spec: ${member.offSpec})` : ''} → ${groupLabel} eklendi.`,
+            `${member.characterName}${useOffSpec ? ` (Off-Spec: ${member.offSpec})` : ''} → ${groupLabel} eklendi (İmza puanı: 0p).`,
           )
           if (ok && typeof window !== 'undefined') {
             window.dispatchEvent(new CustomEvent('turx:messages-updated'))
@@ -1930,18 +1927,12 @@ export function RaidSignupView({
                     <span>Bildirim gönder</span>
                   </label>
 
-                  <label
-                    className="inline-flex cursor-pointer items-center gap-1.5 text-silver"
-                    title="Kapalıysa zorla eklenen oyuncu imza atmadığı için imza puanı (+1p) almaz; sadece konfirme ve raid puanı alır."
+                  <span
+                    className="inline-flex items-center gap-1 rounded-md border border-amber-500/35 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-200"
+                    title="Bu ekrandan eklenen oyuncular imza atmadığı için imza puanı (+1p) almaz; yalnızca konfirme ve raid katılım puanı işlenir."
                   >
-                    <input
-                      type="checkbox"
-                      checked={manualAddAwardSignupPt}
-                      onChange={(e) => setManualAddAwardSignupPt(e.target.checked)}
-                      className="size-3.5 accent-[#d4af37]"
-                    />
-                    <span>İmza puanı (+{rules.signup}p) ver</span>
-                  </label>
+                    İmza Puanı: 0p (Otomatik Kapalı)
+                  </span>
 
                   {!isAddMeeting && (
                     <label className="inline-flex cursor-pointer items-center gap-1.5 text-silver">
@@ -2581,6 +2572,14 @@ function ArchivedEventPanel({
                                   : s.confirmStatus === 'DECLINED_EXCUSED'
                                     ? 'Mazeretli İptal'
                                     : 'Konfirme Yok'}
+                                {s.noSignupPoint && (
+                                  <span
+                                    className="ml-1.5 rounded border border-slate-500/40 bg-slate-500/10 px-1.5 py-0.5 font-mono text-[10px] text-slate-300"
+                                    title="İmza atmadan eklendi — imza puanı 0p"
+                                  >
+                                    İmza 0p
+                                  </span>
+                                )}
                               </>
                             )}
                           </td>
@@ -4330,21 +4329,30 @@ function EventWorkspace({
                                       </span>
                                     </td>
                                     <td className="py-2.5 pr-3">
-                                      <Badge
-                                        className={
-                                          s.confirmStatus === 'CONFIRMED'
-                                            ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
+                                      <div className="flex flex-wrap items-center gap-1">
+                                        <Badge
+                                          className={
+                                            s.confirmStatus === 'CONFIRMED'
+                                              ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
+                                              : s.confirmStatus === 'DECLINED_EXCUSED'
+                                                ? 'border-slate-500/40 bg-slate-500/10 text-slate-300'
+                                                : 'border-amber-500/40 bg-amber-500/10 text-amber-300'
+                                          }
+                                        >
+                                          {s.confirmStatus === 'CONFIRMED'
+                                            ? 'Onaylı'
                                             : s.confirmStatus === 'DECLINED_EXCUSED'
-                                              ? 'border-slate-500/40 bg-slate-500/10 text-slate-300'
-                                              : 'border-amber-500/40 bg-amber-500/10 text-amber-300'
-                                        }
-                                      >
-                                        {s.confirmStatus === 'CONFIRMED'
-                                          ? 'Onaylı'
-                                          : s.confirmStatus === 'DECLINED_EXCUSED'
-                                            ? 'Mazeretli İptal'
-                                            : 'Onay Bekliyor'}
-                                      </Badge>
+                                              ? 'Mazeretli İptal'
+                                              : 'Onay Bekliyor'}
+                                        </Badge>
+                                        {s.noSignupPoint && (
+                                          <span title="İmza atmadan yetkili tarafından eklendi — imza puanı (0p) verilmez">
+                                            <Badge className="border-slate-500/40 bg-slate-500/10 text-slate-300">
+                                              İmza 0p
+                                            </Badge>
+                                          </span>
+                                        )}
+                                      </div>
                                     </td>
                                     <td className="py-2.5 pr-3">
                                       <div className="flex flex-wrap items-center gap-2">

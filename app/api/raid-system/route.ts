@@ -933,7 +933,6 @@ export async function POST(request: Request) {
           const useOffSpec = Boolean(body.useOffSpec)
           const desiredConfirmStatus: 'PENDING' | 'CONFIRMED' =
             body.confirmStatus === 'CONFIRMED' ? 'CONFIRMED' : 'PENDING'
-          const awardSignupPoint = Boolean(body.awardSignupPoint)
           const notifyMember = body.notifyMember !== false
 
           const ev = rs.events.find((e) => e.id === eventId)
@@ -982,7 +981,7 @@ export async function POST(request: Request) {
               officerNote: `Yetkili (${session.username}) tarafından eklendi`,
               forcedByOfficer: true,
               forcedBy: session.username,
-              noSignupPoint: !awardSignupPoint,
+              noSignupPoint: true,
             })
 
             if (notifyMember && member.username.toLowerCase() !== session.username.toLowerCase()) {

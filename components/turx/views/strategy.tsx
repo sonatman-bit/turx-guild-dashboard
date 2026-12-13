@@ -27,7 +27,6 @@ import { MacroLibraryPanel } from '../macro-library-panel'
 import { RaidPrepPanel } from '../raid-prep-panel'
 import { RaidTacticsPanel } from '../raid-tactics-panel'
 import { useSiteCopy } from '../site-copy-provider'
-import { TacticalVideoBriefingPlayer } from '../tactical-video-briefing-player'
 import { useToast } from '../toast'
 import { Badge, Modal, Panel, PanelTitle, SectionHeader } from '../ui'
 
@@ -270,15 +269,9 @@ export function StrategyView() {
 
           <div role="tabpanel" className="mt-4">
             {activeRaid === 0 ? (
-              <>
-                <TacticalVideoBriefingPlayer raidId="barrow" />
-                <BarrowDeepsTacticsPanel />
-              </>
+              <BarrowDeepsTacticsPanel />
             ) : activeRaid === 1 ? (
-              <>
-                <TacticalVideoBriefingPlayer raidId="hyjal" />
-                <RaidTacticsPanel config={HYJAL_RAID_CONFIG} />
-              </>
+              <RaidTacticsPanel config={HYJAL_RAID_CONFIG} />
             ) : (
               <RaidTacticsPanel config={ONYXIA_RAID_CONFIG} />
             )}

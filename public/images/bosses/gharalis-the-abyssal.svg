@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="45%" r="68%">
+      <stop offset="0%" stop-color="#0e7490"/>
+      <stop offset="50%" stop-color="#0c2d48"/>
+      <stop offset="100%" stop-color="#030b16"/>
+    </radialGradient>
+    <radialGradient id="glow" cx="50%" cy="48%" r="46%">
+      <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.5"/>
+      <stop offset="65%" stop-color="#0284c7" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#000" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="scales" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#155e75"/>
+      <stop offset="100%" stop-color="#082f49"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" fill="url(#bg)"/>
+  <circle cx="128" cy="126" r="114" fill="url(#glow)"/>
+  <!-- Swirling Water Tendrils -->
+  <path d="M22 190 Q70 130 48 64 Q86 104 72 184 Z" fill="#06b6d4" opacity="0.25"/>
+  <path d="M234 190 Q186 130 208 64 Q170 104 184 184 Z" fill="#06b6d4" opacity="0.25"/>
+  <!-- Coral-Horned Crest -->
+  <path d="M88 92 L58 38 L84 62 L94 26 L108 68 L128 18 L148 68 L162 26 L172 62 L198 38 L168 92 Z" fill="#0f766e" stroke="#22d3ee" stroke-width="2.5"/>
+  <!-- Naga Hood / Fin Collar -->
+  <path d="M36 256 C44 176 80 154 128 154 C176 154 212 176 220 256 Z" fill="url(#scales)" stroke="#38bdf8" stroke-width="3"/>
+  <path d="M74 114 L42 92 L54 134 L40 162 L82 152 Z" fill="#164e63" stroke="#22d3ee" stroke-width="2"/>
+  <path d="M182 114 L214 92 L202 134 L216 162 L174 152 Z" fill="#164e63" stroke="#22d3ee" stroke-width="2"/>
+  <!-- Abyssal Head -->
+  <path d="M88 96 C88 68 168 68 168 96 C168 136 148 168 128 174 C108 168 88 136 88 96 Z" fill="#0e7490" stroke="#67e8f9" stroke-width="2.5"/>
+  <!-- Bioluminescent Eyes & Gill Slits -->
+  <polygon points="104,116 120,122 106,127" fill="#67e8f9"/>
+  <polygon points="152,116 136,122 150,127" fill="#67e8f9"/>
+  <path d="M112 148 L128 140 L144 148 L128 158 Z" fill="#083344" stroke="#22d3ee" stroke-width="1.5"/>
+  <!-- Abyssal Pearl Core -->
+  <circle cx="128" cy="206" r="14" fill="#22d3ee" stroke="#cffafe" stroke-width="2.5"/>
+  <circle cx="128" cy="206" r="6" fill="#ecfeff"/>
+</svg>

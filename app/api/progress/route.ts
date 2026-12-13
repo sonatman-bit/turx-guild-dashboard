@@ -69,24 +69,57 @@ export async function POST(request: Request) {
     }
 
     const body = (await request.json().catch(() => ({}))) as {
-      action?: 'sync' | 'update_kills'
+      action?: 'sync' | 'update_kills' | 'toggle_boss'
       raidId?: string
       killed?: number
+      bossName?: string
     }
 
     if (body.action === 'update_kills' && body.raidId) {
       let updated = null as ReturnType<typeof computeLiveProgressSnapshot> | null
       await mutateGuildStore((store) => {
         const snap = computeLiveProgressSnapshot(store)
-        snap.raids = snap.raids.map((r) =>
-          r.raidId === body.raidId
-            ? {
-                ...r,
-                killed: Math.max(0, Math.min(r.bosses, Math.floor(Number(body.killed) || 0))),
-                manualOverride: true,
-              }
-            : r,
-        )
+        snap.raids = snap.raids.map((r) => {
+          if (r.raidId !== body.raidId) return r
+          const clampedKilled = Math.max(0, Math.min(r.bosses, Math.floor(Number(body.killed) || 0)))
+          return {
+            ...r,
+            killed: clampedKilled,
+            killedBosses: r.bossNames.slice(0, clampedKilled),
+            manualOverride: true,
+          }
+        })
+        snap.lastSyncedAt = new Date().toISOString()
+        snap.source = 'manual'
+        store.progressTracker = snap
+        updated = snap
+      })
+      return NextResponse.json({ ok: true, progress: updated })
+    }
+
+    if (body.action === 'toggle_boss' && body.raidId && body.bossName) {
+      const targetLower = body.bossName.trim().toLowerCase()
+      let updated = null as ReturnType<typeof computeLiveProgressSnapshot> | null
+      await mutateGuildStore((store) => {
+        const snap = computeLiveProgressSnapshot(store)
+        snap.raids = snap.raids.map((r) => {
+          if (r.raidId !== body.raidId) return r
+          const canonicalName = r.bossNames.find((b) => b.trim().toLowerCase() === targetLower)
+          if (!canonicalName) return r
+          const currentSet = new Set(r.killedBosses.map((b) => b.trim().toLowerCase()))
+          if (currentSet.has(targetLower)) {
+            currentSet.delete(targetLower)
+          } else {
+            currentSet.add(targetLower)
+          }
+          const nextKilledBosses = r.bossNames.filter((b) => currentSet.has(b.trim().toLowerCase()))
+          return {
+            ...r,
+            killed: nextKilledBosses.length,
+            killedBosses: nextKilledBosses,
+            manualOverride: true,
+          }
+        })
         snap.lastSyncedAt = new Date().toISOString()
         snap.source = 'manual'
         store.progressTracker = snap

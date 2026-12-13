@@ -13,7 +13,9 @@ export type RaidProgressEntry = {
   raidName: string
   size: 10 | 20 | 40
   bosses: number
+  bossNames: string[]
   killed: number
+  killedBosses: string[]
   manualOverride?: boolean
   attunementRequired: boolean
   attunementLabel: string
@@ -54,20 +56,39 @@ export function defaultRaidProgressEntries(): RaidProgressEntry[] {
     raidName: r.name,
     size: r.size,
     bosses: r.bosses.length,
+    bossNames: [...r.bosses],
     killed: 0,
+    killedBosses: [],
     attunementRequired: r.id === 'onyxia',
     attunementLabel: r.id === 'onyxia' ? 'Drakefire Amulet (Zorunlu)' : 'Attunement Yok',
   }))
 }
 
-function inferKillsFromRaidSystem(store: GuildStore): Map<string, number> {
+export function normalizeKilledBosses(
+  catalogBosses: string[],
+  rawKilledBosses?: string[],
+  fallbackKilledCount?: number,
+): string[] {
+  if (Array.isArray(rawKilledBosses)) {
+    const killedSet = new Set(
+      rawKilledBosses.map((b) => (typeof b === 'string' ? b.trim().toLowerCase() : '')).filter(Boolean),
+    )
+    return catalogBosses.filter((b) => killedSet.has(b.trim().toLowerCase()))
+  }
+  if (typeof fallbackKilledCount === 'number' && fallbackKilledCount > 0) {
+    return catalogBosses.slice(0, Math.min(catalogBosses.length, Math.floor(fallbackKilledCount)))
+  }
+  return []
+}
+
+function inferKillsFromRaidSystem(store: GuildStore): Map<string, Set<string>> {
   const rs = normalizeRaidSystemStore(store.raidSystem)
   const bossesByRaid = new Map<string, Set<string>>()
   const unlockMs = new Date(PHASE1_RAID_UNLOCK_ISO).getTime()
 
   // Do not auto-infer boss kills before Phase 1 raids actually unlock (prevents demo/test loot awards from showing kills)
   if (Date.now() < unlockMs) {
-    return new Map<string, number>()
+    return bossesByRaid
   }
 
   // Any loot item awarded on or after Phase 1 unlock implies that boss was killed
@@ -106,11 +127,7 @@ function inferKillsFromRaidSystem(store: GuildStore): Map<string, number> {
     }
   }
 
-  const counts = new Map<string, number>()
-  for (const [raidId, set] of bossesByRaid.entries()) {
-    counts.set(raidId, set.size)
-  }
-  return counts
+  return bossesByRaid
 }
 
 export function computeLiveProgressSnapshot(
@@ -123,21 +140,28 @@ export function computeLiveProgressSnapshot(
 
   const raids = defaultRaidProgressEntries().map((base) => {
     const prevRaid = prev?.raids?.find((r) => r.raidId === base.raidId)
-    let killed: number
+    let killedBosses: string[]
     if (prevRaid?.manualOverride) {
-      killed = Math.max(0, Math.min(base.bosses, prevRaid.killed || 0))
+      killedBosses = normalizeKilledBosses(base.bossNames, prevRaid.killedBosses, prevRaid.killed)
     } else if (beforeUnlock) {
       // Before Phase 1 raids open on Dec 9, 2026, ignore pre-launch test/inferred kills unless explicitly overridden
-      killed = 0
+      killedBosses = []
     } else {
-      killed = Math.min(
-        base.bosses,
-        Math.max(prevRaid?.killed || 0, inferredKills.get(base.raidId) || 0),
+      const prevSet = new Set(
+        normalizeKilledBosses(base.bossNames, prevRaid?.killedBosses, prevRaid?.killed).map((b) =>
+          b.trim().toLowerCase(),
+        ),
       )
+      const inferredSet = inferredKills.get(base.raidId)
+      if (inferredSet) {
+        for (const name of inferredSet) prevSet.add(name)
+      }
+      killedBosses = base.bossNames.filter((b) => prevSet.has(b.trim().toLowerCase()))
     }
     return {
       ...base,
-      killed,
+      killed: killedBosses.length,
+      killedBosses,
       ...(prevRaid?.manualOverride ? { manualOverride: true } : {}),
     }
   })

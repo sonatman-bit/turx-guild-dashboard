@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="46%" r="68%">
+      <stop offset="0%" stop-color="#991b1b"/>
+      <stop offset="48%" stop-color="#14532d"/>
+      <stop offset="100%" stop-color="#090d0b"/>
+    </radialGradient>
+    <radialGradient id="briarGlow" cx="50%" cy="50%" r="46%">
+      <stop offset="0%" stop-color="#ef4444" stop-opacity="0.4"/>
+      <stop offset="55%" stop-color="#22c55e" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#000" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="256" height="256" fill="url(#bg)"/>
+  <circle cx="128" cy="128" r="112" fill="url(#briarGlow)"/>
+  <!-- Thorny Briar Vines Frame -->
+  <path d="M26 220 C42 140 24 80 76 34 M230 220 C214 140 232 80 180 34" fill="none" stroke="#4d7c0f" stroke-width="6" stroke-linecap="round"/>
+  <!-- Left & Right Council Figures -->
+  <path d="M24 256 C28 190 54 170 76 170 C98 170 112 190 116 256 Z" fill="#1e293b" stroke="#84cc16" stroke-width="2"/>
+  <circle cx="72" cy="128" r="28" fill="#14532d" stroke="#a3e635" stroke-width="2"/>
+  <circle cx="63" cy="126" r="3.5" fill="#f87171"/>
+  <circle cx="81" cy="126" r="3.5" fill="#f87171"/>
+  <path d="M140 256 C144 190 158 170 180 170 C202 170 228 190 232 256 Z" fill="#1e293b" stroke="#84cc16" stroke-width="2"/>
+  <circle cx="184" cy="128" r="28" fill="#14532d" stroke="#a3e635" stroke-width="2"/>
+  <circle cx="175" cy="126" r="3.5" fill="#f87171"/>
+  <circle cx="193" cy="126" r="3.5" fill="#f87171"/>
+  <!-- Center Briar-Crowned Leader -->
+  <path d="M72 256 C78 174 102 152 128 152 C154 152 178 174 184 256 Z" fill="#0f291e" stroke="#ef4444" stroke-width="2.5"/>
+  <path d="M96 96 L88 54 L110 74 L128 40 L146 74 L168 54 L160 96 Z" fill="#3f6212" stroke="#bef264" stroke-width="2"/>
+  <path d="M98 108 C98 82 158 82 158 108 C158 138 144 158 128 162 C112 158 98 138 98 108 Z" fill="#052e16" stroke="#84cc16" stroke-width="2.5"/>
+  <ellipse cx="116" cy="116" rx="5" ry="3" fill="#4ade80"/>
+  <ellipse cx="140" cy="116" rx="5" ry="3" fill="#4ade80"/>
+</svg>

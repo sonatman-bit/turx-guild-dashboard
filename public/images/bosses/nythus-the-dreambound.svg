@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="46%" r="68%">
+      <stop offset="0%" stop-color="#0d9488"/>
+      <stop offset="48%" stop-color="#4c1d95"/>
+      <stop offset="100%" stop-color="#050816"/>
+    </radialGradient>
+    <radialGradient id="dream" cx="50%" cy="48%" r="48%">
+      <stop offset="0%" stop-color="#5eead4" stop-opacity="0.55"/>
+      <stop offset="55%" stop-color="#a855f7" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#000" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="256" height="256" fill="url(#bg)"/>
+  <circle cx="128" cy="128" r="114" fill="url(#dream)"/>
+  <!-- Ethereal Dragon Wings / Mist -->
+  <path d="M24 178 C30 98 70 58 112 88 L92 162 Z" fill="#14b8a6" opacity="0.35" stroke="#5eead4" stroke-width="2"/>
+  <path d="M232 178 C226 98 186 58 144 88 L164 162 Z" fill="#14b8a6" opacity="0.35" stroke="#5eead4" stroke-width="2"/>
+  <!-- Dragon Horns -->
+  <path d="M96 86 L62 28 L98 62 L114 36 L120 78 Z" fill="#0f766e" stroke="#99f6e4" stroke-width="2"/>
+  <path d="M160 86 L194 28 L158 62 L142 36 L136 78 Z" fill="#0f766e" stroke="#99f6e4" stroke-width="2"/>
+  <!-- Dragon Neck & Head -->
+  <path d="M76 256 C86 190 96 156 128 156 C160 156 170 190 180 256 Z" fill="#134e4a" stroke="#5eead4" stroke-width="2.5"/>
+  <path d="M88 94 L128 66 L168 94 L154 158 L128 182 L102 158 Z" fill="#0f766e" stroke="#a7f3d0" stroke-width="2.5"/>
+  <!-- Luminous Dream Eyes -->
+  <polygon points="102,110 120,118 104,122" fill="#fde047"/>
+  <polygon points="154,110 136,118 152,122" fill="#fde047"/>
+  <!-- Dream Core Rune -->
+  <circle cx="128" cy="204" r="14" fill="#a855f7" stroke="#e9d5ff" stroke-width="2"/>
+  <circle cx="128" cy="204" r="6" fill="#5eead4"/>
+</svg>

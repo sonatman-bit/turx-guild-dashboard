@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="42%" r="65%">
+      <stop offset="0%" stop-color="#6b21a8"/>
+      <stop offset="45%" stop-color="#311052"/>
+      <stop offset="100%" stop-color="#0b0818"/>
+    </radialGradient>
+    <radialGradient id="aura" cx="50%" cy="48%" r="48%">
+      <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.5"/>
+      <stop offset="55%" stop-color="#c084fc" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#000" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="rim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fde68a"/>
+      <stop offset="50%" stop-color="#a855f7"/>
+      <stop offset="100%" stop-color="#4c1d95"/>
+    </linearGradient>
+    <linearGradient id="armor" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#581c87"/>
+      <stop offset="100%" stop-color="#1e1b4b"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" fill="url(#bg)"/>
+  <circle cx="128" cy="122" r="115" fill="url(#aura)"/>
+  <!-- Twilight Crescent Moon -->
+  <path d="M128 18 A56 56 0 1 0 176 92 A44 44 0 1 1 128 18 Z" fill="#fbbf24" opacity="0.28"/>
+  <!-- Antlers / Crown Branches -->
+  <path d="M96 96 C78 72 64 56 54 36 C68 48 80 54 90 64 C86 48 86 34 92 22 C96 42 102 64 108 86 Z" fill="#4c1d95" stroke="#c084fc" stroke-width="2"/>
+  <path d="M160 96 C178 72 192 56 202 36 C188 48 176 54 166 64 C170 48 170 34 164 22 C160 42 154 64 148 86 Z" fill="#4c1d95" stroke="#c084fc" stroke-width="2"/>
+  <!-- Flowing Hair & Shoulders -->
+  <path d="M44 256 C50 186 78 162 128 162 C178 162 206 186 212 256 Z" fill="url(#armor)" stroke="url(#rim)" stroke-width="3"/>
+  <path d="M84 96 C72 132 68 178 74 226 L102 200 L154 200 L182 226 C188 178 184 132 172 96 C158 76 98 76 84 96 Z" fill="#2e1065" stroke="#a855f7" stroke-width="2"/>
+  <!-- Face Silhouette -->
+  <path d="M96 106 C96 80 160 80 160 106 C160 140 144 164 128 168 C112 164 96 140 96 106 Z" fill="#4c1d95" stroke="#e9d5ff" stroke-width="2"/>
+  <!-- Pointed Elf Ears -->
+  <path d="M96 112 L68 96 L88 124 Z" fill="#6b21a8" stroke="#d8b4fe" stroke-width="1.5"/>
+  <path d="M160 112 L188 96 L168 124 Z" fill="#6b21a8" stroke="#d8b4fe" stroke-width="1.5"/>
+  <!-- Crescent Circlet -->
+  <path d="M104 94 Q128 106 152 94" fill="none" stroke="#fbbf24" stroke-width="3"/>
+  <circle cx="128" cy="94" r="5" fill="#fde68a"/>
+  <!-- Glowing Eyes -->
+  <ellipse cx="114" cy="120" rx="6" ry="3.2" fill="#fef08a"/>
+  <ellipse cx="142" cy="120" rx="6" ry="3.2" fill="#fef08a"/>
+  <!-- Dusk Fireflies -->
+  <circle cx="48" cy="78" r="3.5" fill="#fbbf24"/>
+  <circle cx="206" cy="84" r="4" fill="#fde68a"/>
+  <circle cx="64" cy="156" r="2.8" fill="#fbbf24"/>
+  <circle cx="192" cy="150" r="3.2" fill="#e879f9"/>
+  <circle cx="128" cy="212" r="6" fill="#fbbf24" opacity="0.85"/>
+</svg>

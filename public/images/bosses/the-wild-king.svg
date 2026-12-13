@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="42%" r="68%">
+      <stop offset="0%" stop-color="#d97706"/>
+      <stop offset="48%" stop-color="#065f46"/>
+      <stop offset="100%" stop-color="#07130e"/>
+    </radialGradient>
+    <radialGradient id="sunAura" cx="50%" cy="44%" r="48%">
+      <stop offset="0%" stop-color="#fde047" stop-opacity="0.6"/>
+      <stop offset="60%" stop-color="#10b981" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#000" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="antlerGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fef08a"/>
+      <stop offset="55%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#92400e"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" fill="url(#bg)"/>
+  <circle cx="128" cy="118" r="115" fill="url(#sunAura)"/>
+  <!-- Grand Primal Stag Antlers -->
+  <path d="M104 94 C78 72 52 54 32 26 M62 56 L46 20 M80 72 L76 30 M94 84 L106 42" fill="none" stroke="url(#antlerGold)" stroke-width="7" stroke-linecap="round"/>
+  <path d="M152 94 C178 72 204 54 224 26 M194 56 L210 20 M176 72 L180 30 M162 84 L150 42" fill="none" stroke="url(#antlerGold)" stroke-width="7" stroke-linecap="round"/>
+  <!-- Primal Fur Mane & Armored Shoulders -->
+  <path d="M36 256 C46 178 82 152 128 152 C174 152 210 178 220 256 Z" fill="#064e3b" stroke="#fbbf24" stroke-width="3"/>
+  <path d="M78 134 L62 178 L128 196 L194 178 L178 134 Z" fill="#78350f" stroke="#f59e0b" stroke-width="2"/>
+  <!-- Stag King Head & Crown -->
+  <path d="M90 104 C90 74 166 74 166 104 C166 142 148 174 128 180 C108 174 90 142 90 104 Z" fill="#14532d" stroke="#fde047" stroke-width="2.5"/>
+  <polygon points="128,66 138,88 128,96 118,88" fill="#fde047"/>
+  <!-- Blazing Golden Eyes -->
+  <polygon points="104,116 120,122 106,127" fill="#fef08a"/>
+  <polygon points="152,116 136,122 150,127" fill="#fef08a"/>
+  <!-- Royal Forest Crest -->
+  <circle cx="128" cy="212" r="14" fill="#f59e0b" stroke="#fef08a" stroke-width="2.5"/>
+  <path d="M128 202 L134 212 L128 222 L122 212 Z" fill="#ecfdf5"/>
+</svg>

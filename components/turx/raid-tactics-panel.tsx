@@ -3,15 +3,20 @@
 import {
   AlertTriangle,
   Check,
+  ChevronDown,
   Compass,
   Crosshair,
   DoorOpen,
+  ExternalLink,
   Flame,
   Heart,
+  HelpCircle,
   Info,
   KeyRound,
+  ListChecks,
   Map as MapIcon,
   Maximize2,
+  Package,
   Pencil,
   Plus,
   RotateCcw,
@@ -600,6 +605,8 @@ export function RaidTacticsPanel({ config }: { config: RaidGuideConfig }) {
 
   const [selectedMarkerId, setSelectedMarkerId] = useState<string | null>(null)
   const [markerNoteDraft, setMarkerNoteDraft] = useState('')
+  const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0)
+  const [lootExpanded, setLootExpanded] = useState(false)
   const latestPositionsRef = useRef<Record<string, Record<string, { x: number; y: number }>>>({})
   const latestMarkersRef = useRef<Record<string, CustomTacticalMarker[]>>({})
 
@@ -607,6 +614,8 @@ export function RaidTacticsPanel({ config }: { config: RaidGuideConfig }) {
     setSelectedBossId(config.bosses[0].id)
     setHighlightedSlotId(null)
     setEditingSection(null)
+    setOpenFaqIdx(0)
+    setLootExpanded(false)
   }, [config.raidId, config.bosses])
 
   useEffect(() => {
@@ -1406,8 +1415,26 @@ export function RaidTacticsPanel({ config }: { config: RaidGuideConfig }) {
                   >
                     Zorluk: {boss.difficulty}
                   </Badge>
+                  {boss.updatedDate && (
+                    <Badge className="border-emerald-500/40 bg-emerald-500/10 text-[10px] text-emerald-300">
+                      Güncel: {boss.updatedDate}
+                    </Badge>
+                  )}
                 </div>
-                <h4 className="mt-2 font-display text-xl font-bold text-gold">{boss.name}</h4>
+                <div className="mt-2 flex flex-wrap items-center gap-2.5">
+                  <h4 className="font-display text-xl font-bold text-gold">{boss.name}</h4>
+                  {boss.wowheadNpcUrl && (
+                    <a
+                      href={boss.wowheadNpcUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 rounded-md border border-gold/35 bg-gold/10 px-2 py-0.5 text-[11px] font-semibold text-gold transition hover:bg-gold/20"
+                    >
+                      Wowhead
+                      <ExternalLink className="size-3" />
+                    </a>
+                  )}
+                </div>
                 <p className="text-xs text-muted-foreground">
                   {boss.subtitle} · Konum: {boss.locationLabel}
                 </p>
@@ -1566,6 +1593,29 @@ export function RaidTacticsPanel({ config }: { config: RaidGuideConfig }) {
               </div>
             ) : (
               <>
+                {boss.quickMeta && boss.quickMeta.length > 0 && (
+                  <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+                    {boss.quickMeta.map((m) => (
+                      <div key={m.label} className="rounded-lg border border-border/75 bg-[#0b1b2d]/70 px-3 py-2">
+                        <div className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
+                          {m.label}
+                        </div>
+                        <div className="mt-0.5 text-xs font-bold text-foreground">{m.value}</div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {boss.wipeCondition && (
+                  <div className="mt-3 flex items-start gap-2 rounded-lg border border-rose-500/45 bg-rose-950/25 px-3 py-2.5 text-xs leading-relaxed text-rose-200">
+                    <AlertTriangle className="mt-0.5 size-4 shrink-0 text-rose-400" />
+                    <div>
+                      <strong className="font-bold text-rose-300 uppercase">Asıl Wipe Sebebi: </strong>
+                      <span>{boss.wipeCondition}</span>
+                    </div>
+                  </div>
+                )}
+
                 <p className="mt-3 text-sm leading-relaxed text-silver">{effectiveSummary}</p>
                 {effectivePtrNote && (
                   <p className="mt-3 flex items-start gap-2 rounded-lg border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
@@ -1739,6 +1789,45 @@ export function RaidTacticsPanel({ config }: { config: RaidGuideConfig }) {
               )}
             </div>
 
+            {/* Numbered Fight / Wave Loop (Syncs 1-2-3-4 with arena arrows) */}
+            {boss.fightLoop && (
+              <div className="rounded-xl border border-gold/35 bg-gradient-to-br from-[#0c1f34] via-[#081626] to-[#071422] p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h5 className="flex items-center gap-2 font-display text-xs font-bold tracking-wider text-gold uppercase">
+                    <ListChecks className="size-4 text-neon" />
+                    {boss.fightLoop.title}
+                  </h5>
+                  {boss.fightLoop.footerNote && (
+                    <Badge className="border-neon/35 bg-neon/10 text-[10px] text-neon">
+                      {boss.fightLoop.footerNote}
+                    </Badge>
+                  )}
+                </div>
+                {boss.fightLoop.subtitle && (
+                  <p className="mt-1.5 text-xs text-muted-foreground">{boss.fightLoop.subtitle}</p>
+                )}
+                <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                  {boss.fightLoop.steps.map((st) => (
+                    <div
+                      key={st.step}
+                      className="flex flex-col rounded-xl border border-border/80 bg-[#0b1b2d]/75 p-3.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex size-6 items-center justify-center rounded-full border border-gold/60 bg-gold/15 font-mono text-xs font-bold text-gold">
+                          {st.step}
+                        </span>
+                        {st.badge && (
+                          <Badge className="border-neon/35 bg-neon/10 text-[10px] text-neon">{st.badge}</Badge>
+                        )}
+                      </div>
+                      <h6 className="mt-2 font-display text-sm font-bold text-foreground">{st.title}</h6>
+                      <p className="mt-1 text-xs leading-relaxed text-silver/90">{st.detail}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {/* Below Arena: Position Duty List & Utility Callouts */}
             <div className="grid gap-4 lg:grid-cols-[1.2fr_1fr]">
               <div className="rounded-xl border border-border bg-[#071422] p-4">
@@ -1887,6 +1976,68 @@ export function RaidTacticsPanel({ config }: { config: RaidGuideConfig }) {
                         Sil
                       </button>
                     </div>
+                    <div className="grid gap-2 md:grid-cols-3">
+                      <input
+                        type="text"
+                        value={ab.castInfo || ''}
+                        onChange={(e) =>
+                          setAbilitiesDraft((prev) =>
+                            prev.map((item, i) => (i === idx ? { ...item, castInfo: e.target.value } : item)),
+                          )
+                        }
+                        placeholder="Cast / CD / Menzil (ör. 1sn · 20sn CD)"
+                        maxLength={120}
+                        className={cn(inputClass, 'py-1.5 text-xs')}
+                      />
+                      <input
+                        type="text"
+                        value={ab.damageNote || ''}
+                        onChange={(e) =>
+                          setAbilitiesDraft((prev) =>
+                            prev.map((item, i) => (i === idx ? { ...item, damageNote: e.target.value } : item)),
+                          )
+                        }
+                        placeholder="Hasar / Sayı (ör. 5.311 Nature)"
+                        maxLength={120}
+                        className={cn(inputClass, 'py-1.5 text-xs')}
+                      />
+                      <select
+                        value={ab.dispellable || ''}
+                        onChange={(e) =>
+                          setAbilitiesDraft((prev) =>
+                            prev.map((item, i) =>
+                              i === idx
+                                ? {
+                                    ...item,
+                                    dispellable: (e.target.value || undefined) as StoredBossAbilityOverride['dispellable'],
+                                  }
+                                : item,
+                            ),
+                          )
+                        }
+                        aria-label="Dispel durumu"
+                        className="rounded-lg border border-border bg-[#071422] px-2.5 py-1.5 text-xs text-foreground"
+                      >
+                        <option value="">Dispel Bilgisi Yok</option>
+                        <option value="magic">Dispel: Magic ✓</option>
+                        <option value="poison">Dispel: Poison ✓</option>
+                        <option value="disease">Dispel: Disease ✓</option>
+                        <option value="curse">Dispel: Curse ✓</option>
+                        <option value="none">Dispel Edilemez ✗</option>
+                      </select>
+                    </div>
+                    <input
+                      type="text"
+                      value={ab.telegraph || ''}
+                      onChange={(e) =>
+                        setAbilitiesDraft((prev) =>
+                          prev.map((item, i) => (i === idx ? { ...item, telegraph: e.target.value } : item)),
+                        )
+                      }
+                      placeholder="Görsel İpucu / Telegraph (ör. İşaretlenen oyuncu büyür ve mavi parlar)"
+                      maxLength={200}
+                      className={cn(inputClass, 'w-full py-1.5 text-xs')}
+                    />
                     <div className="grid gap-2 md:grid-cols-2">
                       <textarea
                         rows={2}
@@ -1975,6 +2126,83 @@ export function RaidTacticsPanel({ config }: { config: RaidGuideConfig }) {
                     </button>
                   )}
                 </div>
+              </div>
+            ) : effectiveAbilities.some((ab) => ab.castInfo || ab.damageNote || ab.telegraph || ab.dispellable) ? (
+              <div className="overflow-x-auto rounded-xl border border-border/80">
+                <table className="w-full min-w-[640px] border-collapse text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-border/80 bg-[#0b1b2d]/90 text-[11px] font-bold tracking-wider text-gold uppercase">
+                      <th className="w-[26%] px-3.5 py-2.5">Yetenek & Süre</th>
+                      <th className="w-[37%] px-3.5 py-2.5">Ne Yapar? · Sayı & İpucu</th>
+                      <th className="w-[37%] px-3.5 py-2.5">Ne Yapmalı?</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border/60">
+                    {effectiveAbilities.map((ab, idx) => (
+                      <tr
+                        key={`${ab.name}-${idx}`}
+                        className={ab.severity === 'critical' ? 'bg-rose-950/15' : 'bg-[#071422]/60'}
+                      >
+                        <td className="align-top px-3.5 py-3">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {ab.wowheadUrl ? (
+                              <a
+                                href={ab.wowheadUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 font-display text-sm font-bold text-gold hover:underline"
+                              >
+                                {ab.name}
+                                <ExternalLink className="size-3 opacity-75" />
+                              </a>
+                            ) : (
+                              <span className="font-display text-sm font-bold text-foreground">{ab.name}</span>
+                            )}
+                          </div>
+                          <div className="mt-1.5 flex flex-wrap gap-1">
+                            <Badge className="border-border bg-[#0b1b2d] text-[10px] text-silver">{ab.school}</Badge>
+                            {ab.dispellable && (
+                              <Badge
+                                className={
+                                  ab.dispellable === 'none'
+                                    ? 'border-rose-500/40 bg-rose-500/10 text-[10px] text-rose-300'
+                                    : 'border-emerald-500/45 bg-emerald-500/15 text-[10px] text-emerald-300'
+                                }
+                              >
+                                {ab.dispellable === 'none'
+                                  ? 'Dispel YOK ✗'
+                                  : `Dispel: ${ab.dispellable.toUpperCase()} ✓`}
+                              </Badge>
+                            )}
+                          </div>
+                          {ab.castInfo && (
+                            <div className="mt-1.5 font-mono text-[10px] text-muted-foreground">{ab.castInfo}</div>
+                          )}
+                        </td>
+                        <td className="align-top px-3.5 py-3">
+                          {ab.damageNote && (
+                            <Badge className="mb-1.5 border-amber-500/45 bg-amber-500/15 text-[10px] font-bold text-amber-200">
+                              {ab.damageNote}
+                            </Badge>
+                          )}
+                          {ab.description && <p className="leading-relaxed text-silver/90">{ab.description}</p>}
+                          {ab.telegraph && (
+                            <p className="mt-2 rounded-md border border-neon/30 bg-neon/10 px-2.5 py-1.5 text-[11px] text-neon">
+                              <strong>Görsel İpucu:</strong> {ab.telegraph}
+                            </p>
+                          )}
+                        </td>
+                        <td className="align-top px-3.5 py-3">
+                          {ab.counter && (
+                            <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 leading-relaxed text-emerald-200">
+                              {ab.counter}
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             ) : (
               <div className="grid gap-3 md:grid-cols-2">
@@ -2149,6 +2377,124 @@ export function RaidTacticsPanel({ config }: { config: RaidGuideConfig }) {
               )
             })}
           </div>
+
+          {/* Collapsible FAQ / Wipe Traps */}
+          {boss.faq && boss.faq.length > 0 && (
+            <div className="rounded-xl border border-border bg-[#071422] p-4">
+              <h5 className="mb-3 flex items-center gap-2 font-display text-xs font-bold tracking-wider text-neon uppercase">
+                <HelpCircle className="size-4" />
+                Sık Sorulan Tuzaklar & Wipe Soruları ({boss.faq.length})
+              </h5>
+              <div className="space-y-2">
+                {boss.faq.map((item, idx) => {
+                  const isOpen = openFaqIdx === idx
+                  return (
+                    <div
+                      key={item.question}
+                      className="overflow-hidden rounded-lg border border-border/80 bg-[#0b1b2d]/60"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setOpenFaqIdx(isOpen ? null : idx)}
+                        aria-expanded={isOpen}
+                        className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left text-xs font-semibold text-foreground transition hover:bg-white/5"
+                      >
+                        <span>{item.question}</span>
+                        <ChevronDown
+                          className={cn(
+                            'size-4 shrink-0 text-gold transition-transform',
+                            isOpen && 'rotate-180',
+                          )}
+                        />
+                      </button>
+                      {isOpen && (
+                        <div className="border-t border-border/60 bg-[#071422]/60 px-3.5 py-2.5 text-xs leading-relaxed text-silver/90">
+                          {item.answer}
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Collapsible Notable Loot Highlights */}
+          {boss.notableLoot && (
+            <div className="rounded-xl border border-gold/30 bg-[#071422] p-4">
+              <button
+                type="button"
+                onClick={() => setLootExpanded((v) => !v)}
+                aria-expanded={lootExpanded}
+                className="flex w-full items-center justify-between gap-2 text-left"
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <Package className="size-4 text-gold" />
+                  <h5 className="font-display text-xs font-bold tracking-wider text-gold uppercase">
+                    Öne Çıkan Loot & Tier Özeti
+                  </h5>
+                  <Badge className="border-border bg-[#0b1b2d] text-[10px] text-silver">
+                    {boss.notableLoot.items.length} Öne Çıkan Eşya
+                  </Badge>
+                </div>
+                <span className="inline-flex items-center gap-1 text-xs font-medium text-gold">
+                  {lootExpanded ? 'Gizle' : 'Listeyi Aç'}
+                  <ChevronDown className={cn('size-4 transition-transform', lootExpanded && 'rotate-180')} />
+                </span>
+              </button>
+              <p className="mt-1.5 text-xs text-muted-foreground">{boss.notableLoot.summary}</p>
+
+              {lootExpanded && (
+                <div className="mt-3 overflow-x-auto rounded-lg border border-border/80">
+                  <table className="w-full min-w-[520px] border-collapse text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-border/80 bg-[#0b1b2d]/90 text-[10px] font-bold tracking-wider text-gold uppercase">
+                        <th className="px-3 py-2">Eşya</th>
+                        <th className="px-3 py-2">Slot</th>
+                        <th className="px-3 py-2">Öne Çıkan Özellik</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border/60">
+                      {boss.notableLoot.items.map((item) => (
+                        <tr key={item.name} className="bg-[#071422]/60">
+                          <td className="px-3 py-2 font-semibold">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {item.wowheadUrl ? (
+                                <a
+                                  href={item.wowheadUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 text-purple-300 hover:text-gold hover:underline"
+                                >
+                                  {item.name}
+                                  <ExternalLink className="size-2.5 opacity-75" />
+                                </a>
+                              ) : (
+                                <span className="text-purple-300">{item.name}</span>
+                              )}
+                              {item.ilvl && (
+                                <Badge
+                                  className={
+                                    item.ilvl >= 75
+                                      ? 'border-gold/50 bg-gold/15 text-[9px] text-gold'
+                                      : 'border-border bg-[#0b1b2d] text-[9px] text-silver'
+                                  }
+                                >
+                                  ilvl {item.ilvl}
+                                </Badge>
+                              )}
+                            </div>
+                          </td>
+                          <td className="px-3 py-2 text-muted-foreground">{item.slot}</td>
+                          <td className="px-3 py-2 text-silver/90">{item.stats}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
 

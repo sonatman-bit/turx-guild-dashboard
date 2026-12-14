@@ -255,6 +255,11 @@ export type StoredBossAbilityOverride = {
   severity: 'critical' | 'high' | 'medium'
   description: string
   counter: string
+  castInfo?: string
+  damageNote?: string
+  telegraph?: string
+  dispellable?: 'magic' | 'poison' | 'disease' | 'curse' | 'none'
+  wowheadUrl?: string
 }
 
 export type StoredBossTotemItemOverride = {
@@ -293,6 +298,14 @@ export type StoredBossTacticOverride = {
 export type StoredBossTacticsMap = Record<string, StoredBossTacticOverride>
 
 const VALID_TOTEM_ELEMENTS = new Set(['Water', 'Fire', 'Air', 'Earth'])
+
+const VALID_DISPEL_TYPES = new Set(['magic', 'poison', 'disease', 'curse', 'none'])
+
+function normalizeOptionalString(raw: unknown, maxLen: number): string | undefined {
+  if (typeof raw !== 'string') return undefined
+  const trimmed = raw.trim().slice(0, maxLen)
+  return trimmed || undefined
+}
 
 function normalizeStringList(raw: unknown, maxItems: number, maxLen: number): string[] | undefined {
   if (!Array.isArray(raw)) return undefined
@@ -368,6 +381,14 @@ export function normalizeBossTacticOverride(raw: unknown): StoredBossTacticOverr
           ab.severity === 'critical' ? 'critical' : ab.severity === 'medium' ? 'medium' : 'high',
         description: typeof ab.description === 'string' ? ab.description.trim().slice(0, 700) : '',
         counter: typeof ab.counter === 'string' ? ab.counter.trim().slice(0, 700) : '',
+        castInfo: normalizeOptionalString(ab.castInfo, 120),
+        damageNote: normalizeOptionalString(ab.damageNote, 120),
+        telegraph: normalizeOptionalString(ab.telegraph, 200),
+        dispellable:
+          typeof ab.dispellable === 'string' && VALID_DISPEL_TYPES.has(ab.dispellable)
+            ? (ab.dispellable as StoredBossAbilityOverride['dispellable'])
+            : undefined,
+        wowheadUrl: normalizeOptionalString(ab.wowheadUrl, 240),
       })
     }
     out.abilities = cleanAbilities

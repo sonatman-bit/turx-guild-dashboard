@@ -1,5 +1,4 @@
 import type {
-  BossAbility,
   LiveRosterPlayer,
   TacticalArrow,
   TacticalBossMarker,
@@ -7,6 +6,40 @@ import type {
   TacticalZone,
   TotemPriorityCard,
 } from './barrow-deeps-guide'
+
+export type RaidBossAbility = {
+  name: string
+  school: string
+  severity: 'critical' | 'high' | 'medium'
+  description: string
+  counter: string
+  castInfo?: string
+  damageNote?: string
+  telegraph?: string
+  dispellable?: 'magic' | 'poison' | 'disease' | 'curse' | 'none'
+  wowheadUrl?: string
+}
+
+export type RaidFightLoopStep = {
+  step: number
+  title: string
+  detail: string
+  badge?: string
+}
+
+export type RaidBossFaqItem = {
+  question: string
+  answer: string
+}
+
+export type RaidBossLootItem = {
+  name: string
+  slot: string
+  stats: string
+  ilvl?: number
+  rarity?: 'epic' | 'rare'
+  wowheadUrl?: string
+}
 
 export type RaidBossGuide = {
   id: string
@@ -23,10 +56,25 @@ export type RaidBossGuide = {
   recommendedPotions: string[]
   summary: string
   ptrNote?: string
+  updatedDate?: string
+  wowheadNpcUrl?: string
+  quickMeta?: Array<{ label: string; value: string }>
+  wipeCondition?: string
+  fightLoop?: {
+    title: string
+    subtitle?: string
+    steps: RaidFightLoopStep[]
+    footerNote?: string
+  }
   mapPin: { x: number; y: number }
   arenaImage: string
   arenaLegend: string
-  abilities: BossAbility[]
+  abilities: RaidBossAbility[]
+  faq?: RaidBossFaqItem[]
+  notableLoot?: {
+    summary: string
+    items: RaidBossLootItem[]
+  }
   totemBreakdown?: {
     title: string
     ruleNote: string

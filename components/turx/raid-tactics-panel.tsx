@@ -115,18 +115,18 @@ function roleLabel(role: RaidRoleType): string {
 function zoneColors(tone: TacticalZone['tone']): { fill: string; stroke: string; text: string } {
   switch (tone) {
     case 'danger':
-      return { fill: 'rgba(239, 68, 68, 0.22)', stroke: 'rgba(248, 113, 113, 0.85)', text: '#fca5a5' }
+      return { fill: 'rgba(239, 68, 68, 0.10)', stroke: 'rgba(248, 113, 113, 0.44)', text: '#fca5a5' }
     case 'frost':
-      return { fill: 'rgba(56, 189, 248, 0.22)', stroke: 'rgba(56, 189, 248, 0.85)', text: '#7dd3fc' }
+      return { fill: 'rgba(56, 189, 248, 0.10)', stroke: 'rgba(56, 189, 248, 0.44)', text: '#7dd3fc' }
     case 'poison':
-      return { fill: 'rgba(34, 197, 94, 0.22)', stroke: 'rgba(74, 222, 128, 0.85)', text: '#86efac' }
+      return { fill: 'rgba(34, 197, 94, 0.10)', stroke: 'rgba(74, 222, 128, 0.44)', text: '#86efac' }
     case 'arcane':
-      return { fill: 'rgba(168, 85, 247, 0.22)', stroke: 'rgba(192, 132, 252, 0.85)', text: '#d8b4fe' }
+      return { fill: 'rgba(168, 85, 247, 0.10)', stroke: 'rgba(192, 132, 252, 0.44)', text: '#d8b4fe' }
     case 'gold':
-      return { fill: 'rgba(212, 175, 55, 0.14)', stroke: 'rgba(212, 175, 55, 0.8)', text: '#fde68a' }
+      return { fill: 'rgba(212, 175, 55, 0.08)', stroke: 'rgba(212, 175, 55, 0.42)', text: '#fde68a' }
     case 'safe':
     default:
-      return { fill: 'rgba(0, 242, 254, 0.08)', stroke: 'rgba(0, 242, 254, 0.5)', text: '#67e8f9' }
+      return { fill: 'rgba(0, 242, 254, 0.04)', stroke: 'rgba(0, 242, 254, 0.30)', text: '#67e8f9' }
   }
 }
 
@@ -263,13 +263,13 @@ function TacticalArenaBoard({
               <marker
                 key={tone}
                 id={`arrow-${boss.id}-${tone}`}
-                markerWidth="5.5"
-                markerHeight="5.5"
-                refX="3.8"
-                refY="2.75"
+                markerWidth="3.8"
+                markerHeight="3.8"
+                refX="2.8"
+                refY="1.9"
                 orient="auto"
               >
-                <path d="M 0 0 L 5.5 2.75 L 0 5.5 z" fill={arrowStroke(tone)} />
+                <path d="M 0 0 L 3.8 1.9 L 0 3.8 z" fill={arrowStroke(tone)} fillOpacity="0.68" />
               </marker>
             ))}
           </defs>
@@ -287,18 +287,19 @@ function TacticalArenaBoard({
                     r={z.r}
                     fill={c.fill}
                     stroke={c.stroke}
-                    strokeWidth="0.55"
-                    strokeDasharray={z.dashed ? '2 1.4' : undefined}
+                    strokeWidth="0.32"
+                    strokeDasharray={z.dashed ? '1.8 1.5' : undefined}
                   />
                   {z.label && (
                     <text
                       x={sx}
-                      y={sy + z.r + 3.2}
+                      y={sy + z.r + 2.8}
                       textAnchor="middle"
                       fill={c.text}
-                      fontSize="2.7"
-                      fontWeight="700"
-                      style={{ paintOrder: 'stroke', stroke: '#050d17', strokeWidth: '0.8px' }}
+                      fontSize="2.1"
+                      fontWeight="600"
+                      opacity="0.78"
+                      style={{ paintOrder: 'stroke', stroke: '#050d17', strokeWidth: '0.55px' }}
                     >
                       {z.label}
                     </text>
@@ -312,16 +313,17 @@ function TacticalArenaBoard({
             const ly = sy + Math.sin(rad) * (z.length * 0.62)
             return (
               <g key={`z-${idx}`}>
-                <path d={d} fill={c.fill} stroke={c.stroke} strokeWidth="0.55" />
+                <path d={d} fill={c.fill} stroke={c.stroke} strokeWidth="0.32" />
                 {z.label && (
                   <text
                     x={lx}
                     y={ly}
                     textAnchor="middle"
                     fill={c.text}
-                    fontSize="2.6"
-                    fontWeight="700"
-                    style={{ paintOrder: 'stroke', stroke: '#050d17', strokeWidth: '0.8px' }}
+                    fontSize="2.1"
+                    fontWeight="600"
+                    opacity="0.78"
+                    style={{ paintOrder: 'stroke', stroke: '#050d17', strokeWidth: '0.55px' }}
                   >
                     {z.label}
                   </text>
@@ -350,19 +352,21 @@ function TacticalArenaBoard({
                   d={d}
                   fill="none"
                   stroke={stroke}
-                  strokeWidth="0.8"
-                  strokeDasharray="2.2 1.4"
+                  strokeWidth="0.42"
+                  strokeOpacity="0.62"
+                  strokeDasharray="1.8 1.4"
                   markerEnd={`url(#arrow-${boss.id}-${a.tone})`}
                 />
                 {a.label && (
                   <text
                     x={mx}
-                    y={my - 2}
+                    y={my - 1.8}
                     textAnchor="middle"
                     fill={stroke}
-                    fontSize="2.7"
-                    fontWeight="700"
-                    style={{ paintOrder: 'stroke', stroke: '#050d17', strokeWidth: '0.8px' }}
+                    fontSize="2.1"
+                    fontWeight="600"
+                    opacity="0.78"
+                    style={{ paintOrder: 'stroke', stroke: '#050d17', strokeWidth: '0.55px' }}
                   >
                     {a.label}
                   </text>
@@ -382,29 +386,31 @@ function TacticalArenaBoard({
           <div className="flex flex-col items-center">
             <div
               className={cn(
-                'flex items-center justify-center rounded-full border-2 shadow-[0_0_20px_rgb(0_0_0/0.8)]',
+                'flex items-center justify-center rounded-full shadow-[0_0_16px_rgb(0_0_0/0.8)]',
                 bm.tone === 'boss'
-                  ? 'size-10 border-rose-400 bg-rose-950/90 text-rose-200 sm:size-12'
+                  ? 'size-9 border-2 border-rose-400 bg-rose-950/90 text-rose-200 sm:size-11'
                   : bm.tone === 'totem'
-                    ? 'size-8 border-amber-400 bg-amber-950/90 text-amber-200 sm:size-9'
+                    ? 'size-7 border border-amber-400/80 bg-amber-950/85 text-amber-200 opacity-90 sm:size-8'
                     : bm.tone === 'object'
-                      ? 'size-10 border-purple-400 bg-purple-950/90 text-purple-200 sm:size-11'
-                      : 'size-9 border-orange-400 bg-orange-950/90 text-orange-200 sm:size-10',
+                      ? 'size-7 border border-purple-400/80 bg-purple-950/85 text-purple-200 opacity-90 sm:size-8'
+                      : 'size-7 border border-orange-400/80 bg-orange-950/85 text-orange-200 opacity-90 sm:size-8',
               )}
             >
               {bm.tone === 'totem' ? (
-                <Flame className="size-4 sm:size-5" />
+                <Flame className="size-3.5 sm:size-4" />
               ) : bm.tone === 'object' ? (
-                <Sparkles className="size-4 sm:size-5" />
+                <Sparkles className="size-3.5 sm:size-4" />
+              ) : bm.tone === 'boss' ? (
+                <Skull className="size-4 sm:size-5" />
               ) : (
-                <Skull className="size-5 sm:size-6" />
+                <Skull className="size-3.5 sm:size-4" />
               )}
             </div>
-            <span className="mt-1 rounded-md border border-white/15 bg-[#050d17]/90 px-2 py-0.5 text-[10px] font-bold whitespace-nowrap text-white shadow sm:text-[11px]">
+            <span className="mt-0.5 rounded-md border border-white/15 bg-[#050d17]/88 px-1.5 py-0.5 text-[9px] font-bold whitespace-nowrap text-white shadow sm:text-[10px]">
               {bm.label}
             </span>
             {bm.sublabel && (
-              <span className="rounded bg-black/75 px-1.5 text-[9px] font-medium whitespace-nowrap text-gold">
+              <span className="rounded bg-black/70 px-1 text-[8px] font-medium whitespace-nowrap text-gold/90">
                 {bm.sublabel}
               </span>
             )}

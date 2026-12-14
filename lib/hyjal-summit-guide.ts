@@ -31,8 +31,8 @@ export const HYJAL_BOSS_GUIDES: RaidBossGuide[] = [
     summary:
       'Rootspire platformundaki ilk karşılaşma: Bandalar dış halkadaki Treant’ları uyandırır, oyuncuları kökler, 3 oyuncuya patlayan mavi bomba (Heaven’s Wrath) bırakır ve tanka 15 yardlık ön koni (Wild Slash) vurur. Karşılaşmada faz geçişi yoktur — aynı 4 adımlı dalga döngüsü boss düşene kadar tekrarlanır.',
     mapPin: { x: 16, y: 80 },
-    arenaImage: '/images/raids/hyjal-summit/arena-labyrinth.jpg',
-    arenaLegend: 'Wild Slash (15yd) Sadece Tank · 1: OT Treant’ları Bossa Çek · 2: Mavi Parlayanlar Kenara (10yd) · 3: Roots Dispel',
+    arenaImage: '/images/raids/hyjal-summit/boss-bandalar.svg',
+    arenaLegend: 'Wild Slash (15yd) Sadece Tank · 1: OT Treant’ları Bossa Çek · 2: Mavi Parlayan Kenara (10yd) · 3: Roots Dispel',
     fightLoop: {
       title: 'Her Dalga Savaş Döngüsü (1 → 2 → 3 → 4)',
       subtitle:
@@ -143,21 +143,16 @@ export const HYJAL_BOSS_GUIDES: RaidBossGuide[] = [
     },
     bossMarkers: [
       { label: 'Bandalar', sublabel: '15yd Wild Slash (Dışa)', x: 50, y: 31, tone: 'boss' },
-      { label: 'Treant #1', sublabel: '1: OT Bossa Çeker', x: 24, y: 38, tone: 'add' },
-      { label: 'Treant #2', sublabel: '1: OT Bossa Çeker', x: 76, y: 38, tone: 'add' },
-      { label: 'Mavi Bomba Kenar', sublabel: '2: Heaven’s Wrath (10yd)', x: 82, y: 72, tone: 'object' },
+      { label: 'Treant (Dış Halka)', sublabel: '1: OT Bossa Çeker', x: 24, y: 39, tone: 'add' },
     ],
     zones: [
-      { kind: 'cone', x: 50, y: 31, angleDeg: -90, spreadDeg: 75, length: 15, tone: 'danger', label: 'Wild Slash (15yd · 5.311)' },
-      { kind: 'circle', x: 50, y: 52, r: 13, tone: 'safe', label: 'Stack / Cleave Alanı', dashed: true },
-      { kind: 'circle', x: 82, y: 72, r: 9, tone: 'frost', label: '10yd Patlama', dashed: true },
-      { kind: 'circle', x: 18, y: 72, r: 9, tone: 'frost', label: '10yd Patlama', dashed: true },
+      { kind: 'cone', x: 50, y: 31, angleDeg: -90, spreadDeg: 70, length: 14, tone: 'danger', label: 'Wild Slash (15yd)' },
+      { kind: 'circle', x: 50, y: 55, r: 12.5, tone: 'safe', label: 'Grup Stack', dashed: true },
+      { kind: 'circle', x: 80, y: 66, r: 7.5, tone: 'frost', label: 'Kenara Kaç (10yd)', dashed: true },
     ],
     arrows: [
-      { fromX: 27, fromY: 39, toX: 43, toY: 35, tone: 'gold', label: '1: Treant Cleave' },
-      { fromX: 73, fromY: 39, toX: 57, toY: 35, tone: 'gold', label: '1: Treant Cleave' },
-      { fromX: 60, fromY: 57, toX: 78, toY: 69, tone: 'neon', label: '2: Mavi Parla → Kenar' },
-      { fromX: 40, fromY: 57, toX: 22, toY: 69, tone: 'neon', label: '2: Kenara Kaç' },
+      { fromX: 28, fromY: 39, toX: 43, toY: 34, tone: 'gold', label: '1: OT Bossa Çek' },
+      { fromX: 60, fromY: 58, toX: 74, toY: 64, tone: 'neon', label: '2: Mavi Bomba → Kenara' },
     ],
     slots: [
       { slotId: 't1', preferredRole: 'TANK', shortLabel: 'MT', duty: 'Bandalar (Önü Dışa)', x: 50, y: 15 },

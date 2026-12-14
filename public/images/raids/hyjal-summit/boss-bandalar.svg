@@ -1,0 +1,151 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900">
+  <defs>
+    <!-- Deep forest abyss backdrop -->
+    <radialGradient id="abyssBg" cx="50%" cy="48%" r="70%">
+      <stop offset="0%" stop-color="#0d1f1d"/>
+      <stop offset="55%" stop-color="#071314"/>
+      <stop offset="100%" stop-color="#04090c"/>
+    </radialGradient>
+
+    <!-- Stone platform surface -->
+    <radialGradient id="stonePlatform" cx="50%" cy="46%" r="54%">
+      <stop offset="0%" stop-color="#222d34"/>
+      <stop offset="68%" stop-color="#182229"/>
+      <stop offset="100%" stop-color="#10181f"/>
+    </radialGradient>
+
+    <!-- Subtle emerald World Tree glow along the outer Treant ring -->
+    <radialGradient id="emeraldRimGlow" cx="50%" cy="47%" r="52%">
+      <stop offset="72%" stop-color="#10b981" stop-opacity="0"/>
+      <stop offset="88%" stop-color="#10b981" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#059669" stop-opacity="0.03"/>
+    </radialGradient>
+
+    <!-- Platform drop-off shadow onto the forest canopy -->
+    <radialGradient id="cliffDropShadow" cx="50%" cy="48%" r="50%">
+      <stop offset="82%" stop-color="#020609" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#020609" stop-opacity="0"/>
+    </radialGradient>
+
+    <filter id="softGlow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="7" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- 1. Forest Canopy & Misty Cliff Drop-Off Around Platform -->
+  <rect width="1600" height="900" fill="url(#abyssBg)"/>
+
+  <!-- Layered dark emerald treetop clusters around the drop-off rim -->
+  <g opacity="0.62">
+    <circle cx="120" cy="110" r="145" fill="#0c2620"/><circle cx="235" cy="70" r="110" fill="#103027"/>
+    <circle cx="95" cy="285" r="130" fill="#0a201b"/><circle cx="150" cy="460" r="145" fill="#0c251f"/>
+    <circle cx="110" cy="645" r="135" fill="#0f2c24"/><circle cx="215" cy="810" r="145" fill="#0a201a"/>
+    <circle cx="385" cy="845" r="125" fill="#0f2d24"/><circle cx="1475" cy="115" r="150" fill="#0c2620"/>
+    <circle cx="1355" cy="75" r="115" fill="#103027"/><circle cx="1505" cy="300" r="135" fill="#0a201b"/>
+    <circle cx="1455" cy="475" r="145" fill="#0c251f"/><circle cx="1490" cy="660" r="135" fill="#0f2c24"/>
+    <circle cx="1385" cy="815" r="140" fill="#0a201a"/><circle cx="1215" cy="845" r="120" fill="#0f2d24"/>
+    <circle cx="400" cy="65" r="115" fill="#0b221c"/><circle cx="1200" cy="65" r="115" fill="#0b221c"/>
+  </g>
+
+  <!-- Lighter moss canopy highlights -->
+  <g opacity="0.32" fill="#1b4d3e">
+    <circle cx="135" cy="135" r="55"/><circle cx="170" cy="470" r="65"/><circle cx="145" cy="675" r="58"/>
+    <circle cx="1460" cy="140" r="60"/><circle cx="1435" cy="485" r="62"/><circle cx="1450" cy="690" r="56"/>
+    <circle cx="290" cy="830" r="52"/><circle cx="1310" cy="830" r="52"/>
+  </g>
+
+  <!-- Misty forest haze around outer edges -->
+  <ellipse cx="260" cy="240" rx="220" ry="120" fill="#134e4a" opacity="0.12" filter="url(#softGlow)"/>
+  <ellipse cx="1340" cy="660" rx="220" ry="120" fill="#134e4a" opacity="0.12" filter="url(#softGlow)"/>
+
+  <!-- 2. Cliff Rim Shadow & Elevated Rootspire Stone Platform -->
+  <circle cx="800" cy="435" r="455" fill="url(#cliffDropShadow)"/>
+
+  <!-- South Entry Stone Bridge / Stairs (Orienting Entrance vs North Boss) -->
+  <g>
+    <path d="M 710 755 L 695 900 L 905 900 L 890 755 Z" fill="#151e25" stroke="#31414b" stroke-width="4"/>
+    <!-- Entry stair steps -->
+    <line x1="704" y1="870" x2="896" y2="870" stroke="#283640" stroke-width="4"/>
+    <line x1="708" y1="838" x2="892" y2="838" stroke="#283640" stroke-width="3.5"/>
+    <line x1="712" y1="806" x2="888" y2="806" stroke="#283640" stroke-width="3"/>
+    <!-- Entry bridge stone parapets -->
+    <rect x="692" y="775" width="22" height="125" rx="6" fill="#233039" stroke="#3a4c57" stroke-width="2"/>
+    <rect x="886" y="775" width="22" height="125" rx="6" fill="#233039" stroke="#3a4c57" stroke-width="2"/>
+    <!-- Glowing stone braziers flanking entrance -->
+    <circle cx="703" cy="788" r="11" fill="#1e293b" stroke="#64748b" stroke-width="2"/>
+    <circle cx="703" cy="788" r="5" fill="#34d399" filter="url(#softGlow)" opacity="0.85"/>
+    <circle cx="897" cy="788" r="11" fill="#1e293b" stroke="#64748b" stroke-width="2"/>
+    <circle cx="897" cy="788" r="5" fill="#34d399" filter="url(#softGlow)" opacity="0.85"/>
+  </g>
+
+  <!-- Main Circular Platform Base -->
+  <circle cx="800" cy="430" r="395" fill="url(#stonePlatform)" stroke="#384954" stroke-width="8"/>
+  <circle cx="800" cy="430" r="386" fill="url(#emeraldRimGlow)" stroke="#24333d" stroke-width="2"/>
+
+  <!-- Mossy Outer Treant-Spawn Ring Edge (Clearly defines edge run zone & Treant perimeter) -->
+  <circle cx="800" cy="430" r="345" fill="none" stroke="#1e3a34" stroke-width="22" opacity="0.55"/>
+  <circle cx="800" cy="430" r="332" fill="none" stroke="#334550" stroke-width="2" stroke-dasharray="28 16" opacity="0.65"/>
+
+  <!-- Concentric Stone Paving Slabs (Low contrast for crisp icon readability) -->
+  <circle cx="800" cy="430" r="248" fill="#1a252d" stroke="#2c3b46" stroke-width="2.5"/>
+  <circle cx="800" cy="430" r="158" fill="#1e2a33" stroke="#31414d" stroke-width="2"/>
+  <circle cx="800" cy="430" r="72" fill="#212f38" stroke="#3b4d5a" stroke-width="2"/>
+
+  <!-- Radial Night Elf Stone Seam Lines -->
+  <g stroke="#293742" stroke-width="1.8" opacity="0.7">
+    <line x1="800" y1="85" x2="800" y2="358"/>
+    <line x1="800" y1="502" x2="800" y2="775"/>
+    <line x1="455" y1="430" x2="728" y2="430"/>
+    <line x1="872" y1="430" x2="1145" y2="430"/>
+    <line x1="556" y1="186" x2="749" y2="379"/>
+    <line x1="851" y1="481" x2="1044" y2="674"/>
+    <line x1="1044" y1="186" x2="851" y2="379"/>
+    <line x1="749" y1="481" x2="556" y2="674"/>
+  </g>
+
+  <!-- Subtle Ancient Druid Center Motif -->
+  <g fill="none" stroke="#34d399" opacity="0.16">
+    <circle cx="800" cy="430" r="54" stroke-width="2" stroke-dasharray="10 8"/>
+    <circle cx="800" cy="430" r="34" stroke-width="1.5"/>
+  </g>
+
+  <!-- Broken Weather-worn Stone Rim Pillars (8 positions around outer edge) -->
+  <g fill="#26333d" stroke="#475863" stroke-width="2">
+    <circle cx="800" cy="52" r="20"/>
+    <circle cx="532" cy="162" r="18"/><circle cx="1068" cy="162" r="18"/>
+    <circle cx="422" cy="430" r="19"/><circle cx="1178" cy="430" r="19"/>
+    <circle cx="532" cy="698" r="18"/><circle cx="1068" cy="698" r="18"/>
+  </g>
+
+  <!-- 3. Massive Gnarled World Tree Roots Curving Around Rootspire Perimeter -->
+  <g fill="none" stroke-linecap="round">
+    <!-- West/North-West Giant Roots -->
+    <path d="M 315 245 Q 375 300 412 365 Q 438 415 418 485 Q 395 565 340 620" stroke="#3d281c" stroke-width="26" opacity="0.92"/>
+    <path d="M 315 245 Q 375 300 412 365 Q 438 415 418 485 Q 395 565 340 620" stroke="#593c2a" stroke-width="10" opacity="0.72"/>
+    <path d="M 412 365 Q 458 340 492 315" stroke="#462e20" stroke-width="12" opacity="0.85"/>
+    <path d="M 418 485 Q 465 510 502 535" stroke="#462e20" stroke-width="11" opacity="0.82"/>
+
+    <!-- East/North-East Giant Roots -->
+    <path d="M 1285 245 Q 1225 300 1188 365 Q 1162 415 1182 485 Q 1205 565 1260 620" stroke="#3d281c" stroke-width="26" opacity="0.92"/>
+    <path d="M 1285 245 Q 1225 300 1188 365 Q 1162 415 1182 485 Q 1205 565 1260 620" stroke="#593c2a" stroke-width="10" opacity="0.72"/>
+    <path d="M 1188 365 Q 1142 340 1108 315" stroke="#462e20" stroke-width="12" opacity="0.85"/>
+    <path d="M 1182 485 Q 1135 510 1098 535" stroke="#462e20" stroke-width="11" opacity="0.82"/>
+
+    <!-- North Crown Roots (Behind Boss Tank Position) -->
+    <path d="M 555 95 Q 675 35 800 38 Q 925 35 1045 95" stroke="#3b261a" stroke-width="24" opacity="0.9"/>
+    <path d="M 555 95 Q 675 35 800 38 Q 925 35 1045 95" stroke="#573a28" stroke-width="9" opacity="0.7"/>
+    <path d="M 710 42 Q 730 85 755 110" stroke="#452d1e" stroke-width="10" opacity="0.8"/>
+    <path d="M 890 42 Q 870 85 845 110" stroke="#452d1e" stroke-width="10" opacity="0.8"/>
+  </g>
+
+  <!-- Faint Bioluminescent Spores / Moss Patches on Root Edges (Treant Wake Zones) -->
+  <g fill="#34d399" opacity="0.32" filter="url(#softGlow)">
+    <circle cx="445" cy="340" r="10"/><circle cx="465" cy="520" r="8"/>
+    <circle cx="1155" cy="340" r="10"/><circle cx="1135" cy="520" r="8"/>
+    <circle cx="660" cy="95" r="9"/><circle cx="940" cy="95" r="9"/>
+  </g>
+</svg>

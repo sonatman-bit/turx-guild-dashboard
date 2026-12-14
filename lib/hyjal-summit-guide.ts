@@ -26,6 +26,8 @@ export const HYJAL_BOSS_GUIDES: RaidBossGuide[] = [
     ],
     wipeCondition:
       'Tek başına hiçbir yetenek öldürmez; raid sadece Treant dalgaları biriktiğinde ve Heaven’s Wrath (mavi bomba) grubun ortasında patladığında wipe yer!',
+    abilitiesIntro:
+      'Bandalar’ın oyun içi 5 yeteneği vardır. Tek başına hiçbiri zor değildir; raid yalnızca Treant dalgaları biriktiği anda grup içinde Heaven’s Wrath patladığında wipe yer.',
     summary:
       'Rootspire platformundaki ilk karşılaşma: Bandalar dış halkadaki Treant’ları uyandırır, oyuncuları kökler, 3 oyuncuya patlayan mavi bomba (Heaven’s Wrath) bırakır ve tanka 15 yardlık ön koni (Wild Slash) vurur. Karşılaşmada faz geçişi yoktur — aynı 4 adımlı dalga döngüsü boss düşene kadar tekrarlanır.',
     mapPin: { x: 16, y: 80 },
@@ -76,7 +78,7 @@ export const HYJAL_BOSS_GUIDES: RaidBossGuide[] = [
         counter: 'MT bossu raidden tamamen uzağa çevirir; tank dışında hiçbir oyuncu ön koniye girmez.',
       },
       {
-        name: 'Force of Nature (Treant Dalgaları)',
+        name: 'Force of Nature',
         school: 'Nature',
         severity: 'critical',
         castInfo: '10sn channel · Pull’da & periyodik',
@@ -87,7 +89,7 @@ export const HYJAL_BOSS_GUIDES: RaidBossGuide[] = [
         counter: 'OT her Treant’ı hemen toplayıp Bandalar’ın üstüne çeker. Bir sonraki dalga gelmeden cleave/AoE ile bitirilmelidir.',
       },
       {
-        name: "Heaven's Wrath (Mavi Bomba)",
+        name: "Heaven's Wrath",
         school: 'Nature',
         severity: 'critical',
         castInfo: '3 hedef · ~5sn gecikme · 10 yd patlama',

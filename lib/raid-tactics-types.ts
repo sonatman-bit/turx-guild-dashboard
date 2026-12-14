@@ -60,6 +60,7 @@ export type RaidBossGuide = {
   wowheadNpcUrl?: string
   quickMeta?: Array<{ label: string; value: string }>
   wipeCondition?: string
+  abilitiesIntro?: string
   fightLoop?: {
     title: string
     subtitle?: string

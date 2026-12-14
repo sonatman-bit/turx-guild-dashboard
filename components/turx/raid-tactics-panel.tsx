@@ -1638,6 +1638,366 @@ export function RaidTacticsPanel({ config }: { config: RaidGuideConfig }) {
             )}
           </div>
 
+          {/* Boss Abilities & Counters (Placed right below Boss Summary so players learn English spell names + Turkish counters first) */}
+          <div className="rounded-xl border border-border bg-[#071422] p-4">
+            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+              <h5 className="flex items-center gap-2 font-display text-xs font-bold tracking-wider text-rose-300 uppercase">
+                <ShieldAlert className="size-4" />
+                Boss Yetenekleri (Oyun İçi Adlar & Türkçe Çözümler)
+              </h5>
+              <div className="flex items-center gap-2">
+                {hasAbilitiesOverride && editingSection !== 'abilities' && (
+                  <Badge className="border-neon/35 bg-neon/10 text-[10px] text-neon">Özel</Badge>
+                )}
+                {allowDrag && editingSection !== 'abilities' && (
+                  <button
+                    type="button"
+                    onClick={openAbilitiesEditor}
+                    className="inline-flex items-center gap-1 rounded-lg border border-gold/40 bg-gold/10 px-2.5 py-1 text-[11px] font-semibold text-gold transition hover:bg-gold/20"
+                  >
+                    <Pencil className="size-3" />
+                    Düzenle
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {boss.abilitiesIntro && editingSection !== 'abilities' && (
+              <p className="mb-3 text-xs leading-relaxed text-silver/90">{boss.abilitiesIntro}</p>
+            )}
+
+            {editingSection === 'abilities' ? (
+              <div className="space-y-3">
+                {abilitiesDraft.map((ab, idx) => (
+                  <div key={idx} className="space-y-2 rounded-xl border border-gold/30 bg-[#0b1b2d]/80 p-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        type="text"
+                        value={ab.name}
+                        onChange={(e) =>
+                          setAbilitiesDraft((prev) =>
+                            prev.map((item, i) => (i === idx ? { ...item, name: e.target.value } : item)),
+                          )
+                        }
+                        placeholder="Yetenek veya not başlığı..."
+                        maxLength={140}
+                        className={cn(inputClass, 'min-w-[180px] flex-1 py-1.5 text-xs font-semibold')}
+                      />
+                      <input
+                        type="text"
+                        value={ab.school}
+                        onChange={(e) =>
+                          setAbilitiesDraft((prev) =>
+                            prev.map((item, i) => (i === idx ? { ...item, school: e.target.value } : item)),
+                          )
+                        }
+                        placeholder="Okul / Tür"
+                        maxLength={60}
+                        className={cn(inputClass, 'w-40 py-1.5 text-xs')}
+                      />
+                      <select
+                        value={ab.severity}
+                        onChange={(e) =>
+                          setAbilitiesDraft((prev) =>
+                            prev.map((item, i) =>
+                              i === idx
+                                ? {
+                                    ...item,
+                                    severity:
+                                      e.target.value === 'critical'
+                                        ? 'critical'
+                                        : e.target.value === 'medium'
+                                          ? 'medium'
+                                          : 'high',
+                                  }
+                                : item,
+                            ),
+                          )
+                        }
+                        className="rounded-lg border border-border bg-[#071422] px-2.5 py-1.5 text-xs text-foreground"
+                      >
+                        <option value="critical">Kritik</option>
+                        <option value="high">Yüksek</option>
+                        <option value="medium">Orta</option>
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => setAbilitiesDraft((prev) => prev.filter((_, i) => i !== idx))}
+                        className="inline-flex items-center gap-1 rounded-lg border border-rose-500/45 bg-rose-500/15 px-2.5 py-1.5 text-xs text-rose-300"
+                      >
+                        <Trash2 className="size-3.5" />
+                        Sil
+                      </button>
+                    </div>
+                    <div className="grid gap-2 md:grid-cols-3">
+                      <input
+                        type="text"
+                        value={ab.castInfo || ''}
+                        onChange={(e) =>
+                          setAbilitiesDraft((prev) =>
+                            prev.map((item, i) => (i === idx ? { ...item, castInfo: e.target.value } : item)),
+                          )
+                        }
+                        placeholder="Cast / CD / Menzil (ör. 1sn · 20sn CD)"
+                        maxLength={120}
+                        className={cn(inputClass, 'py-1.5 text-xs')}
+                      />
+                      <input
+                        type="text"
+                        value={ab.damageNote || ''}
+                        onChange={(e) =>
+                          setAbilitiesDraft((prev) =>
+                            prev.map((item, i) => (i === idx ? { ...item, damageNote: e.target.value } : item)),
+                          )
+                        }
+                        placeholder="Hasar / Sayı (ör. 5.311 Nature)"
+                        maxLength={120}
+                        className={cn(inputClass, 'py-1.5 text-xs')}
+                      />
+                      <select
+                        value={ab.dispellable || ''}
+                        onChange={(e) =>
+                          setAbilitiesDraft((prev) =>
+                            prev.map((item, i) =>
+                              i === idx
+                                ? {
+                                    ...item,
+                                    dispellable: (e.target.value || undefined) as StoredBossAbilityOverride['dispellable'],
+                                  }
+                                : item,
+                            ),
+                          )
+                        }
+                        aria-label="Dispel durumu"
+                        className="rounded-lg border border-border bg-[#071422] px-2.5 py-1.5 text-xs text-foreground"
+                      >
+                        <option value="">Dispel Bilgisi Yok</option>
+                        <option value="magic">Dispel: Magic ✓</option>
+                        <option value="poison">Dispel: Poison ✓</option>
+                        <option value="disease">Dispel: Disease ✓</option>
+                        <option value="curse">Dispel: Curse ✓</option>
+                        <option value="none">Dispel Edilemez ✗</option>
+                      </select>
+                    </div>
+                    <input
+                      type="text"
+                      value={ab.telegraph || ''}
+                      onChange={(e) =>
+                        setAbilitiesDraft((prev) =>
+                          prev.map((item, i) => (i === idx ? { ...item, telegraph: e.target.value } : item)),
+                        )
+                      }
+                      placeholder="Görsel İpucu / Telegraph (ör. İşaretlenen oyuncu büyür ve mavi parlar)"
+                      maxLength={200}
+                      className={cn(inputClass, 'w-full py-1.5 text-xs')}
+                    />
+                    <div className="grid gap-2 md:grid-cols-2">
+                      <textarea
+                        rows={2}
+                        value={ab.description}
+                        onChange={(e) =>
+                          setAbilitiesDraft((prev) =>
+                            prev.map((item, i) => (i === idx ? { ...item, description: e.target.value } : item)),
+                          )
+                        }
+                        placeholder="Yetenek açıklaması..."
+                        maxLength={700}
+                        className={cn(inputClass, 'w-full resize-y text-xs')}
+                      />
+                      <textarea
+                        rows={2}
+                        value={ab.counter}
+                        onChange={(e) =>
+                          setAbilitiesDraft((prev) =>
+                            prev.map((item, i) => (i === idx ? { ...item, counter: e.target.value } : item)),
+                          )
+                        }
+                        placeholder="Çözüm / karşı hamle..."
+                        maxLength={700}
+                        className={cn(inputClass, 'w-full resize-y text-xs')}
+                      />
+                    </div>
+                  </div>
+                ))}
+
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-2.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={abilitiesDraft.length >= 20}
+                      onClick={() =>
+                        setAbilitiesDraft((prev) => [
+                          ...prev,
+                          { name: '', school: 'Taktik Notu', severity: 'high', description: '', counter: '' },
+                        ])
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-neon/45 bg-neon/10 px-3 py-1.5 text-xs font-semibold text-neon"
+                    >
+                      <Plus className="size-3.5" />
+                      Yeni Yetenek / Not Ekle
+                    </button>
+                    <button
+                      type="button"
+                      disabled={tacticSaving}
+                      onClick={() =>
+                        void persistBossTacticPatch(
+                          boss.id,
+                          { abilities: abilitiesDraft.filter((a) => a.name.trim()) },
+                          'Boss yetenekleri güncellendi.',
+                        )
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-b from-[#e8c65a] to-[#b8922a] px-3 py-1.5 text-xs font-semibold text-[#1a1305]"
+                    >
+                      <Save className="size-3.5" />
+                      {tacticSaving ? 'Kaydediliyor...' : 'Kaydet'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={tacticSaving}
+                      onClick={() => setEditingSection(null)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-border bg-[#071422] px-3 py-1.5 text-xs text-silver"
+                    >
+                      <X className="size-3.5" />
+                      İptal
+                    </button>
+                  </div>
+                  {hasAbilitiesOverride && (
+                    <button
+                      type="button"
+                      disabled={tacticSaving}
+                      onClick={() =>
+                        void persistBossTacticPatch(
+                          boss.id,
+                          { abilities: null },
+                          'Boss yetenekleri varsayılana döndürüldü.',
+                        )
+                      }
+                      className="inline-flex items-center gap-1 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-xs text-amber-300"
+                    >
+                      <RotateCcw className="size-3" />
+                      Varsayılana Dön
+                    </button>
+                  )}
+                </div>
+              </div>
+            ) : effectiveAbilities.some((ab) => ab.castInfo || ab.damageNote || ab.telegraph || ab.dispellable) ? (
+              <div className="overflow-x-auto rounded-xl border border-border/80">
+                <table className="w-full min-w-[640px] border-collapse text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-border/80 bg-[#0b1b2d]/90 text-[11px] font-bold tracking-wider text-gold uppercase">
+                      <th className="w-[26%] px-3.5 py-2.5">Yetenek (Oyun İçi Ad)</th>
+                      <th className="w-[37%] px-3.5 py-2.5">Ne Yapar?</th>
+                      <th className="w-[37%] px-3.5 py-2.5">Ne Yapmalı?</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border/60">
+                    {effectiveAbilities.map((ab, idx) => (
+                      <tr
+                        key={`${ab.name}-${idx}`}
+                        className={ab.severity === 'critical' ? 'bg-rose-950/15' : 'bg-[#071422]/60'}
+                      >
+                        <td className="align-top px-3.5 py-3">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {ab.wowheadUrl ? (
+                              <a
+                                href={ab.wowheadUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 font-display text-sm font-bold text-gold hover:underline"
+                              >
+                                {ab.name}
+                                <ExternalLink className="size-3 opacity-75" />
+                              </a>
+                            ) : (
+                              <span className="font-display text-sm font-bold text-foreground">{ab.name}</span>
+                            )}
+                          </div>
+                          <div className="mt-1.5 flex flex-wrap gap-1">
+                            <Badge className="border-border bg-[#0b1b2d] text-[10px] text-silver">{ab.school}</Badge>
+                            {ab.dispellable && (
+                              <Badge
+                                className={
+                                  ab.dispellable === 'none'
+                                    ? 'border-rose-500/40 bg-rose-500/10 text-[10px] text-rose-300'
+                                    : 'border-emerald-500/45 bg-emerald-500/15 text-[10px] text-emerald-300'
+                                }
+                              >
+                                {ab.dispellable === 'none'
+                                  ? 'Dispel YOK ✗'
+                                  : `Dispel: ${ab.dispellable.toUpperCase()} ✓`}
+                              </Badge>
+                            )}
+                          </div>
+                          {ab.castInfo && (
+                            <div className="mt-1.5 font-mono text-[10px] text-muted-foreground">{ab.castInfo}</div>
+                          )}
+                        </td>
+                        <td className="align-top px-3.5 py-3">
+                          {ab.damageNote && (
+                            <Badge className="mb-1.5 border-amber-500/45 bg-amber-500/15 text-[10px] font-bold text-amber-200">
+                              {ab.damageNote}
+                            </Badge>
+                          )}
+                          {ab.description && <p className="leading-relaxed text-silver/90">{ab.description}</p>}
+                          {ab.telegraph && (
+                            <p className="mt-2 rounded-md border border-neon/30 bg-neon/10 px-2.5 py-1.5 text-[11px] text-neon">
+                              <strong>Görsel İpucu:</strong> {ab.telegraph}
+                            </p>
+                          )}
+                        </td>
+                        <td className="align-top px-3.5 py-3">
+                          {ab.counter && (
+                            <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 leading-relaxed text-emerald-200">
+                              {ab.counter}
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="grid gap-3 md:grid-cols-2">
+                {effectiveAbilities.map((ab, idx) => (
+                  <div
+                    key={`${ab.name}-${idx}`}
+                    className={cn(
+                      'rounded-xl border p-3.5',
+                      ab.severity === 'critical'
+                        ? 'border-rose-500/35 bg-rose-950/15'
+                        : 'border-border/80 bg-[#0b1b2d]/60',
+                    )}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-display text-sm font-bold text-foreground">{ab.name}</span>
+                      <div className="flex items-center gap-1.5">
+                        <Badge className="border-border bg-[#071422] text-[10px] text-silver">{ab.school}</Badge>
+                        <Badge
+                          className={
+                            ab.severity === 'critical'
+                              ? 'border-rose-500/50 bg-rose-500/15 text-[10px] text-rose-300'
+                              : ab.severity === 'medium'
+                                ? 'border-sky-500/45 bg-sky-500/15 text-[10px] text-sky-300'
+                                : 'border-amber-500/50 bg-amber-500/15 text-[10px] text-amber-300'
+                          }
+                        >
+                          {ab.severity === 'critical' ? 'Kritik' : ab.severity === 'medium' ? 'Orta' : 'Yüksek'}
+                        </Badge>
+                      </div>
+                    </div>
+                    {ab.description && <p className="mt-2 text-xs leading-relaxed text-silver/90">{ab.description}</p>}
+                    {ab.counter && (
+                      <p className="mt-2 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1.5 text-xs text-emerald-200">
+                        <strong>Çözüm:</strong> {ab.counter}
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
           {/* FULL-WIDTH TACTICAL ARENA VISUAL */}
           <div className="space-y-4">
             <div className="space-y-2.5">
@@ -1887,362 +2247,6 @@ export function RaidTacticsPanel({ config }: { config: RaidGuideConfig }) {
                 </div>
               )}
             </div>
-          </div>
-
-          {/* Boss Abilities & Counters */}
-          <div className="rounded-xl border border-border bg-[#071422] p-4">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h5 className="flex items-center gap-2 font-display text-xs font-bold tracking-wider text-rose-300 uppercase">
-                <ShieldAlert className="size-4" />
-                Boss Yetenekleri & Optimum Karşı Hamleler
-              </h5>
-              <div className="flex items-center gap-2">
-                {hasAbilitiesOverride && editingSection !== 'abilities' && (
-                  <Badge className="border-neon/35 bg-neon/10 text-[10px] text-neon">Özel</Badge>
-                )}
-                {allowDrag && editingSection !== 'abilities' && (
-                  <button
-                    type="button"
-                    onClick={openAbilitiesEditor}
-                    className="inline-flex items-center gap-1 rounded-lg border border-gold/40 bg-gold/10 px-2.5 py-1 text-[11px] font-semibold text-gold transition hover:bg-gold/20"
-                  >
-                    <Pencil className="size-3" />
-                    Düzenle
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {editingSection === 'abilities' ? (
-              <div className="space-y-3">
-                {abilitiesDraft.map((ab, idx) => (
-                  <div key={idx} className="space-y-2 rounded-xl border border-gold/30 bg-[#0b1b2d]/80 p-3">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <input
-                        type="text"
-                        value={ab.name}
-                        onChange={(e) =>
-                          setAbilitiesDraft((prev) =>
-                            prev.map((item, i) => (i === idx ? { ...item, name: e.target.value } : item)),
-                          )
-                        }
-                        placeholder="Yetenek veya not başlığı..."
-                        maxLength={140}
-                        className={cn(inputClass, 'min-w-[180px] flex-1 py-1.5 text-xs font-semibold')}
-                      />
-                      <input
-                        type="text"
-                        value={ab.school}
-                        onChange={(e) =>
-                          setAbilitiesDraft((prev) =>
-                            prev.map((item, i) => (i === idx ? { ...item, school: e.target.value } : item)),
-                          )
-                        }
-                        placeholder="Okul / Tür"
-                        maxLength={60}
-                        className={cn(inputClass, 'w-40 py-1.5 text-xs')}
-                      />
-                      <select
-                        value={ab.severity}
-                        onChange={(e) =>
-                          setAbilitiesDraft((prev) =>
-                            prev.map((item, i) =>
-                              i === idx
-                                ? {
-                                    ...item,
-                                    severity:
-                                      e.target.value === 'critical'
-                                        ? 'critical'
-                                        : e.target.value === 'medium'
-                                          ? 'medium'
-                                          : 'high',
-                                  }
-                                : item,
-                            ),
-                          )
-                        }
-                        className="rounded-lg border border-border bg-[#071422] px-2.5 py-1.5 text-xs text-foreground"
-                      >
-                        <option value="critical">Kritik</option>
-                        <option value="high">Yüksek</option>
-                        <option value="medium">Orta</option>
-                      </select>
-                      <button
-                        type="button"
-                        onClick={() => setAbilitiesDraft((prev) => prev.filter((_, i) => i !== idx))}
-                        className="inline-flex items-center gap-1 rounded-lg border border-rose-500/45 bg-rose-500/15 px-2.5 py-1.5 text-xs text-rose-300"
-                      >
-                        <Trash2 className="size-3.5" />
-                        Sil
-                      </button>
-                    </div>
-                    <div className="grid gap-2 md:grid-cols-3">
-                      <input
-                        type="text"
-                        value={ab.castInfo || ''}
-                        onChange={(e) =>
-                          setAbilitiesDraft((prev) =>
-                            prev.map((item, i) => (i === idx ? { ...item, castInfo: e.target.value } : item)),
-                          )
-                        }
-                        placeholder="Cast / CD / Menzil (ör. 1sn · 20sn CD)"
-                        maxLength={120}
-                        className={cn(inputClass, 'py-1.5 text-xs')}
-                      />
-                      <input
-                        type="text"
-                        value={ab.damageNote || ''}
-                        onChange={(e) =>
-                          setAbilitiesDraft((prev) =>
-                            prev.map((item, i) => (i === idx ? { ...item, damageNote: e.target.value } : item)),
-                          )
-                        }
-                        placeholder="Hasar / Sayı (ör. 5.311 Nature)"
-                        maxLength={120}
-                        className={cn(inputClass, 'py-1.5 text-xs')}
-                      />
-                      <select
-                        value={ab.dispellable || ''}
-                        onChange={(e) =>
-                          setAbilitiesDraft((prev) =>
-                            prev.map((item, i) =>
-                              i === idx
-                                ? {
-                                    ...item,
-                                    dispellable: (e.target.value || undefined) as StoredBossAbilityOverride['dispellable'],
-                                  }
-                                : item,
-                            ),
-                          )
-                        }
-                        aria-label="Dispel durumu"
-                        className="rounded-lg border border-border bg-[#071422] px-2.5 py-1.5 text-xs text-foreground"
-                      >
-                        <option value="">Dispel Bilgisi Yok</option>
-                        <option value="magic">Dispel: Magic ✓</option>
-                        <option value="poison">Dispel: Poison ✓</option>
-                        <option value="disease">Dispel: Disease ✓</option>
-                        <option value="curse">Dispel: Curse ✓</option>
-                        <option value="none">Dispel Edilemez ✗</option>
-                      </select>
-                    </div>
-                    <input
-                      type="text"
-                      value={ab.telegraph || ''}
-                      onChange={(e) =>
-                        setAbilitiesDraft((prev) =>
-                          prev.map((item, i) => (i === idx ? { ...item, telegraph: e.target.value } : item)),
-                        )
-                      }
-                      placeholder="Görsel İpucu / Telegraph (ör. İşaretlenen oyuncu büyür ve mavi parlar)"
-                      maxLength={200}
-                      className={cn(inputClass, 'w-full py-1.5 text-xs')}
-                    />
-                    <div className="grid gap-2 md:grid-cols-2">
-                      <textarea
-                        rows={2}
-                        value={ab.description}
-                        onChange={(e) =>
-                          setAbilitiesDraft((prev) =>
-                            prev.map((item, i) => (i === idx ? { ...item, description: e.target.value } : item)),
-                          )
-                        }
-                        placeholder="Yetenek açıklaması..."
-                        maxLength={700}
-                        className={cn(inputClass, 'w-full resize-y text-xs')}
-                      />
-                      <textarea
-                        rows={2}
-                        value={ab.counter}
-                        onChange={(e) =>
-                          setAbilitiesDraft((prev) =>
-                            prev.map((item, i) => (i === idx ? { ...item, counter: e.target.value } : item)),
-                          )
-                        }
-                        placeholder="Çözüm / karşı hamle..."
-                        maxLength={700}
-                        className={cn(inputClass, 'w-full resize-y text-xs')}
-                      />
-                    </div>
-                  </div>
-                ))}
-
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-2.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      disabled={abilitiesDraft.length >= 20}
-                      onClick={() =>
-                        setAbilitiesDraft((prev) => [
-                          ...prev,
-                          { name: '', school: 'Taktik Notu', severity: 'high', description: '', counter: '' },
-                        ])
-                      }
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-neon/45 bg-neon/10 px-3 py-1.5 text-xs font-semibold text-neon"
-                    >
-                      <Plus className="size-3.5" />
-                      Yeni Yetenek / Not Ekle
-                    </button>
-                    <button
-                      type="button"
-                      disabled={tacticSaving}
-                      onClick={() =>
-                        void persistBossTacticPatch(
-                          boss.id,
-                          { abilities: abilitiesDraft.filter((a) => a.name.trim()) },
-                          'Boss yetenekleri güncellendi.',
-                        )
-                      }
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-b from-[#e8c65a] to-[#b8922a] px-3 py-1.5 text-xs font-semibold text-[#1a1305]"
-                    >
-                      <Save className="size-3.5" />
-                      {tacticSaving ? 'Kaydediliyor...' : 'Kaydet'}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={tacticSaving}
-                      onClick={() => setEditingSection(null)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-border bg-[#071422] px-3 py-1.5 text-xs text-silver"
-                    >
-                      <X className="size-3.5" />
-                      İptal
-                    </button>
-                  </div>
-                  {hasAbilitiesOverride && (
-                    <button
-                      type="button"
-                      disabled={tacticSaving}
-                      onClick={() =>
-                        void persistBossTacticPatch(
-                          boss.id,
-                          { abilities: null },
-                          'Boss yetenekleri varsayılana döndürüldü.',
-                        )
-                      }
-                      className="inline-flex items-center gap-1 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-xs text-amber-300"
-                    >
-                      <RotateCcw className="size-3" />
-                      Varsayılana Dön
-                    </button>
-                  )}
-                </div>
-              </div>
-            ) : effectiveAbilities.some((ab) => ab.castInfo || ab.damageNote || ab.telegraph || ab.dispellable) ? (
-              <div className="overflow-x-auto rounded-xl border border-border/80">
-                <table className="w-full min-w-[640px] border-collapse text-left text-xs">
-                  <thead>
-                    <tr className="border-b border-border/80 bg-[#0b1b2d]/90 text-[11px] font-bold tracking-wider text-gold uppercase">
-                      <th className="w-[26%] px-3.5 py-2.5">Yetenek & Süre</th>
-                      <th className="w-[37%] px-3.5 py-2.5">Ne Yapar? · Sayı & İpucu</th>
-                      <th className="w-[37%] px-3.5 py-2.5">Ne Yapmalı?</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border/60">
-                    {effectiveAbilities.map((ab, idx) => (
-                      <tr
-                        key={`${ab.name}-${idx}`}
-                        className={ab.severity === 'critical' ? 'bg-rose-950/15' : 'bg-[#071422]/60'}
-                      >
-                        <td className="align-top px-3.5 py-3">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            {ab.wowheadUrl ? (
-                              <a
-                                href={ab.wowheadUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 font-display text-sm font-bold text-gold hover:underline"
-                              >
-                                {ab.name}
-                                <ExternalLink className="size-3 opacity-75" />
-                              </a>
-                            ) : (
-                              <span className="font-display text-sm font-bold text-foreground">{ab.name}</span>
-                            )}
-                          </div>
-                          <div className="mt-1.5 flex flex-wrap gap-1">
-                            <Badge className="border-border bg-[#0b1b2d] text-[10px] text-silver">{ab.school}</Badge>
-                            {ab.dispellable && (
-                              <Badge
-                                className={
-                                  ab.dispellable === 'none'
-                                    ? 'border-rose-500/40 bg-rose-500/10 text-[10px] text-rose-300'
-                                    : 'border-emerald-500/45 bg-emerald-500/15 text-[10px] text-emerald-300'
-                                }
-                              >
-                                {ab.dispellable === 'none'
-                                  ? 'Dispel YOK ✗'
-                                  : `Dispel: ${ab.dispellable.toUpperCase()} ✓`}
-                              </Badge>
-                            )}
-                          </div>
-                          {ab.castInfo && (
-                            <div className="mt-1.5 font-mono text-[10px] text-muted-foreground">{ab.castInfo}</div>
-                          )}
-                        </td>
-                        <td className="align-top px-3.5 py-3">
-                          {ab.damageNote && (
-                            <Badge className="mb-1.5 border-amber-500/45 bg-amber-500/15 text-[10px] font-bold text-amber-200">
-                              {ab.damageNote}
-                            </Badge>
-                          )}
-                          {ab.description && <p className="leading-relaxed text-silver/90">{ab.description}</p>}
-                          {ab.telegraph && (
-                            <p className="mt-2 rounded-md border border-neon/30 bg-neon/10 px-2.5 py-1.5 text-[11px] text-neon">
-                              <strong>Görsel İpucu:</strong> {ab.telegraph}
-                            </p>
-                          )}
-                        </td>
-                        <td className="align-top px-3.5 py-3">
-                          {ab.counter && (
-                            <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 leading-relaxed text-emerald-200">
-                              {ab.counter}
-                            </div>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <div className="grid gap-3 md:grid-cols-2">
-                {effectiveAbilities.map((ab, idx) => (
-                  <div
-                    key={`${ab.name}-${idx}`}
-                    className={cn(
-                      'rounded-xl border p-3.5',
-                      ab.severity === 'critical'
-                        ? 'border-rose-500/35 bg-rose-950/15'
-                        : 'border-border/80 bg-[#0b1b2d]/60',
-                    )}
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-display text-sm font-bold text-foreground">{ab.name}</span>
-                      <div className="flex items-center gap-1.5">
-                        <Badge className="border-border bg-[#071422] text-[10px] text-silver">{ab.school}</Badge>
-                        <Badge
-                          className={
-                            ab.severity === 'critical'
-                              ? 'border-rose-500/50 bg-rose-500/15 text-[10px] text-rose-300'
-                              : ab.severity === 'medium'
-                                ? 'border-sky-500/45 bg-sky-500/15 text-[10px] text-sky-300'
-                                : 'border-amber-500/50 bg-amber-500/15 text-[10px] text-amber-300'
-                          }
-                        >
-                          {ab.severity === 'critical' ? 'Kritik' : ab.severity === 'medium' ? 'Orta' : 'Yüksek'}
-                        </Badge>
-                      </div>
-                    </div>
-                    {ab.description && <p className="mt-2 text-xs leading-relaxed text-silver/90">{ab.description}</p>}
-                    {ab.counter && (
-                      <p className="mt-2 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1.5 text-xs text-emerald-200">
-                        <strong>Çözüm:</strong> {ab.counter}
-                      </p>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
           </div>
 
           {/* Role Directives (4 Cards) */}

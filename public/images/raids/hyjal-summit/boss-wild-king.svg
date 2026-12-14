@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900">
+  <defs>
+    <radialGradient id="pinnacleSky" cx="50%" cy="48%" r="72%">
+      <stop offset="0%" stop-color="#161b26"/>
+      <stop offset="65%" stop-color="#0b0f17"/>
+      <stop offset="100%" stop-color="#05070c"/>
+    </radialGradient>
+    <radialGradient id="kingCrown" cx="50%" cy="46%" r="54%">
+      <stop offset="0%" stop-color="#262932"/>
+      <stop offset="68%" stop-color="#1a1f27"/>
+      <stop offset="100%" stop-color="#11161d"/>
+    </radialGradient>
+    <filter id="goldSpirit" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="8"/>
+    </filter>
+  </defs>
+  <rect width="1600" height="900" fill="url(#pinnacleSky)"/>
+  <!-- World Tree Ancient Golden-Bark Roots framing the Summit Pinnacle -->
+  <g stroke="#3d3020" stroke-width="22" stroke-linecap="round" fill="none" opacity="0.72">
+    <path d="M 110 80 Q 260 190 365 250"/>
+    <path d="M 1490 80 Q 1340 190 1235 250"/>
+    <path d="M 110 820 Q 275 715 380 655"/>
+    <path d="M 1490 820 Q 1325 715 1220 655"/>
+  </g>
+  <!-- Grand Nordrassil Pinnacle Octagon/Circle Platform -->
+  <ellipse cx="800" cy="445" rx="485" ry="345" fill="url(#kingCrown)" stroke="#5c4d35" stroke-width="6"/>
+  <ellipse cx="800" cy="445" rx="450" ry="315" fill="none" stroke="#3e3628" stroke-width="2" stroke-dasharray="14 8"/>
+  <!-- Outer Wild Spirit Edge Zones (visualizing perimeter kite clearance) -->
+  <circle cx="800" cy="445" r="215" fill="none" stroke="#36463d" stroke-width="2.5" opacity="0.75"/>
+  <!-- North Regal Throne Terrace of The Wild King -->
+  <path d="M 630 120 L 970 120 L 920 220 L 680 220 Z" fill="#1e222a" stroke="#6e5b3d" stroke-width="3"/>
+  <!-- Wide Ceremonial South Approach Bridge -->
+  <path d="M 695 775 L 675 900 L 925 900 L 905 775 Z" fill="#171b22" stroke="#5c4d35" stroke-width="4"/>
+  <line x1="690" y1="830" x2="910" y2="830" stroke="#302b24" stroke-width="3"/>
+  <line x1="682" y1="870" x2="918" y2="870" stroke="#302b24" stroke-width="3"/>
+  <!-- Spirit & Amber Pinnacle Braziers -->
+  <g opacity="0.75" filter="url(#goldSpirit)">
+    <circle cx="655" cy="195" r="8" fill="#fbbf24"/><circle cx="945" cy="195" r="8" fill="#fbbf24"/>
+    <circle cx="385" cy="445" r="8" fill="#34d399"/><circle cx="1215" cy="445" r="8" fill="#34d399"/>
+    <circle cx="705" cy="790" r="8" fill="#fbbf24"/><circle cx="895" cy="790" r="8" fill="#fbbf24"/>
+  </g>
+</svg>

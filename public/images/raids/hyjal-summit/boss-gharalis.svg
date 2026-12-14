@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900">
+  <defs>
+    <linearGradient id="coastalSplit" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#07222d"/>
+      <stop offset="28%" stop-color="#0c3442"/>
+      <stop offset="36%" stop-color="#152b31"/>
+      <stop offset="60%" stop-color="#1d2728"/>
+      <stop offset="100%" stop-color="#12181a"/>
+    </linearGradient>
+    <linearGradient id="westWaterGlow" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#06b6d4" stop-opacity="0.22"/>
+      <stop offset="65%" stop-color="#0891b2" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#0891b2" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="waterBlur" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="7"/>
+    </filter>
+  </defs>
+  <rect width="1600" height="900" fill="url(#coastalSplit)"/>
+  <!-- West Deep Ocean & Cleansing Surf Shore (x: 0..500) -->
+  <path d="M 0 0 L 470 0 C 515 170, 445 310, 495 450 C 540 590, 450 740, 480 900 L 0 900 Z" fill="#092d3a"/>
+  <path d="M 0 0 L 450 0 C 495 170, 425 310, 475 450 C 520 590, 430 740, 460 900 L 0 900 Z" fill="url(#westWaterGlow)"/>
+  <!-- Gentle foam shoreline waves (visualizing where Miasma is washed!) -->
+  <g fill="none" stroke="#38bdf8" stroke-linecap="round" opacity="0.32">
+    <path d="M 465 40 C 505 180, 435 310, 485 450 C 530 590, 440 740, 470 890" stroke-width="5"/>
+    <path d="M 420 50 C 460 190, 390 320, 440 450 C 485 585, 395 735, 425 880" stroke-width="3" stroke-dasharray="14 10"/>
+    <path d="M 355 80 C 390 210, 330 330, 375 450 C 415 580, 335 720, 360 850" stroke-width="2" stroke-dasharray="10 12"/>
+  </g>
+  <!-- East Rocky Shore & Sunken Ruin Terrace -->
+  <path d="M 555 135 L 1360 110 L 1465 450 L 1350 775 L 545 760 Z" fill="#1c2427" stroke="#2d3c40" stroke-width="4" opacity="0.88"/>
+  <!-- 3 Summoning Pearl Pedestals along the shore -->
+  <g>
+    <circle cx="885" cy="195" r="24" fill="#1b2a30" stroke="#38bdf8" stroke-width="2" opacity="0.75"/>
+    <circle cx="885" cy="195" r="9" fill="#67e8f9" filter="url(#waterBlur)" opacity="0.8"/>
+    <circle cx="1090" cy="245" r="24" fill="#1b2a30" stroke="#38bdf8" stroke-width="2" opacity="0.75"/>
+    <circle cx="1090" cy="245" r="9" fill="#67e8f9" filter="url(#waterBlur)" opacity="0.8"/>
+    <circle cx="675" cy="245" r="24" fill="#1b2a30" stroke="#38bdf8" stroke-width="2" opacity="0.75"/>
+    <circle cx="675" cy="245" r="9" fill="#67e8f9" filter="url(#waterBlur)" opacity="0.8"/>
+  </g>
+  <!-- East Cliff Edge -->
+  <path d="M 1495 0 L 1600 0 L 1600 900 L 1480 900 L 1445 640 L 1475 300 Z" fill="#0d1215" stroke="#232e33" stroke-width="3"/>
+  <!-- South Coastal Trail Entry -->
+  <path d="M 745 760 L 725 900 L 965 900 L 945 760 Z" fill="#182023" stroke="#2f3e42" stroke-width="3"/>
+</svg>

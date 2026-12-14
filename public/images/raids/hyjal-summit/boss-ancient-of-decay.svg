@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900">
+  <defs>
+    <radialGradient id="decayAbyss" cx="50%" cy="48%" r="72%">
+      <stop offset="0%" stop-color="#141e13"/>
+      <stop offset="60%" stop-color="#0b120b"/>
+      <stop offset="100%" stop-color="#050806"/>
+    </radialGradient>
+    <radialGradient id="decayGlade" cx="50%" cy="48%" r="52%">
+      <stop offset="0%" stop-color="#222a1e"/>
+      <stop offset="65%" stop-color="#192117"/>
+      <stop offset="100%" stop-color="#10160f"/>
+    </radialGradient>
+    <radialGradient id="sporeRim" cx="50%" cy="48%" r="52%">
+      <stop offset="76%" stop-color="#84cc16" stop-opacity="0"/>
+      <stop offset="91%" stop-color="#84cc16" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#65a30d" stop-opacity="0.03"/>
+    </radialGradient>
+    <filter id="blurDecay" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="8"/>
+    </filter>
+  </defs>
+  <rect width="1600" height="900" fill="url(#decayAbyss)"/>
+  <!-- Outer blighted forest canopy -->
+  <g opacity="0.72">
+    <circle cx="140" cy="120" r="155" fill="#0f1b0e"/><circle cx="310" cy="70" r="120" fill="#152313"/>
+    <circle cx="110" cy="340" r="150" fill="#0d180c"/><circle cx="130" cy="570" r="155" fill="#132111"/>
+    <circle cx="240" cy="805" r="145" fill="#0e190d"/><circle cx="1455" cy="125" r="155" fill="#0f1b0e"/>
+    <circle cx="1290" cy="75" r="125" fill="#152313"/><circle cx="1490" cy="345" r="150" fill="#0d180c"/>
+    <circle cx="1465" cy="575" r="150" fill="#132111"/><circle cx="1360" cy="810" r="145" fill="#0e190d"/>
+  </g>
+  <!-- South corrupted root path entry -->
+  <path d="M 705 745 L 685 900 L 915 900 L 895 745 Z" fill="#161d14" stroke="#2c3a27" stroke-width="4"/>
+  <path d="M 720 820 L 880 820 M 712 865 L 888 865" stroke="#243020" stroke-width="3"/>
+  <!-- Main blighted stone-earth clearing -->
+  <ellipse cx="800" cy="445" rx="490" ry="345" fill="url(#decayGlade)" stroke="#33412b" stroke-width="5"/>
+  <ellipse cx="800" cy="445" rx="490" ry="345" fill="url(#sporeRim)"/>
+  <!-- Outer fungal ring pockets (visual cue for Mycosis outer drop rim) -->
+  <g fill="#4d7c0f" opacity="0.24" filter="url(#blurDecay)">
+    <ellipse cx="365" cy="435" rx="58" ry="85"/>
+    <ellipse cx="1235" cy="435" rx="58" ry="85"/>
+    <ellipse cx="445" cy="210" rx="75" ry="44"/>
+    <ellipse cx="1155" cy="210" rx="75" ry="44"/>
+    <ellipse cx="465" cy="680" rx="70" ry="40"/>
+    <ellipse cx="1135" cy="680" rx="70" ry="40"/>
+  </g>
+  <!-- Twisted dead tree roots creeping onto terrace rim -->
+  <g stroke="#2c241b" stroke-width="10" stroke-linecap="round" fill="none" opacity="0.65">
+    <path d="M 320 265 Q 405 305 445 275"/><path d="M 1280 265 Q 1195 305 1155 275"/>
+    <path d="M 340 620 Q 415 580 455 600"/><path d="M 1260 620 Q 1185 580 1145 600"/>
+  </g>
+  <!-- Mossy inner cracks & subtle ancient glade circle -->
+  <circle cx="800" cy="445" r="245" fill="none" stroke="#2f3e27" stroke-width="2" stroke-dasharray="10 8" opacity="0.7"/>
+  <circle cx="800" cy="445" r="115" fill="none" stroke="#365314" stroke-width="2" opacity="0.45"/>
+  <!-- North boss root altar -->
+  <ellipse cx="800" cy="225" rx="95" ry="52" fill="#1e291a" stroke="#3f6212" stroke-width="2" opacity="0.75"/>
+  <!-- Torchlights at south entry -->
+  <circle cx="705" cy="775" r="7" fill="#a3e635" opacity="0.7" filter="url(#blurDecay)"/>
+  <circle cx="895" cy="775" r="7" fill="#a3e635" opacity="0.7" filter="url(#blurDecay)"/>
+</svg>

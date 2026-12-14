@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900">
+  <defs>
+    <radialGradient id="dreamAbyss" cx="50%" cy="48%" r="72%">
+      <stop offset="0%" stop-color="#0d2122"/>
+      <stop offset="65%" stop-color="#071316"/>
+      <stop offset="100%" stop-color="#03080a"/>
+    </radialGradient>
+    <radialGradient id="dreamSpire" cx="50%" cy="48%" r="52%">
+      <stop offset="0%" stop-color="#192c2b"/>
+      <stop offset="68%" stop-color="#122021"/>
+      <stop offset="100%" stop-color="#0b1516"/>
+    </radialGradient>
+    <filter id="dreamBlur" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="8"/>
+    </filter>
+  </defs>
+  <rect width="1600" height="900" fill="url(#dreamAbyss)"/>
+  <!-- World Tree Canopy & Corrupt Bramble Edges -->
+  <g opacity="0.65">
+    <circle cx="150" cy="145" r="150" fill="#0d2420"/><circle cx="1450" cy="145" r="150" fill="#0d2420"/>
+    <circle cx="150" cy="740" r="145" fill="#171224"/><circle cx="1450" cy="740" r="145" fill="#171224"/>
+  </g>
+  <!-- Rootspire Dream Terrace -->
+  <circle cx="800" cy="445" r="370" fill="url(#dreamSpire)" stroke="#2e544d" stroke-width="6"/>
+  <!-- Corrupted Bramble Thickets along perimeter -->
+  <g stroke="#4c2c52" stroke-width="8" stroke-linecap="round" fill="none" opacity="0.65">
+    <path d="M 465 215 Q 505 265 480 315"/>
+    <path d="M 1135 215 Q 1095 265 1120 315"/>
+    <path d="M 455 645 Q 505 605 535 635"/>
+    <path d="M 1145 645 Q 1095 605 1065 635"/>
+  </g>
+  <!-- Unstable Dream Center Mana Ring -->
+  <circle cx="800" cy="450" r="155" fill="#132b28" stroke="#10b981" stroke-width="3" opacity="0.45"/>
+  <circle cx="800" cy="450" r="155" fill="none" stroke="#34d399" stroke-width="2" stroke-dasharray="14 8" opacity="0.65"/>
+  <!-- North Nightmare Root Pedestal -->
+  <ellipse cx="800" cy="200" rx="110" ry="52" fill="#172628" stroke="#3d6b61" stroke-width="2.5"/>
+  <!-- South Ancient Root Approach -->
+  <path d="M 705 790 L 690 900 L 910 900 L 895 790 Z" fill="#132222" stroke="#2e544d" stroke-width="4"/>
+  <circle cx="715" cy="798" r="8" fill="#10b981" opacity="0.7" filter="url(#dreamBlur)"/>
+  <circle cx="885" cy="798" r="8" fill="#10b981" opacity="0.7" filter="url(#dreamBlur)"/>
+</svg>

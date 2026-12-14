@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900">
+  <defs>
+    <radialGradient id="nightElvenAbyss" cx="50%" cy="48%" r="72%">
+      <stop offset="0%" stop-color="#10182b"/>
+      <stop offset="65%" stop-color="#090e1a"/>
+      <stop offset="100%" stop-color="#04070e"/>
+    </radialGradient>
+    <radialGradient id="moonMarble" cx="50%" cy="48%" r="52%">
+      <stop offset="0%" stop-color="#222a3c"/>
+      <stop offset="70%" stop-color="#171e2d"/>
+      <stop offset="100%" stop-color="#0f1522"/>
+    </radialGradient>
+    <filter id="silverBlur" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="6"/>
+    </filter>
+  </defs>
+  <rect width="1600" height="900" fill="url(#nightElvenAbyss)"/>
+  <!-- Moonlit pine trees around elven terrace -->
+  <g opacity="0.65" fill="#0d1b24">
+    <circle cx="135" cy="135" r="145"/><circle cx="290" cy="85" r="110"/><circle cx="115" cy="360" r="145"/>
+    <circle cx="145" cy="605" r="150"/><circle cx="275" cy="810" r="135"/>
+    <circle cx="1465" cy="135" r="145"/><circle cx="1310" cy="85" r="110"/><circle cx="1485" cy="360" r="145"/>
+    <circle cx="1455" cy="605" r="150"/><circle cx="1325" cy="810" r="135"/>
+  </g>
+  <!-- Elven Sanctuary Octagonal/Circular Marble Terrace -->
+  <circle cx="800" cy="445" r="370" fill="url(#moonMarble)" stroke="#384766" stroke-width="6"/>
+  <circle cx="800" cy="445" r="345" fill="none" stroke="#2d3a55" stroke-width="2" stroke-dasharray="12 8"/>
+  <!-- Crescent Moonwell Inlay in center floor (low contrast) -->
+  <circle cx="800" cy="455" r="145" fill="#131c2e" stroke="#3b4d70" stroke-width="3" opacity="0.8"/>
+  <path d="M 760 355 A 95 95 0 1 0 875 510 A 75 75 0 1 1 760 355 Z" fill="#1d2d4a" opacity="0.5"/>
+  <!-- North Elven Altar Dais -->
+  <path d="M 650 115 L 950 115 L 910 215 L 690 215 Z" fill="#1e2638" stroke="#475a7d" stroke-width="3"/>
+  <!-- South Entry Twin Marble Staircase -->
+  <path d="M 705 785 L 685 900 L 915 900 L 895 785 Z" fill="#161d2b" stroke="#384766" stroke-width="4"/>
+  <line x1="700" y1="835" x2="900" y2="835" stroke="#2b3750" stroke-width="3"/>
+  <line x1="692" y1="870" x2="908" y2="870" stroke="#2b3750" stroke-width="3"/>
+  <!-- Silver lunar braziers -->
+  <g fill="#7dd3fc" opacity="0.75" filter="url(#silverBlur)">
+    <circle cx="670" cy="195" r="7"/><circle cx="930" cy="195" r="7"/>
+    <circle cx="705" cy="795" r="7"/><circle cx="895" cy="795" r="7"/>
+    <circle cx="465" cy="445" r="7"/><circle cx="1135" cy="445" r="7"/>
+  </g>
+</svg>

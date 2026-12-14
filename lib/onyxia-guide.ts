@@ -7,48 +7,126 @@ export const ONYXIA_BOSS_GUIDES: RaidBossGuide[] = [
     id: 'onyxia-phase1',
     order: 1,
     published: true,
+    updatedDate: '13 Ara 2026 · Forever Phase 1',
     name: 'Faz 1 — Yer Fazı (%100 → %65)',
-    subtitle: 'Kuzey Duvarı Tanklama · Cleave, Flame Breath & Tail Sweep',
+    subtitle: 'Kuzey Duvarı Tanklama · Flame Breath, Wing Buffet & Tail Sweep',
     wing: 'lair',
     wingLabel: '3 Fazlı Ejderha Karşılaşması (40-Man)',
     locationLabel: 'Onyxia Mağarası — Ana Salon',
     difficulty: 'Orta',
     damageSchools: ['Physical', 'Fire'],
     recommendedPotions: ['Greater Fire Protection Potion', 'Flask of the Titans', 'Elixir of the Mongoose'],
+    quickMeta: [
+      { label: 'Kadro', value: '40 Kişi · 3T / 9H / 28D' },
+      { label: 'Faz Aralığı', value: '%100 → %65 HP' },
+      { label: 'Giriş Şartı', value: 'Drakefire Amulet (+15 FR)' },
+      { label: 'Güvenli Açı', value: 'Sadece Sağ / Sol Yan Kanat' },
+      { label: 'Yumurta Tuzağı', value: 'Kuyruk Arkasına Geçme!' },
+    ],
+    wipeCondition:
+      'Tail Sweep ile oyuncuların sol/sağ yumurta mağaralarına uçup Whelp sürüsü açması ya da DPS’in aggro çekip Flame Breath’i raide çevirmesidir.',
     summary:
-      'İlk yer fazında Onyxia kuzey duvara sırtı dönük (kafası kuzeye) tanklanır. Ejderhanın önü (Flame Breath / Cleave) ve arkası (Tail Sweep — yumurta mağarasına savurur!) KESİNLİKLE YASAKTIR; tüm Melee ve Ranged yan karın açılarında (saat 4 ve 8) durur. %65’e yaklaşırken threat’i sıfırlamaya hazırlanın ve Whelp mağaralarına savrulmayın.',
+      'İlk yer fazında Onyxia kuzey duvara sırtı dönük (kafası kuzeye) tanklanır. Ejderhanın önü (Flame Breath / Cleave) ve arkası (Tail Sweep — yumurta mağarasına savurur!) KESİNLİKLE YASAKTIR; tüm Melee ve Ranged yan karın açılarında (saat 4 ve 8) durur. %65’e yaklaşırken threat’i kontrol altında tutun.',
+    abilitiesIntro:
+      'Onyxia Faz 1 oyun içi ejderha yetenekleri ve 40 kişilik yerleşim çözümleri:',
     ptrNote: 'WoW: Forever Notu: Giriş için çantada Drakefire Amulet zorunludur (+15 Fire Resistance). Classic T2 kask yerine Season 1 Tier kafa tokenı ve Head of Onyxia düşer.',
     mapPin: { x: 50, y: 42 },
     arenaImage: '/images/raids/onyxia/arena-chamber.svg',
     arenaLegend: 'Baş & Kuyruk YASAK · Sadece sağ/sol yan karından vur · %65’te Faz 2 uçuşu başlar!',
     abilities: [
       {
-        name: 'Flame Breath & Cleave (Ön Koni)',
+        name: 'Flame Breath',
         school: 'Multi',
         severity: 'critical',
-        description: 'Önündeki koniye ağır Fire + fiziksel Cleave vurur; tank hariç herkesi tekler.',
-        counter: 'MT Onyxia’yı en kuzey duvar girintisine çeker ve kafasını kuzeybatı/kuzeyduvar açısına kilitler.',
+        castInfo: 'Ön Koni Ateş + Cleave',
+        damageNote: 'Tank Hariç Herkese Tek Atar',
+        telegraph: 'Ejderhanın başını kaldırıp kuzeye alev püskürtmesi',
+        dispellable: 'none',
+        description:
+          'Önündeki geniş koniye yüksek Fire + fiziksel Cleave darbesi vurur; tank dışında ön açıda kalan herkesi anında öldürür.',
+        counter:
+          'MT Onyxia’yı en kuzey duvar girintisine çeker ve kafasını kuzey duvar açısına sabitler; Greater Fire Protection Potion aktif tutulur.',
       },
       {
-        name: 'Tail Sweep (Kuyruk Savurması)',
+        name: 'Tail Sweep',
         school: 'Physical',
         severity: 'critical',
-        description: 'Arka konide duranları sertçe geriye fırlatır — doğu/batı Whelp yumurta mağaralarına uçan raid’i wipe eder!',
-        counter: 'ASLA Onyxia’nın arkasından geçmeyin! Yalnızca sol ve sağ yan açılarda (Wing/Flank) pozisyon alın.',
+        castInfo: 'Arka Koni Savurma',
+        damageNote: 'Whelp Mağaralarına Fırlatır!',
+        telegraph: 'Devasa kuyruğun arka alanı süpürmesi',
+        dispellable: 'none',
+        description:
+          'Arka konide duran oyuncuları sertçe geriye fırlatarak doğu ve batıdaki Whelp yumurta mağaralarının içine savurur.',
+        counter:
+          'ASLA Onyxia’nın arkasından geçmeyin! Pozisyon değiştirirken dahi yan duvarlara yakın, kuyruktan uzak durun.',
       },
       {
-        name: 'Threat Yönetimi (%65 Geçişi)',
+        name: 'Wing Buffet & Threat Reset',
         school: 'Physical',
         severity: 'high',
-        description: 'Faz 1’de aggro çeken DPS ejderhayı döndürüp tüm raidi yakar.',
-        counter: 'Tank tam threat oturtmadan DPS yüklenmeyin; %67–65 aralığında threat’i kontrol altında tutun.',
+        castInfo: 'Ön Knockback + Threat Azaltma',
+        damageNote: 'OT İkinci Threat Takibi',
+        telegraph: 'Kanat çırpma ile MT’yi geriye itip aggro düşürme',
+        dispellable: 'none',
+        description:
+          'Aktif tankı savurup tehdidini düşürür; dikkatsiz DPS aggro alırsa ejderhayı yan kanatlara döndürür.',
+        counter:
+          'MT sırtını kuzey duvara yakın tutar; DPS aggro barını %80 altında tutarak %65’e temiz geçiş sağlar.',
       },
     ],
+    fightLoop: {
+      title: 'Faz 1 Akışı (%100 → %65)',
+      subtitle: 'Güvenli MT çekişi sonrası sadece yan kanatlardan kontrollü hasar.',
+      steps: [
+        {
+          step: 1,
+          title: 'Kuzey Duvar Sabitlemesi',
+          detail: 'MT 5 saniye threat kurup ejderhanın kafasını kuzey duvara kilitler.',
+          badge: 'Pull',
+        },
+        {
+          step: 2,
+          title: 'Sağ / Sol Yan Kanat Yerleşimi',
+          detail: '40 kişilik kadro kafa ve kuyruktan uzak sağ/sol yan ceplere yerleşir.',
+          badge: 'Pozisyon',
+        },
+        {
+          step: 3,
+          title: '%65 Uçuş Hazırlığı',
+          detail: 'Melee %66 civarı yanlara çekilir; mağara kapılarındaki OT’ler Whelp dalgasına hazırlanır.',
+          badge: 'Geçiş',
+        },
+      ],
+    },
     roleDirectives: {
       tank: ['MT Onyxia’yı kuzey duvara sabitleyip yüzünü raidden tamamen uzağa çevirir; OT yavru mağara kapılarını gözler.'],
       healer: ['MT’ye sürekli Fire Prot + ağır tank heal verin; yan kanatlarda durup kuyruktan ve kafadan uzak kalın.'],
       melee: ['SADECE sağ/sol yan karın açısında durun; pozisyon değiştirirken bile kuyruk arkasından geçmeyin!'],
       ranged: ['İki yan duvara yakın bölgede spread durun; aggro barınızı %80 altında tutun.'],
+    },
+    faq: [
+      {
+        question: 'Soru: Tek bir kişi yumurta mağarasına savrulursa ne olur?',
+        answer:
+          'Mağaradaki yumurtalar çatlayarak onlarca Onyxian Whelp çıkarır ve Faz 1’de ekibi wipe eder; kuyruk konisinden mutlak suretle uzak durun.',
+      },
+    ],
+    notableLoot: {
+      summary: "Onyxia's Lair 40-Man Ödülleri: Season 1 Tier Kafa Tokenları, Head of Onyxia ve ejderha dropları.",
+      items: [
+        {
+          name: 'Season 1 Tier Helm Token (Forever)',
+          slot: 'Tier Kafa Token',
+          stats: 'WoW: Forever Season 1 sınıf kafa tokenı',
+          rarity: 'epic',
+        },
+        {
+          name: 'Head of Onyxia',
+          slot: 'Quest / Ödül',
+          stats: 'Başkent görev zinciri için özel ejderha ödülü',
+          rarity: 'epic',
+        },
+      ],
     },
     bossMarkers: [
       { label: 'Onyxia (Faz 1)', sublabel: 'Kafa Kuzeye Sabit', x: 50, y: 28, tone: 'boss' },
@@ -58,8 +136,7 @@ export const ONYXIA_BOSS_GUIDES: RaidBossGuide[] = [
     zones: [
       { kind: 'cone', x: 50, y: 28, angleDeg: -90, spreadDeg: 75, length: 15, tone: 'danger', label: 'Flame Breath (YASAK)' },
       { kind: 'cone', x: 50, y: 28, angleDeg: 90, spreadDeg: 65, length: 17, tone: 'arcane', label: 'Tail Sweep (Kuyruk!)' },
-      { kind: 'circle', x: 32, y: 50, r: 9, tone: 'safe', label: 'Sol Güvenli Kanat', dashed: true },
-      { kind: 'circle', x: 68, y: 50, r: 9, tone: 'safe', label: 'Sağ Güvenli Kanat', dashed: true },
+      { kind: 'circle', x: 32, y: 50, r: 9, tone: 'safe', label: 'Güvenli Yan Kanat', dashed: true },
     ],
     arrows: [],
     slots: [
@@ -79,40 +156,119 @@ export const ONYXIA_BOSS_GUIDES: RaidBossGuide[] = [
     id: 'onyxia-phase2',
     order: 2,
     published: true,
+    updatedDate: '13 Ara 2026 · Forever Phase 1',
     name: 'Faz 2 — Hava Fazı (%65 → %40)',
-    subtitle: 'Deep Breath Kaçış Şeritleri · Whelps & Onyxian Lair Guards',
+    subtitle: 'Deep Breath Kaçış · Whelps & Onyxian Lair Guards',
     wing: 'lair',
     wingLabel: '3 Fazlı Ejderha Karşılaşması (40-Man)',
     locationLabel: 'Onyxia Mağarası — Hava & Yavru Mağaraları',
     difficulty: 'Çok Zor',
     damageSchools: ['Fire', 'Physical'],
     recommendedPotions: ['Greater Fire Protection Potion', 'Major Healing Potion', 'Major Mana Potion'],
+    quickMeta: [
+      { label: 'Kadro', value: '40 Kişi · 3T / 9H / 28D' },
+      { label: 'Faz Aralığı', value: '%65 → %40 HP (Hava)' },
+      { label: 'Wipe Mekaniği', value: 'Deep Breath Ateş Çizgisi' },
+      { label: 'Forever Add', value: 'Onyxian Lair Guards' },
+      { label: 'Ranged Görev', value: '6+ yd Spread + Havaya Burn' },
+    ],
+    wipeCondition:
+      'Deep Breath anonsunda ejderhanın uçuş ekseninin dik açısına kaçmayıp yanarak ölmek ya da Onyxian Lair Guard / Whelp sürülerinin healerları kesmesidir.',
     summary:
-      'En kritik wipe fazı! %65 HP’de Onyxia havalanır ve melee erişemez. İki yan mağaradan sürekli Whelp sürüleri ve WoW: Forever sürümüne özel zorlu Onyxian Lair Guard’lar çıkar. "Onyxia begins to cast Deep Breath" uyarısı geldiği saniye uçuş ekseninin DİK AÇISINA (kenar duvarlara) koşun; tüm Ranged & DoT sınıfları %40’a kadar aralıksız havaya vurur.',
+      'En kritik wipe fazı! %65 HP’de Onyxia havalanır. İki yan mağaradan sürekli Whelp sürüleri ve WoW: Forever’a özel sert Onyxian Lair Guard’lar çıkar. "Onyxia begins to cast Deep Breath" uyarısı geldiği saniye uçuş çizgisinin DİK AÇISINA (yan duvarlara) koşun; Ranged 6+ yd spread ile %40’a kadar havaya vurur.',
+    abilitiesIntro:
+      'Faz 2 hava savaşı sırasında Onyxia ve mağara koruyucularının yetenekleri ve Türkçe çözümleri:',
     mapPin: { x: 50, y: 62 },
     arenaImage: '/images/raids/onyxia/arena-chamber.svg',
-    arenaLegend: 'DEEP BREATH uyarısında uçuş çizgisine DİK kaç · OT Whelp + Lair Guard toplar · %40’ta yere iner!',
+    arenaLegend: 'DEEP BREATH’te dik açıya kaç (1 temsili ok) · OT Whelp + Lair Guard toplar · %40’ta yere iner!',
     abilities: [
       {
-        name: 'Deep Breath (Ölümcül Alev Uçuşu)',
+        name: 'Deep Breath',
         school: 'Multi',
         severity: 'critical',
-        description: '"Onyxia begins to cast Deep Breath" anonsuyla salonu baştan başa ateşle süpürür — isabet alanları anında öldürür.',
-        counter: 'Ranged 6+ yd spread durur (Fireball azaltır). Deep Breath anonsunda ejderhanın baktığı doğrultunun tam YANINA (dik açı) koşun ve Greater Fire Protection Potion için!',
+        castInfo: 'Anonslu Alev Uçuşu',
+        damageNote: 'Şerittekilere Anında Ölüm',
+        telegraph: '"Onyxia begins to cast Deep Breath!" + ejderhanın hedef aldığı doğrultu',
+        dispellable: 'none',
+        description:
+          'Salonun bir ucundan diğer ucuna ateş çizgisiyle uçar; hatta yakalanan oyuncuları yüksek Fire hasarıyla siler.',
+        counter:
+          'Uçuş ekseninin tam DİK AÇISINA (sol veya sağ duvar ceplerine) koşun ve Greater Fire Protection Potion basın!',
+      },
+      {
+        name: 'Fireball',
+        school: 'Multi',
+        severity: 'high',
+        castInfo: 'Havadan Hedefli Fire AoE',
+        damageNote: 'Sıçrayan Fire + Threat Azaltma',
+        telegraph: 'Havadan rastgele oyuncuya inen ateş topu',
+        dispellable: 'none',
+        description:
+          'Rastgele oyuncuya Fireball atarak çevresindekilere de sıçrayan hasar verir.',
+        counter:
+          'Ranged ve Healerlar salonda en az 6+ yard spread durur ki tek Fireball tek kişiye değsin.',
       },
       {
         name: 'Onyxian Whelps & Onyxian Lair Guards',
         school: 'Physical',
         severity: 'critical',
-        description: 'Sol ve sağ mağaralardan Whelp dalgaları gelir; ayrıca Forever ayarında güçlü Onyxian Lair Guard’lar spawn olur.',
-        counter: '2 OT mağara önlerinden gelen Whelp + Lair Guardları merkezde toplayıp AoE + Melee focus ile eritir.',
+        castInfo: 'Yan Mağara Dalgaları',
+        damageNote: 'Forever Sert Lair Guard Hasarı',
+        telegraph: 'Doğu/Batı kapılarından akın eden Whelp & büyük ejderha muhafızları',
+        dispellable: 'none',
+        description:
+          'Whelp sürüleriyle birlikte WoW: Forever ayarında yüksek hasarlı Onyxian Lair Guard’lar spawn olur.',
+        counter:
+          'OT’ler kapı önlerinden Whelp + Lair Guard’ları merkezde toplar; Melee Lair Guardlara ve AoE temizliğine odaklanır.',
       },
     ],
+    fightLoop: {
+      title: 'Faz 2 Akışı (%65 → %40 Hava Kontrolü)',
+      subtitle: 'Hızlı havaya hasar, kontrollü Whelp/Guard temizliği ve sıfır Deep Breath kaybı.',
+      steps: [
+        {
+          step: 1,
+          title: '6+ yd Spread & Mağara Kontrolü',
+          detail: 'OT’ler sol/sağ mağara önlerinden Whelp + Lair Guard’ları toplarken Ranged aralıksız havaya vurur.',
+          badge: 'Add Kontrolü',
+        },
+        {
+          step: 2,
+          title: 'Deep Breath Dik Kaçış',
+          detail: 'Anons geldiği saniye ejderhanın ön hattı boşaltılıp dik duvarlara kayılır.',
+          badge: 'Hayatta Kalma',
+        },
+        {
+          step: 3,
+          title: '%40 İniş Hazırlığı',
+          detail: '%42’de Ranged threat yavaşlatır; MT kuzey iniş noktasını bekler.',
+          badge: 'İniş',
+        },
+      ],
+    },
     roleDirectives: {
       tank: ['OT’ler sol/sağ yavru mağaralarını tutar; Onyxian Lair Guard çıktığı an tauntlayıp melee’nin önüne getirir.'],
       healer: ['Fireball yiyen ve Lair Guard tanklayan hedefleri ayakta tutun; Deep Breath çizgisinden ilk önce siz çıkın!'],
       melee: ['Onyxia havadayken 1. göreviniz Onyxian Lair Guard ve Whelp’leri temizlemektir (%40 inişine kadar threat yapmayın).'],
       ranged: ['DoT/Wand/Nuke ile Onyxia’yı %40’a indirin; 6+ yd spread durun ve Deep Breath yönünden yan duvarlara kaçın.'],
+    },
+    faq: [
+      {
+        question: 'Soru: Faz 2 neden mümkün olduğunca hızlı geçilmeli?',
+        answer:
+          'Faz 2 uzadıkça ekstra Lair Guard ve Whelp dalgaları gelir, healer manası tükenir ve Deep Breath riski artar; Ranged full CD ile %40’a basmalıdır.',
+      },
+    ],
+    notableLoot: {
+      summary: 'Faz 2 özel dikkat: Whelp ve Lair Guard temizliği sonrası inişte Tier Head şansı.',
+      items: [
+        {
+          name: 'Onyxian Lair Guard Drop / XP',
+          slot: 'Add Temizliği',
+          stats: 'Faz 2 kontrolünü sağlayan OT + AoE grubu başarısı',
+          rarity: 'rare',
+        },
+      ],
     },
     bossMarkers: [
       { label: 'Onyxia (Havada)', sublabel: 'Deep Breath Uyarısı!', x: 50, y: 45, tone: 'boss' },
@@ -120,11 +276,10 @@ export const ONYXIA_BOSS_GUIDES: RaidBossGuide[] = [
       { label: 'Sağ Whelp & Guard', sublabel: 'OT + AoE', x: 78, y: 50, tone: 'add' },
     ],
     zones: [
-      { kind: 'circle', x: 50, y: 45, r: 16, tone: 'danger', label: 'Deep Breath Tehlike Şeridi', dashed: true },
+      { kind: 'circle', x: 50, y: 45, r: 15, tone: 'danger', label: 'Deep Breath Şeridi', dashed: true },
     ],
     arrows: [
       { fromX: 40, fromY: 54, toX: 25, toY: 66, tone: 'gold', label: 'Dik Açıya Kaç!' },
-      { fromX: 60, fromY: 54, toX: 75, toY: 66, tone: 'gold', label: 'Dik Açıya Kaç!' },
     ],
     slots: [
       { slotId: 't1', preferredRole: 'TANK', shortLabel: 'MT', duty: 'İniş Pozisyonu (Kuzey) + Guard', x: 50, y: 18 },
@@ -143,49 +298,126 @@ export const ONYXIA_BOSS_GUIDES: RaidBossGuide[] = [
     id: 'onyxia-phase3',
     order: 3,
     published: true,
+    updatedDate: '13 Ara 2026 · Forever Phase 1',
     name: 'Faz 3 — Son Yer Fazı (%40 → %0)',
-    subtitle: 'Bellowing Roar (AoE Fear) · Lav Yarıkları & Enrage Burn',
+    subtitle: 'Bellowing Roar (AoE Fear) · Lav Yarıkları & Execute Burn',
     wing: 'lair',
     wingLabel: '3 Fazlı Ejderha Karşılaşması (40-Man)',
     locationLabel: 'Onyxia Mağarası — Lav Çatlakları',
     difficulty: 'Zor',
     damageSchools: ['Fire', 'Shadow', 'Physical'],
     recommendedPotions: ['Greater Fire Protection Potion', 'Stoneshield Potion (Tank)', 'Major Healing Potion'],
+    quickMeta: [
+      { label: 'Kadro', value: '40 Kişi · 3T / 9H / 28D' },
+      { label: 'Faz Aralığı', value: '%40 → %0 HP (İniş)' },
+      { label: 'Korku Mekaniği', value: 'Bellowing Roar (Fear Ward!)' },
+      { label: 'Zemin Tehlikesi', value: 'Eruption Lav Yarıkları' },
+      { label: 'Kural', value: 'İnişte 3–5sn Threat Bekle' },
+    ],
+    wipeCondition:
+      'İnişten hemen sonra tank threat oturtmadan DPS basıp ejderhayı döndürmek veya Tremor/Fear Ward eksikliği nedeniyle Bellowing Roar yiyip lav yarıklarının içinde ölmektir.',
     summary:
-      '%40 HP’de Onyxia yere iner ve yerdeki Lav Yarıkları (Lava Cracks) ateş püskürtmeye başlar. En büyük tehlike olan Bellowing Roar (global Fear) oyuncuları lav yarıklarının içine koşturur ve tankın threat’ini düşürür! Tremor Totem / Fear Ward / Berserker Rage rotasyonu zorunludur. İnişten sonra tank 3–5 saniye threat oturtur, ardından Enrage / mana bitmeden boss bitirilir.',
+      '%40 HP’de Onyxia yere iner ve yerdeki Lav Yarıkları (Eruption) ateş püskürtmeye başlar. En büyük tehlike olan Bellowing Roar (global Fear) oyuncuları lav yarıklarına koşturur! Tremor Totem / Fear Ward / Berserker Rage zorunludur. İnişte tank 3–5s threat oturtur, ardından yan kanatlardan boss bitirilir.',
+    abilitiesIntro:
+      'Faz 3 final inişi sırasında Bellowing Roar, lav püskürmeleri ve threat kontrolü:',
     mapPin: { x: 50, y: 24 },
     arenaImage: '/images/raids/onyxia/arena-chamber.svg',
-    arenaLegend: 'İnişte 3sn Threat Bekle · Bellowing Roar’da Tremor/Fear Ward! · Lav Yarıklarına BASMA · Yan Kanattan Burn',
+    arenaLegend: 'İnişte 3sn Threat Bekle · Bellowing Roar = Tremor/Fear Ward · 1 temsili Lav Yarığı · Yan Kanat Burn',
     abilities: [
       {
-        name: 'Bellowing Roar (Global Fear) & Lava Cracks',
+        name: 'Bellowing Roar',
         school: 'Shadow',
         severity: 'critical',
-        description: 'Tüm raidi korkutur (Fear) ve aktif hale gelen yerdeki lav yarıkları yüksek ateş hasarı vurur; korkan oyuncular lavda yanar.',
-        counter: 'Priestler tanka ve healerlara Fear Ward atar, Shamanlar Tremor Totem yeniler, Warriorlar Berserker Rage ile Fear kırar! Lav çatlaklarından uzak taş zeminde durun.',
+        castInfo: 'Global AoE Fear (~3s)',
+        damageNote: 'Korkanları Lava Koşturur + Threat Drop',
+        telegraph: '"Onyxia takes in a deep breath..." yerine kükrer ve korku yayar',
+        dispellable: 'none',
+        description:
+          'Tüm raidi korkutur (Fear) ve korkan oyuncuları rastgele lav yarıklarının içine sürükler; tank Fear yerse ejderha dönebilir.',
+        counter:
+          'Priestler MT/healerlara Fear Ward atar, Shamanlar Tremor Totem yeniler, Warriorlar Berserker Rage ile Fear kırar!',
       },
       {
-        name: 'İniş Threat Sıfırlaması & Enrage Baskısı',
+        name: 'Eruption (Lava Cracks)',
+        school: 'Multi',
+        severity: 'critical',
+        castInfo: 'Periyodik Lav Püskürmesi',
+        damageNote: 'Yüksek Fire Alan Hasarı',
+        telegraph: 'Mağara zeminindeki çatlaklardan yükselen kızıl lav dumanı',
+        dispellable: 'none',
+        description:
+          'Salon zeminindeki çatlaklar aktif hale gelip aralıklı lav püskürtür; üzerine basan veya Fear ile içine koşanları yakar.',
+        counter:
+          'Çatlakların arasında kalan temiz taş zeminde durun; Greater Fire Protection Potion aktif tutulur.',
+      },
+      {
+        name: 'Flame Breath & Landing Threat Reset',
         school: 'Physical',
         severity: 'critical',
-        description: 'Onyxia yere indiğinde aggro tablosu karışıktır; ayrıca uzayan Faz 3 healer manasını ve sert enrage sınırını zorlar.',
-        counter: 'İndiği saniye DPS ateş kesip tankın kuzey duvara sabitlemesini bekler; ardından Faz 1 gibi yan kanatlardan tam burn açılır.',
+        castInfo: '%40 İniş Aggro Karışması',
+        damageNote: 'Ön Koni Tek Atar',
+        telegraph: 'Ejderhanın yere inip ilk hedefe dönmesi',
+        dispellable: 'none',
+        description:
+          'Yere indiğinde aggro tablosu karışıktır ve yanlış yöne Flame Breath atabilir.',
+        counter:
+          'İndiği an DPS 3–5 sn bekler, MT kuzey duvara sabitler; sonrasında Faz 1 gibi sağ/sol yan kanattan Execute ile kesilir.',
       },
     ],
+    fightLoop: {
+      title: 'Faz 3 Akışı (%40 → %0 Final İnfaz)',
+      subtitle: 'Güvenli iniş threati, kesintisiz Fear Ward/Tremor ve hızlı Execute.',
+      steps: [
+        {
+          step: 1,
+          title: '3–5 Saniye İniş Sabitlemesi',
+          detail: 'DPS bekler, MT kuzey duvara çevirir ve Fear Ward + Tremor Totem kontrol edilir.',
+          badge: 'İniş',
+        },
+        {
+          step: 2,
+          title: 'Temiz Taş Zemin & Fear Kırma',
+          detail: 'Lav çatlaklarından uzak yan ceplerde kalınır; Bellowing Roar Fear’ı anında bozulur.',
+          badge: 'Kontrol',
+        },
+        {
+          step: 3,
+          title: 'Execute & Son Burn',
+          detail: 'Kalan son Whelp’ler süpürülüp %20 Execute bandında tüm büyük CD’lerle ejderha indirilir.',
+          badge: 'Kill',
+        },
+      ],
+    },
     roleDirectives: {
       tank: ['İner inmez Onyxia’yı tekrar kuzey duvara çevirin; Fear yememek için Berserker Rage / Fear Ward aktif tutun.'],
       healer: ['Fear Ward’ı tankta yenileyin, Fear sonrası lavda yananları anında kurtarın, son burn için mana potu kullanın.'],
-      melee: ['İnişten sonra tank sabitleyene kadar 3 sn bekleyin; sonra yan karından Execution/CD burn açın.'],
+      melee: ['İnişten sonra tank sabitleyene kadar 3–5 sn bekleyin; sonra yan karından Execution/CD burn açın.'],
       ranged: ['Lav çatlaklarının ortasında değil temiz taş alanlarda yan kanatta durun; Whelp kalanları süpürüp bossu bitirin.'],
+    },
+    faq: [
+      {
+        question: 'Soru: Faz 3 inişinde neden hemen DPS açmıyoruz?',
+        answer:
+          'Faz 2’de havaya vuran Rangedların veya Whelp tutanların aggrosu inişte karışabilir; MT kuzey duvara sabitlemeden vurmak tüm yan kanadı Flame Breath’e kurban eder.',
+      },
+    ],
+    notableLoot: {
+      summary: "Onyxia's Lair Kill Loot: Season 1 Tier Kafa Tokenları, Head of Onyxia ve 18-slot Onyxia çantası.",
+      items: [
+        {
+          name: 'Head of Onyxia & Tier Helm',
+          slot: 'Final Kill Ödülü',
+          stats: '40-Man Onyxia kesimi sonrası sandık/boss ödülleri',
+          rarity: 'epic',
+        },
+      ],
     },
     bossMarkers: [
       { label: 'Onyxia (Faz 3)', sublabel: 'Fear Ward + Burn!', x: 50, y: 28, tone: 'boss' },
     ],
     zones: [
       { kind: 'cone', x: 50, y: 28, angleDeg: -90, spreadDeg: 75, length: 14, tone: 'danger', label: 'Flame Breath' },
-      { kind: 'circle', x: 35, y: 65, r: 7, tone: 'danger', label: 'Lav Yarığı', dashed: true },
-      { kind: 'circle', x: 65, y: 65, r: 7, tone: 'danger', label: 'Lav Yarığı', dashed: true },
-      { kind: 'circle', x: 50, y: 50, r: 8, tone: 'danger', label: 'Lav Yarığı', dashed: true },
+      { kind: 'circle', x: 50, y: 55, r: 8.5, tone: 'danger', label: 'Lav Yarığı (Eruption)', dashed: true },
     ],
     arrows: [],
     slots: [
@@ -246,7 +478,7 @@ export const ONYXIA_RAID_CONFIG: RaidGuideConfig = {
   tacticsTabLabel: 'Faz Taktikleri & Yerleşim (3 Faz)',
   roadmapTabLabel: 'Mağara Planı & Attunement',
   defaultRosterLabel: "Onyxia's Lair 40-Man",
-  teamSizeLabel: '40 Kişi (Ana Pozisyon Şablonu)',
+  teamSizeLabel: '40 Kişi · Tam Kadro Yerleşimi',
   wings: [
     { id: 'lair', title: "Onyxia's Lair — 3 Faz Taktik Panosu", badgeText: 'Faz 1 · Faz 2 · Faz 3', accentTone: 'gold' },
   ],

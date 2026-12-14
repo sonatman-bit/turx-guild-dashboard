@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900">
+  <defs>
+    <radialGradient id="bogAbyss" cx="50%" cy="48%" r="72%">
+      <stop offset="0%" stop-color="#0f1d20"/>
+      <stop offset="65%" stop-color="#081114"/>
+      <stop offset="100%" stop-color="#04080a"/>
+    </radialGradient>
+    <radialGradient id="mudGlade" cx="50%" cy="48%" r="54%">
+      <stop offset="0%" stop-color="#1e2a2e"/>
+      <stop offset="68%" stop-color="#151f23"/>
+      <stop offset="100%" stop-color="#0c1317"/>
+    </radialGradient>
+    <filter id="mistBlur" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="24"/>
+    </filter>
+  </defs>
+  <rect width="1600" height="900" fill="url(#bogAbyss)"/>
+  <!-- Shallow drowned marsh water rim -->
+  <ellipse cx="800" cy="445" rx="640" ry="405" fill="#0b171b"/>
+  <!-- Firm central bog islet -->
+  <path d="M 380 445 C 380 215, 560 120, 800 120 C 1040 120, 1220 215, 1220 445 C 1220 675, 1040 765, 800 765 C 560 765, 380 675, 380 445 Z" fill="url(#mudGlade)" stroke="#2c3e44" stroke-width="5"/>
+  <!-- South wooden plank / stepping-stone marsh entrance -->
+  <path d="M 715 760 L 700 900 L 900 900 L 885 760 Z" fill="#172226" stroke="#2c3e44" stroke-width="3"/>
+  <rect x="720" y="795" width="160" height="14" rx="4" fill="#233036"/>
+  <rect x="716" y="832" width="168" height="14" rx="4" fill="#233036"/>
+  <rect x="712" y="868" width="176" height="14" rx="4" fill="#233036"/>
+  <!-- Dead bog stumps & boulders (landmarks without clutter) -->
+  <g fill="#233238" stroke="#364a52" stroke-width="2" opacity="0.85">
+    <circle cx="485" cy="270" r="28"/><circle cx="1115" cy="270" r="28"/>
+    <circle cx="465" cy="610" r="24"/><circle cx="1135" cy="610" r="24"/>
+  </g>
+  <!-- Unnerving Mist perimeter fog banks -->
+  <g fill="#5eead4" opacity="0.09" filter="url(#mistBlur)">
+    <ellipse cx="330" cy="445" rx="190" ry="260"/>
+    <ellipse cx="1270" cy="445" rx="190" ry="260"/>
+    <ellipse cx="800" cy="145" rx="340" ry="110"/>
+  </g>
+  <!-- Subtle inner stone circle -->
+  <circle cx="800" cy="445" r="215" fill="none" stroke="#2c3d42" stroke-width="2" stroke-dasharray="9 9" opacity="0.6"/>
+</svg>

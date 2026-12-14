@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900">
+  <defs>
+    <radialGradient id="astralSpace" cx="50%" cy="48%" r="72%">
+      <stop offset="0%" stop-color="#11172f"/>
+      <stop offset="60%" stop-color="#080c1c"/>
+      <stop offset="100%" stop-color="#03050c"/>
+    </radialGradient>
+    <radialGradient id="astralDais" cx="50%" cy="48%" r="52%">
+      <stop offset="0%" stop-color="#222a44"/>
+      <stop offset="70%" stop-color="#161c30"/>
+      <stop offset="100%" stop-color="#0f1424"/>
+    </radialGradient>
+    <filter id="starBlur" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="5"/>
+    </filter>
+  </defs>
+  <rect width="1600" height="900" fill="url(#astralSpace)"/>
+  <!-- Subtle outer starry void speckles -->
+  <g fill="#bae6fd" opacity="0.35">
+    <circle cx="145" cy="145" r="2"/><circle cx="245" cy="390" r="1.5"/><circle cx="170" cy="690" r="2.2"/>
+    <circle cx="1420" cy="180" r="2"/><circle cx="1395" cy="495" r="1.5"/><circle cx="1450" cy="755" r="2"/>
+    <circle cx="330" cy="795" r="1.8"/><circle cx="1270" cy="110" r="2"/>
+  </g>
+  <!-- Circular Astral Observatory Dais (outer rim = Lunar/Umbral drop zone!) -->
+  <circle cx="800" cy="445" r="378" fill="url(#astralDais)" stroke="#475985" stroke-width="6"/>
+  <circle cx="800" cy="445" r="345" fill="none" stroke="#36456b" stroke-width="2" stroke-dasharray="12 8"/>
+  <!-- Engraved Eclipse & Starlight Astrolabe Rings -->
+  <circle cx="800" cy="445" r="220" fill="none" stroke="#334166" stroke-width="2.5" opacity="0.75"/>
+  <circle cx="800" cy="445" r="115" fill="#13192b" stroke="#4c5f91" stroke-width="2" opacity="0.8"/>
+  <!-- Eclipse Dark/Light halves along the North & Center -->
+  <path d="M 800 225 A 220 220 0 0 1 800 665" fill="none" stroke="#818cf8" stroke-width="2" opacity="0.3"/>
+  <path d="M 800 225 A 220 220 0 0 0 800 665" fill="none" stroke="#a855f7" stroke-width="2" opacity="0.3"/>
+  <!-- South Lunar Bridge Entry -->
+  <path d="M 705 805 L 690 900 L 910 900 L 895 805 Z" fill="#151b2e" stroke="#475985" stroke-width="4"/>
+  <!-- 4 Cardinal Observatory Lenses -->
+  <g fill="#38bdf8" opacity="0.65" filter="url(#starBlur)">
+    <circle cx="800" cy="95" r="8"/><circle cx="445" cy="445" r="7"/>
+    <circle cx="1155" cy="445" r="7"/><circle cx="715" cy="810" r="6"/><circle cx="885" cy="810" r="6"/>
+  </g>
+</svg>

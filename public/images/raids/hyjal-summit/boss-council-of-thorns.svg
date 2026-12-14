@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900">
+  <defs>
+    <radialGradient id="groveAbyss" cx="50%" cy="48%" r="72%">
+      <stop offset="0%" stop-color="#0d1e18"/>
+      <stop offset="65%" stop-color="#07120e"/>
+      <stop offset="100%" stop-color="#030806"/>
+    </radialGradient>
+    <radialGradient id="groveStone" cx="50%" cy="48%" r="52%">
+      <stop offset="0%" stop-color="#1d2b24"/>
+      <stop offset="68%" stop-color="#14201a"/>
+      <stop offset="100%" stop-color="#0d1612"/>
+    </radialGradient>
+    <filter id="druidGlow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="6"/>
+    </filter>
+  </defs>
+  <rect width="1600" height="900" fill="url(#groveAbyss)"/>
+  <!-- Lush dark emerald forest perimeter -->
+  <g opacity="0.68" fill="#0d261c">
+    <circle cx="145" cy="130" r="150"/><circle cx="120" cy="410" r="145"/><circle cx="170" cy="705" r="145"/>
+    <circle cx="1455" cy="130" r="150"/><circle cx="1480" cy="410" r="145"/><circle cx="1430" cy="705" r="145"/>
+  </g>
+  <!-- Grand Symmetrical Druidic Grove Clearing -->
+  <ellipse cx="800" cy="445" rx="490" ry="350" fill="url(#groveStone)" stroke="#2f4a3c" stroke-width="5"/>
+  <!-- 4 Outer Quadrant Stone Alcoves (20+ yd separation pads for the 4 Council Druids!) -->
+  <g fill="#182720" stroke="#3c614e" stroke-width="3">
+    <circle cx="490" cy="245" r="78"/><circle cx="1110" cy="245" r="78"/>
+    <circle cx="490" cy="645" r="78"/><circle cx="1110" cy="645" r="78"/>
+  </g>
+  <!-- Glowing Emerald Quadrant Nodes -->
+  <g fill="#34d399" opacity="0.55" filter="url(#druidGlow)">
+    <circle cx="490" cy="245" r="9"/><circle cx="1110" cy="245" r="9"/>
+    <circle cx="490" cy="645" r="9"/><circle cx="1110" cy="645" r="9"/>
+  </g>
+  <!-- Center Grove Divider Lines & Sacred Healer Hub Ring -->
+  <g stroke="#294235" stroke-width="2" stroke-dasharray="10 10" opacity="0.6">
+    <line x1="800" y1="110" x2="800" y2="780"/>
+    <line x1="330" y1="445" x2="1270" y2="445"/>
+  </g>
+  <circle cx="800" cy="445" r="135" fill="#17241d" stroke="#47735c" stroke-width="3" opacity="0.8"/>
+  <!-- South Vine-Stone Arch Entry -->
+  <path d="M 705 785 L 685 900 L 915 900 L 895 785 Z" fill="#14201a" stroke="#2f4a3c" stroke-width="4"/>
+</svg>

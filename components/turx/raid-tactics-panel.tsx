@@ -671,6 +671,7 @@ export function RaidTacticsPanel({ config }: { config: RaidGuideConfig }) {
 
     const options: RaidRosterOption[] = []
     for (const ev of matching) {
+      let maxSubRosterCount = 0
       if (ev.rosters && ev.rosters.length > 0) {
         for (const r of ev.rosters) {
           const assignedPlayers: LiveRosterPlayer[] = (ev.signups || [])
@@ -683,6 +684,9 @@ export function RaidTacticsPanel({ config }: { config: RaidGuideConfig }) {
               role: s.role,
               level: s.level,
             }))
+          if (assignedPlayers.length > maxSubRosterCount) {
+            maxSubRosterCount = assignedPlayers.length
+          }
           options.push({
             key: `${ev.id}::${r.id}`,
             eventId: ev.id,
@@ -695,29 +699,34 @@ export function RaidTacticsPanel({ config }: { config: RaidGuideConfig }) {
           })
         }
       }
-      if (!ev.rosters || ev.rosters.length === 0) {
-        const confirmed = (ev.signups || [])
-          .filter((s) => s.assignment !== 'BENCH')
-          .map((s) => ({
-            id: s.id,
-            characterName: s.characterName,
-            wowClass: s.wowClass,
-            spec: s.spec,
-            role: s.role,
-            level: s.level,
-          }))
+      const allNonBench: LiveRosterPlayer[] = (ev.signups || [])
+        .filter((s) => s.assignment !== 'BENCH')
+        .map((s) => ({
+          id: s.id,
+          characterName: s.characterName,
+          wowClass: s.wowClass,
+          spec: s.spec,
+          role: s.role,
+          level: s.level,
+        }))
+      if (!ev.rosters || ev.rosters.length === 0 || allNonBench.length > maxSubRosterCount) {
         options.push({
           key: `${ev.id}::all`,
           eventId: ev.id,
           eventDate: formatEventShortDate(ev.scheduledAt),
           rosterId: 'all',
-          rosterName: ev.raidName,
-          players: confirmed,
+          rosterName: ev.rosters && ev.rosters.length > 0 ? `${ev.raidName} — Tüm Kadro` : ev.raidName,
+          players: allNonBench,
         })
       }
     }
 
-    options.sort((a, b) => (b.players.length > 0 ? 1 : 0) - (a.players.length > 0 ? 1 : 0))
+    options.sort((a, b) => {
+      const aHas = a.players.length > 0 ? 1 : 0
+      const bHas = b.players.length > 0 ? 1 : 0
+      if (aHas !== bHas) return bHas - aHas
+      return b.players.length - a.players.length
+    })
     return options
   }, [raidData, config.raidId])
 
@@ -2199,9 +2208,11 @@ export function RaidTacticsPanel({ config }: { config: RaidGuideConfig }) {
               <div className="rounded-xl border border-border bg-[#071422] p-4">
                 <h5 className="mb-3 flex items-center justify-between font-display text-xs font-bold tracking-wider text-gold uppercase">
                   <span>Pozisyon Görev Listesi ({activeRoster?.rosterName || config.defaultRosterLabel})</span>
-                  <span className="font-mono text-[10px] text-muted-foreground">{config.teamSizeLabel}</span>
+                  <span className="font-mono text-[10px] text-muted-foreground">
+                    {activePlayers.length > 0 ? `${activePlayers.length} Oyuncu` : config.teamSizeLabel}
+                  </span>
                 </h5>
-                <ul className="grid gap-1.5 sm:grid-cols-2">
+                <ul className={cn('grid gap-1.5', placedPlayers.length > 12 ? 'sm:grid-cols-2 xl:grid-cols-3' : 'sm:grid-cols-2')}>
                   {placedPlayers.map(({ slot, player }) => {
                     const color = player ? CLASS_COLORS[player.wowClass] || '#c0c8d4' : '#64748b'
                     const isHi = highlightedSlotId === slot.slotId

@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900">
+  <defs>
+    <radialGradient id="frostAbyss" cx="50%" cy="48%" r="72%">
+      <stop offset="0%" stop-color="#0f202c"/>
+      <stop offset="65%" stop-color="#08131b"/>
+      <stop offset="100%" stop-color="#04090e"/>
+    </radialGradient>
+    <radialGradient id="glacialFloor" cx="50%" cy="48%" r="54%">
+      <stop offset="0%" stop-color="#1f2e3a"/>
+      <stop offset="68%" stop-color="#15212b"/>
+      <stop offset="100%" stop-color="#0e1720"/>
+    </radialGradient>
+    <filter id="iceGlow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="8"/>
+    </filter>
+  </defs>
+  <rect width="1600" height="900" fill="url(#frostAbyss)"/>
+  <!-- Snow-dusted Alpine Pine Clusters around perimeter -->
+  <g opacity="0.7">
+    <circle cx="145" cy="120" r="145" fill="#0d2229"/><circle cx="120" cy="365" r="140" fill="#0f2830"/>
+    <circle cx="165" cy="635" r="145" fill="#0d2229"/><circle cx="315" cy="825" r="130" fill="#10272f"/>
+    <circle cx="1455" cy="120" r="145" fill="#0d2229"/><circle cx="1480" cy="365" r="140" fill="#0f2830"/>
+    <circle cx="1435" cy="635" r="145" fill="#0d2229"/><circle cx="1285" cy="825" r="130" fill="#10272f"/>
+  </g>
+  <!-- Frosted Amphitheater Clearing -->
+  <ellipse cx="800" cy="445" rx="480" ry="345" fill="url(#glacialFloor)" stroke="#3b566b" stroke-width="5"/>
+  <!-- Icy crystal veins & snowdrift pockets along edges -->
+  <g fill="#bae6fd" opacity="0.08" filter="url(#iceGlow)">
+    <ellipse cx="385" cy="360" rx="55" ry="95"/>
+    <ellipse cx="1215" cy="360" rx="55" ry="95"/>
+    <ellipse cx="800" cy="135" rx="145" ry="45"/>
+  </g>
+  <!-- Inner frost druidic circle -->
+  <circle cx="800" cy="445" r="225" fill="none" stroke="#365369" stroke-width="2.5" stroke-dasharray="10 8" opacity="0.7"/>
+  <!-- Glacial Monoliths along upper rim -->
+  <g fill="#1c3445" stroke="#67e8f9" stroke-width="2" opacity="0.65">
+    <polygon points="480,175 510,195 495,228 465,215"/>
+    <polygon points="1120,175 1135,215 1105,228 1090,195"/>
+  </g>
+  <!-- South Snow-Packed Stone Entry -->
+  <path d="M 705 780 L 685 900 L 915 900 L 895 780 Z" fill="#17242e" stroke="#3b566b" stroke-width="4"/>
+  <circle cx="712" cy="792" r="7" fill="#67e8f9" opacity="0.75" filter="url(#iceGlow)"/>
+  <circle cx="888" cy="792" r="7" fill="#67e8f9" opacity="0.75" filter="url(#iceGlow)"/>
+</svg>

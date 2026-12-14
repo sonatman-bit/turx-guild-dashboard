@@ -12,6 +12,7 @@ import {
   ChevronDown,
   Clock,
   Cross,
+  ExternalLink,
   Layers,
   Lock,
   Pencil,
@@ -20,6 +21,7 @@ import {
   Search,
   Send,
   Shield,
+  Sparkles,
   Swords,
   Target,
   Trash2,
@@ -63,6 +65,7 @@ import {
 } from '@/lib/raid-loot-system'
 import { useLiveNow, useRaidSystem } from '@/lib/use-raid-system'
 import { cn } from '@/lib/utils'
+import { roleForWowSpec } from '@/lib/wow-specs'
 import { useAuth } from '../auth-provider'
 import { RaidCalendarGrid } from '../raid-calendar-grid'
 import { ReadinessEpPill } from '../readiness-ep-pill'
@@ -85,6 +88,72 @@ import { WeeklyRaidTimeline } from '../weekly-raid-timeline'
 
 type RankMeta = { label: string; color?: ArmoryRankColorId; armoryRankId?: number | null }
 type OffSpecMeta = { offSpec: string; offRole: RaidRoleType }
+
+type PugPreviewData = {
+  slug: string
+  characterName: string
+  wowClass: WowClass
+  spec: string
+  role: RaidRoleType
+  offSpec: string | null
+  level: number
+  guildName: string | null
+  armoryUrl: string
+  availableSpecs: string[]
+  readinessBadge: CompactReadinessBadgeData
+  offSpecReadinessBadge: CompactReadinessBadgeData | null
+}
+
+function resolveSignupReadinessBadge(
+  s: RaidEventSignup,
+  readinessBadges: Record<string, CompactReadinessBadgeData>,
+  offSpecReadinessBadges: Record<string, CompactReadinessBadgeData>,
+): CompactReadinessBadgeData | null {
+  if (s.isPug) {
+    return s.isOffSpec
+      ? s.pugOffSpecReadinessBadge || s.pugReadinessBadge || null
+      : s.pugReadinessBadge || null
+  }
+  const uKey = s.username.toLowerCase()
+  return s.isOffSpec
+    ? offSpecReadinessBadges[uKey] || readinessBadges[uKey] || null
+    : readinessBadges[uKey] || null
+}
+
+function resolveSignupOffSpecInfo(
+  s: RaidEventSignup,
+  offSpecByUser: Map<string, OffSpecMeta>,
+): OffSpecMeta | null {
+  if (s.isPug) {
+    return s.offSpec ? { offSpec: s.offSpec, offRole: roleForWowSpec(s.wowClass, s.offSpec) } : null
+  }
+  return offSpecByUser.get(s.username.toLowerCase()) || null
+}
+
+function PugBadge({ signup }: { signup: RaidEventSignup }) {
+  const guildText = signup.pugGuildName ? `<${signup.pugGuildName}>` : 'Guildsız / Dış Misafir'
+  return (
+    <span className="inline-flex items-center gap-1">
+      <span title={`Misafir (PUG) · ${guildText} · Devam puanlamasına dahil değil`}>
+        <Badge className="border-fuchsia-400/50 bg-fuchsia-500/15 px-1.5 py-0 text-[10px] font-bold text-fuchsia-200">
+          PUG
+        </Badge>
+      </span>
+      {signup.pugArmoryUrl && (
+        <a
+          href={signup.pugArmoryUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={(e) => e.stopPropagation()}
+          title="WoW Armory profilini aç"
+          className="text-fuchsia-300/80 transition hover:text-fuchsia-200"
+        >
+          <ExternalLink className="size-3" />
+        </a>
+      )}
+    </span>
+  )
+}
 
 type SameWeekConflict = {
   eventId: string
@@ -696,7 +765,7 @@ export function RaidSignupView({
   const { user } = useAuth()
   const { copy } = useSiteCopy()
   const toast = useToast()
-  const { data, loading, busy, error, postAction } = useRaidSystem()
+  const { data, loading, busy, error, refresh, postAction } = useRaidSystem()
   const [readinessBadges, setReadinessBadges] = useState<Record<string, CompactReadinessBadgeData>>({})
   const [offSpecReadinessBadges, setOffSpecReadinessBadges] = useState<Record<string, CompactReadinessBadgeData>>({})
   const [canOpenReadinessPage, setCanOpenReadinessPage] = useState(false)
@@ -740,6 +809,13 @@ export function RaidSignupView({
   const [declineModalEvent, setDeclineModalEvent] = useState<RaidEvent | null>(null)
   const [archiveModalEvent, setArchiveModalEvent] = useState<RaidEvent | null>(null)
   const [addMemberModalEvent, setAddMemberModalEvent] = useState<RaidEvent | null>(null)
+  const [pugModalEvent, setPugModalEvent] = useState<RaidEvent | null>(null)
+  const [pugFirstName, setPugFirstName] = useState('')
+  const [pugLastName, setPugLastName] = useState('')
+  const [pugSpecOverride, setPugSpecOverride] = useState('')
+  const [pugPreview, setPugPreview] = useState<PugPreviewData | null>(null)
+  const [pugBusy, setPugBusy] = useState(false)
+  const [pugError, setPugError] = useState<string | null>(null)
 
   // Create Raid form state
   const [newRaidId, setNewRaidId] = useState('barrow')
@@ -1363,6 +1439,14 @@ export function RaidSignupView({
             setManualAddIncludeBelow60(isGuildMeetingEvent(selectedEvent.raidId))
             setManualAddOffSpecMap({})
             setAddMemberModalEvent(selectedEvent)
+          }}
+          onOpenAddPug={() => {
+            setPugFirstName('')
+            setPugLastName('')
+            setPugSpecOverride('')
+            setPugPreview(null)
+            setPugError(null)
+            setPugModalEvent(selectedEvent)
           }}
           onEditEvent={() => openEditModal(selectedEvent)}
           onDeleteEvent={() => {
@@ -2092,6 +2176,259 @@ export function RaidSignupView({
           </Modal>
         )
       })()}
+
+      {/* Officer/GM One-Off PUG Lookup & Bench Add Modal */}
+      {(() => {
+        const livePugEvent = pugModalEvent
+          ? rs.events.find((e) => e.id === pugModalEvent.id) || pugModalEvent
+          : null
+
+        const requestPug = async (opts: { previewOnly: boolean; specOverride?: string }) => {
+          if (!livePugEvent) return
+          let first = pugFirstName.trim()
+          let last = pugLastName.trim()
+          if (first && !last && /\s+/.test(first)) {
+            const parts = first.split(/\s+/).filter(Boolean)
+            if (parts.length >= 2) {
+              first = parts[0]
+              last = parts.slice(1).join(' ')
+              setPugFirstName(first)
+              setPugLastName(last)
+            }
+          }
+          if (!first || !last) {
+            setPugError('Lütfen karakterin İsim ve Soyisim bilgisini girin.')
+            return
+          }
+
+          setPugBusy(true)
+          setPugError(null)
+          try {
+            const res = await fetch('/api/raid-system', {
+              method: 'POST',
+              credentials: 'same-origin',
+              headers: authHeaders({ 'Content-Type': 'application/json' }),
+              body: JSON.stringify({
+                action: 'officer_add_pug',
+                eventId: livePugEvent.id,
+                firstName: first,
+                lastName: last,
+                specOverride: (opts.specOverride ?? pugSpecOverride) || undefined,
+                previewOnly: opts.previewOnly,
+              }),
+            })
+            const json = (await res.json().catch(() => ({}))) as {
+              ok?: boolean
+              error?: string
+              preview?: PugPreviewData
+              pug?: PugPreviewData
+            }
+            if (!res.ok) {
+              throw new Error(json.error || 'WoW Armory sorgusu başarısız oldu.')
+            }
+            if (opts.previewOnly && json.preview) {
+              setPugPreview(json.preview)
+              setPugSpecOverride(json.preview.spec)
+              return
+            }
+            await refresh(true)
+            const added = json.pug
+            const epScore = added?.readinessBadge.normalizedEp ?? added?.readinessBadge.epScore
+            toast({
+              title: 'PUG Bench’e Eklendi',
+              description: added
+                ? `${added.characterName} (${added.spec}${typeof epScore === 'number' ? ` · ${epScore} Puan` : ''}) tek seferlik Bench'e eklendi.`
+                : 'Misafir oyuncu Bench listesine eklendi.',
+            })
+            setPugModalEvent(null)
+          } catch (err) {
+            setPugError(err instanceof Error ? err.message : 'İşlem başarısız oldu.')
+          } finally {
+            setPugBusy(false)
+          }
+        }
+
+        return (
+          <Modal
+            open={Boolean(livePugEvent)}
+            onClose={() => {
+              if (!pugBusy) setPugModalEvent(null)
+            }}
+            title="PUG Ekle — WoW Armory Tarama"
+            description={
+              livePugEvent
+                ? `${livePugEvent.raidName} (${formatTrShortDateTime(livePugEvent.scheduledAt)}) — Yalnızca bu raid için geçici misafir oyuncu çeker, ekipmanını 0–1.000 sistemine göre puanlar ve Bench'e ekler. Devam puanına etkisi yoktur.`
+                : undefined
+            }
+          >
+            {livePugEvent && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  void requestPug({ previewOnly: false })
+                }}
+                className="space-y-4"
+              >
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Field label="Karakter İsim">
+                    <input
+                      type="text"
+                      required
+                      disabled={pugBusy}
+                      value={pugFirstName}
+                      onChange={(e) => {
+                        setPugFirstName(e.target.value)
+                        setPugError(null)
+                      }}
+                      placeholder="Örn: Thrall"
+                      className={inputClass}
+                    />
+                  </Field>
+                  <Field label="Karakter Soyisim">
+                    <input
+                      type="text"
+                      required
+                      disabled={pugBusy}
+                      value={pugLastName}
+                      onChange={(e) => {
+                        setPugLastName(e.target.value)
+                        setPugError(null)
+                      }}
+                      placeholder="Örn: Hellscream"
+                      className={inputClass}
+                    />
+                  </Field>
+                </div>
+
+                {pugError && (
+                  <div className="flex items-start gap-2 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
+                    <AlertTriangle className="mt-0.5 size-4 shrink-0 text-rose-400" />
+                    <span>{pugError}</span>
+                  </div>
+                )}
+
+                {pugPreview && (
+                  <div className="space-y-3 rounded-xl border border-fuchsia-400/40 bg-fuchsia-500/[0.06] p-3.5 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className="text-sm font-bold"
+                          style={{ color: CLASS_COLORS[pugPreview.wowClass] || '#fff' }}
+                        >
+                          {pugPreview.characterName}
+                        </span>
+                        <Badge className="border-fuchsia-400/50 bg-fuchsia-500/15 text-[10px] font-bold text-fuchsia-200">
+                          PUG
+                        </Badge>
+                        <span className="text-[11px] text-silver">
+                          Lv{pugPreview.level} {pugPreview.wowClass}
+                        </span>
+                        {pugPreview.guildName && (
+                          <span className="text-[11px] text-muted-foreground">
+                            &lt;{pugPreview.guildName}&gt;
+                          </span>
+                        )}
+                      </div>
+                      <a
+                        href={pugPreview.armoryUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-[11px] text-fuchsia-300 hover:underline"
+                      >
+                        Armory <ExternalLink className="size-3" />
+                      </a>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="text-[11px] text-muted-foreground">Puanlanacak Spec:</span>
+                        <select
+                          disabled={pugBusy}
+                          value={pugSpecOverride || pugPreview.spec}
+                          onChange={(e) => {
+                            const nextSpec = e.target.value
+                            setPugSpecOverride(nextSpec)
+                            void requestPug({ previewOnly: true, specOverride: nextSpec })
+                          }}
+                          className="rounded-md border border-border/80 bg-[#071422] px-2 py-1 text-xs font-semibold text-foreground focus:border-fuchsia-400 focus:outline-none"
+                        >
+                          {pugPreview.availableSpecs.map((sp) => (
+                            <option key={sp} value={sp}>
+                              {sp}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <ReadinessEpPill
+                        badge={pugPreview.readinessBadge}
+                        signupSpec={pugPreview.spec}
+                      />
+                    </div>
+
+                    {pugPreview.readinessBadge.scoreBreakdown && (
+                      <div className="grid grid-cols-3 gap-2 rounded-lg border border-border/50 bg-[#071422]/85 p-2 text-center font-mono text-[11px]">
+                        <div>
+                          <span className="block text-[10px] text-muted-foreground">Ekipman</span>
+                          <strong className="text-gold">
+                            {pugPreview.readinessBadge.scoreBreakdown.gearScore}/
+                            {pugPreview.readinessBadge.scoreBreakdown.gearMax}
+                          </strong>
+                        </div>
+                        <div className="border-x border-border/40">
+                          <span className="block text-[10px] text-muted-foreground">Cap / Rol</span>
+                          <strong className="text-cyan-300">
+                            {pugPreview.readinessBadge.scoreBreakdown.capScore}/
+                            {pugPreview.readinessBadge.scoreBreakdown.capMax}
+                          </strong>
+                        </div>
+                        <div>
+                          <span className="block text-[10px] text-muted-foreground">Enchant</span>
+                          <strong className="text-purple-300">
+                            {pugPreview.readinessBadge.scoreBreakdown.enchantScore}/
+                            {pugPreview.readinessBadge.scoreBreakdown.enchantMax}
+                          </strong>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div className="rounded-lg border border-border/60 bg-[#071422]/80 px-3 py-2 text-[11px] text-muted-foreground">
+                  PUG oyuncular yalnızca bu raid kadro görünümünde yer alır;{' '}
+                  <strong className="text-silver">Devam Takibi, Puanlama ve Guild Hazırlık</strong> listelerine eklenmez. İlk olarak{' '}
+                  <strong className="text-cyan-300">Bench</strong> bölümüne eklenir ve oradan takımlara taşınabilir.
+                </div>
+
+                <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                  <GhostButton
+                    type="button"
+                    disabled={pugBusy}
+                    onClick={() => setPugModalEvent(null)}
+                  >
+                    İptal
+                  </GhostButton>
+                  <GhostButton
+                    type="button"
+                    disabled={pugBusy}
+                    onClick={() => void requestPug({ previewOnly: true })}
+                  >
+                    <Search className="size-3.5" />
+                    {pugBusy ? 'Taranıyor...' : 'Armory Önizle'}
+                  </GhostButton>
+                  <GoldButton type="submit" disabled={pugBusy}>
+                    <Sparkles className="size-3.5" />
+                    {pugBusy
+                      ? 'Armory Taranıyor...'
+                      : pugPreview
+                        ? "Bench'e Ekle"
+                        : "Armory'den Çek & Bench'e Ekle"}
+                  </GoldButton>
+                </div>
+              </form>
+            )}
+          </Modal>
+        )
+      })()}
     </div>
   )
 }
@@ -2253,6 +2590,7 @@ function ArchivedEventPanel({
     if (!editingScores) return []
     const list: ArchivedScoreUpdate[] = []
     for (const s of event.signups) {
+      if (s.isPug) continue
       const saved = getSavedScoreDraft(s)
       const draft = scoreDrafts[s.id]
       if (!draft || isSameScoreDraft(saved, draft)) continue
@@ -2511,20 +2849,28 @@ function ArchivedEventPanel({
                           <td className="py-2 pr-3 font-semibold" style={{ color: CLASS_COLORS[s.wowClass] || '#fff' }}>
                             <span className="inline-flex flex-wrap items-center gap-1.5">
                               <span>{s.characterName}</span>
-                              {rk && (
-                                <RankPill label={rk.label} color={rk.color} armoryRankId={rk.armoryRankId} />
-                              )}
-                              <PointsPill points={pointsByUser.get(s.username.toLowerCase()) ?? 0} />
-                              {isRowModified && (
-                                <span className="rounded border border-gold/45 bg-gold/15 px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-gold uppercase">
-                                  Değişti
-                                </span>
+                              {s.isPug ? (
+                                <PugBadge signup={s} />
+                              ) : (
+                                <>
+                                  {rk && (
+                                    <RankPill label={rk.label} color={rk.color} armoryRankId={rk.armoryRankId} />
+                                  )}
+                                  <PointsPill points={pointsByUser.get(s.username.toLowerCase()) ?? 0} />
+                                  {isRowModified && (
+                                    <span className="rounded border border-gold/45 bg-gold/15 px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-gold uppercase">
+                                      Değişti
+                                    </span>
+                                  )}
+                                </>
                               )}
                             </span>
                             <span className="ml-1.5 text-[11px] font-normal text-muted-foreground">({s.spec})</span>
                           </td>
                           <td className="py-2 pr-3 text-muted-foreground">
-                            {editingScores ? (
+                            {s.isPug ? (
+                              <span className="text-[11px] text-fuchsia-300/90">Misafir (PUG)</span>
+                            ) : editingScores ? (
                               <div className="flex flex-wrap items-center gap-1.5">
                                 <select
                                   disabled={busy}
@@ -2584,7 +2930,11 @@ function ArchivedEventPanel({
                             )}
                           </td>
                           <td className="py-2 pr-3">
-                            {editingScores ? (
+                            {s.isPug ? (
+                              <Badge className="border-fuchsia-500/35 bg-fuchsia-500/10 text-fuchsia-200">
+                                Puan Dışı
+                              </Badge>
+                            ) : editingScores ? (
                               <div className="flex flex-wrap items-center gap-2">
                                 <div className="inline-flex flex-wrap items-center gap-1">
                                   {primaryItems.map((item) => {
@@ -2730,6 +3080,7 @@ function EventWorkspace({
   onMarkRosterScored,
   onOpenArchive,
   onOpenAddMember,
+  onOpenAddPug,
   onEditEvent,
   onDeleteEvent,
 }: {
@@ -2774,6 +3125,7 @@ function EventWorkspace({
   onMarkRosterScored: (rosterId: string, scored: boolean) => void
   onOpenArchive: () => void
   onOpenAddMember: () => void
+  onOpenAddPug: () => void
   onEditEvent: () => void
   onDeleteEvent: () => void
 }) {
@@ -3121,6 +3473,18 @@ function EventWorkspace({
                   <UserPlus className="size-3.5" />
                   Üye Ekle
                 </GhostButton>
+                {event.status !== 'ARCHIVED' && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={onOpenAddPug}
+                    title="Geçici misafir oyuncu (PuG) — WoW Armory'den çekip puanla ve Bench'e ekle"
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-fuchsia-400/50 bg-fuchsia-500/15 px-3 py-1.5 text-xs font-bold text-fuchsia-200 transition hover:bg-fuchsia-500/25 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <Sparkles className="size-3.5" />
+                    PUG
+                  </button>
+                )}
                 <GhostButton disabled={busy} onClick={onAddRoster} className="px-3 py-1.5 text-xs">
                   <Plus className="size-3.5" />
                   Yeni Grup Ekle
@@ -3173,8 +3537,8 @@ function EventWorkspace({
                 {poolSignups.map((s) => {
                   const rk = rankByUser.get(s.username.toLowerCase())
                   const pts = pointsByUser.get(s.username.toLowerCase()) ?? 0
-                  const conflicts = getSameWeekConflicts(event, allEvents, s.username)
-                  const osInfo = offSpecByUser.get(s.username.toLowerCase()) || null
+                  const conflicts = s.isPug ? [] : getSameWeekConflicts(event, allEvents, s.username)
+                  const osInfo = resolveSignupOffSpecInfo(s, offSpecByUser)
                   return (
                     <div
                       key={s.id}
@@ -3182,9 +3546,11 @@ function EventWorkspace({
                         'flex min-w-0 flex-col gap-2 rounded-lg border p-3 text-xs transition',
                         s.isOffSpec
                           ? 'border-amber-400/75 bg-gradient-to-br from-amber-500/[0.11] via-[#091626] to-[#071422] shadow-[0_0_18px_rgba(251,191,36,0.16)]'
-                          : conflicts.some((c) => c.severity === 'assigned')
-                            ? 'border-amber-400/50 bg-amber-500/[0.04]'
-                            : 'border-border/70 bg-[#071422]',
+                          : s.isPug
+                            ? 'border-fuchsia-400/45 bg-fuchsia-500/[0.04]'
+                            : conflicts.some((c) => c.severity === 'assigned')
+                              ? 'border-amber-400/50 bg-amber-500/[0.04]'
+                              : 'border-border/70 bg-[#071422]',
                       )}
                     >
                       {/* Row 1: Name + Rank + Points */}
@@ -3207,10 +3573,16 @@ function EventWorkspace({
                           )}
                         </span>
                         <span className="inline-flex shrink-0 items-center gap-1">
-                          {rk && (
-                            <RankPill label={rk.label} color={rk.color} armoryRankId={rk.armoryRankId} />
+                          {s.isPug ? (
+                            <PugBadge signup={s} />
+                          ) : (
+                            <>
+                              {rk && (
+                                <RankPill label={rk.label} color={rk.color} armoryRankId={rk.armoryRankId} />
+                              )}
+                              <PointsPill points={pts} />
+                            </>
                           )}
-                          <PointsPill points={pts} />
                         </span>
                       </div>
 
@@ -3222,23 +3594,27 @@ function EventWorkspace({
                         canEdit={event.status !== 'ARCHIVED'}
                         busy={busy}
                         onToggleOffSpec={onToggleOffSpec}
-                        readinessBadge={
-                          s.isOffSpec
-                            ? offSpecReadinessBadges[s.username.toLowerCase()] ||
-                              readinessBadges[s.username.toLowerCase()] ||
-                              null
-                            : readinessBadges[s.username.toLowerCase()] || null
-                        }
-                        canOpenReadinessPage={canOpenReadinessPage}
+                        readinessBadge={resolveSignupReadinessBadge(
+                          s,
+                          readinessBadges,
+                          offSpecReadinessBadges,
+                        )}
+                        canOpenReadinessPage={!s.isPug && canOpenReadinessPage}
                         onOpenReadinessPlayer={onOpenReadinessPlayer}
                         trailing={
                           !isOfficer ? (
-                            <ConfirmDot
-                              status={s.confirmStatus}
-                              published={isSignupPublished(event, s.assignment)}
-                              forced={s.forcedByOfficer}
-                              forcedBy={s.forcedBy}
-                            />
+                            s.isPug ? (
+                              <span className="text-[10px] font-semibold text-fuchsia-300/90">
+                                Misafir · 0p
+                              </span>
+                            ) : (
+                              <ConfirmDot
+                                status={s.confirmStatus}
+                                published={isSignupPublished(event, s.assignment)}
+                                forced={s.forcedByOfficer}
+                                forcedBy={s.forcedBy}
+                              />
+                            )
                           ) : undefined
                         }
                       />
@@ -3259,12 +3635,18 @@ function EventWorkspace({
                       {/* Row 3: OS · G1 · G2 · Bench · Delete */}
                       {isOfficer && (
                         <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-border/50 pt-2">
-                          <ConfirmDot
-                            status={s.confirmStatus}
-                            published={event.status === 'ROSTERS_PUBLISHED'}
-                            forced={s.forcedByOfficer}
-                            forcedBy={s.forcedBy}
-                          />
+                          {s.isPug ? (
+                            <span className="text-[10px] font-semibold text-fuchsia-300/90">
+                              Misafir · 0p
+                            </span>
+                          ) : (
+                            <ConfirmDot
+                              status={s.confirmStatus}
+                              published={event.status === 'ROSTERS_PUBLISHED'}
+                              forced={s.forcedByOfficer}
+                              forcedBy={s.forcedBy}
+                            />
+                          )}
                           <CompactAssignControl
                             signup={s}
                             event={event}
@@ -3304,10 +3686,7 @@ function EventWorkspace({
                 RANGED: { sum: 0, count: 0 },
               }
               for (const m of members) {
-                const uKey = m.username.toLowerCase()
-                const b = m.isOffSpec
-                  ? offSpecReadinessBadges[uKey] || readinessBadges[uKey]
-                  : readinessBadges[uKey]
+                const b = resolveSignupReadinessBadge(m, readinessBadges, offSpecReadinessBadges)
                 if (!b || b.status === 'UNSCANNED') continue
                 const score = b.normalizedEp ?? b.epScore
                 sum += score
@@ -3645,8 +4024,8 @@ function EventWorkspace({
                             list.map((s) => {
                               const rk = rankByUser.get(s.username.toLowerCase())
                               const pts = pointsByUser.get(s.username.toLowerCase()) ?? 0
-                              const conflicts = getSameWeekConflicts(event, allEvents, s.username)
-                              const osInfo = offSpecByUser.get(s.username.toLowerCase()) || null
+                              const conflicts = s.isPug ? [] : getSameWeekConflicts(event, allEvents, s.username)
+                              const osInfo = resolveSignupOffSpecInfo(s, offSpecByUser)
                               return (
                                 <div
                                   key={s.id}
@@ -3654,9 +4033,11 @@ function EventWorkspace({
                                     'flex min-w-0 flex-col gap-2 rounded-lg border px-3 py-2.5 transition',
                                     s.isOffSpec
                                       ? 'border-amber-400/75 bg-gradient-to-br from-amber-500/[0.12] via-[#0b1b2d] to-[#0a1a2c] shadow-[0_0_16px_rgba(251,191,36,0.18)]'
-                                      : conflicts.some((c) => c.severity === 'assigned')
-                                        ? 'border-amber-400/50 bg-amber-500/[0.05]'
-                                        : 'border-border/65 bg-[#0a1a2c] hover:border-border',
+                                      : s.isPug
+                                        ? 'border-fuchsia-400/45 bg-fuchsia-500/[0.04]'
+                                        : conflicts.some((c) => c.severity === 'assigned')
+                                          ? 'border-amber-400/50 bg-amber-500/[0.05]'
+                                          : 'border-border/65 bg-[#0a1a2c] hover:border-border',
                                   )}
                                 >
                                   {/* Row 1: Name + Rank + Points */}
@@ -3679,14 +4060,20 @@ function EventWorkspace({
                                       )}
                                     </span>
                                     <span className="inline-flex shrink-0 items-center gap-1">
-                                      {rk && (
-                                        <RankPill
-                                          label={rk.label}
-                                          color={rk.color}
-                                          armoryRankId={rk.armoryRankId}
-                                        />
+                                      {s.isPug ? (
+                                        <PugBadge signup={s} />
+                                      ) : (
+                                        <>
+                                          {rk && (
+                                            <RankPill
+                                              label={rk.label}
+                                              color={rk.color}
+                                              armoryRankId={rk.armoryRankId}
+                                            />
+                                          )}
+                                          <PointsPill points={pts} />
+                                        </>
                                       )}
-                                      <PointsPill points={pts} />
                                     </span>
                                   </div>
 
@@ -3698,23 +4085,27 @@ function EventWorkspace({
                                     canEdit={event.status !== 'ARCHIVED'}
                                     busy={busy}
                                     onToggleOffSpec={onToggleOffSpec}
-                                    readinessBadge={
-                                      s.isOffSpec
-                                        ? offSpecReadinessBadges[s.username.toLowerCase()] ||
-                                          readinessBadges[s.username.toLowerCase()] ||
-                                          null
-                                        : readinessBadges[s.username.toLowerCase()] || null
-                                    }
-                                    canOpenReadinessPage={canOpenReadinessPage}
+                                    readinessBadge={resolveSignupReadinessBadge(
+                                      s,
+                                      readinessBadges,
+                                      offSpecReadinessBadges,
+                                    )}
+                                    canOpenReadinessPage={!s.isPug && canOpenReadinessPage}
                                     onOpenReadinessPlayer={onOpenReadinessPlayer}
                                     trailing={
                                       !isOfficer ? (
-                                        <ConfirmDot
-                                          status={s.confirmStatus}
-                                          published={rosterPublished}
-                                          forced={s.forcedByOfficer}
-                                          forcedBy={s.forcedBy}
-                                        />
+                                        s.isPug ? (
+                                          <span className="text-[10px] font-semibold text-fuchsia-300/90">
+                                            Misafir · 0p
+                                          </span>
+                                        ) : (
+                                          <ConfirmDot
+                                            status={s.confirmStatus}
+                                            published={rosterPublished}
+                                            forced={s.forcedByOfficer}
+                                            forcedBy={s.forcedBy}
+                                          />
+                                        )
                                       ) : undefined
                                     }
                                   />
@@ -3742,12 +4133,18 @@ function EventWorkspace({
                                   {/* Row 3: Officer Controls */}
                                   {isOfficer && (
                                     <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-border/40 pt-1.5">
-                                      <ConfirmDot
-                                        status={s.confirmStatus}
-                                        published={rosterPublished}
-                                        forced={s.forcedByOfficer}
-                                        forcedBy={s.forcedBy}
-                                      />
+                                      {s.isPug ? (
+                                        <span className="text-[10px] font-semibold text-fuchsia-300/90">
+                                          Misafir · 0p
+                                        </span>
+                                      ) : (
+                                        <ConfirmDot
+                                          status={s.confirmStatus}
+                                          published={rosterPublished}
+                                          forced={s.forcedByOfficer}
+                                          forcedBy={s.forcedBy}
+                                        />
+                                      )}
                                       <CompactAssignControl
                                         signup={s}
                                         event={event}
@@ -3774,13 +4171,27 @@ function EventWorkspace({
 
           {/* 3. Full-Width Bench (Yedek) */}
           <Panel className="border-cyan-500/25 p-4">
-            <div className="mb-3 flex items-center justify-between">
+            <div className="mb-3 flex items-center justify-between gap-2">
               <h3 className="flex items-center gap-2 font-display text-sm font-bold text-cyan-300">
                 <UserMinus className="size-4" /> Yedek / Bench (Hazır = +{rules.benchReadyPoints ?? 6}p)
               </h3>
-              <Badge className="border-cyan-500/35 bg-cyan-500/10 text-cyan-300">
-                {benchSignups.length}
-              </Badge>
+              <div className="flex items-center gap-2">
+                {isOfficer && event.status !== 'ARCHIVED' && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={onOpenAddPug}
+                    title="Geçici misafir oyuncu (PuG) — WoW Armory'den çekip puanla ve Bench'e ekle"
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-fuchsia-400/50 bg-fuchsia-500/15 px-2.5 py-1 text-[11px] font-bold text-fuchsia-200 transition hover:bg-fuchsia-500/25 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <Sparkles className="size-3" />
+                    PUG
+                  </button>
+                )}
+                <Badge className="border-cyan-500/35 bg-cyan-500/10 text-cyan-300">
+                  {benchSignups.length}
+                </Badge>
+              </div>
             </div>
             {benchSignups.length === 0 ? (
               <p className="py-4 text-center text-xs text-muted-foreground">
@@ -3791,8 +4202,8 @@ function EventWorkspace({
                 {benchSignups.map((s) => {
                   const rk = rankByUser.get(s.username.toLowerCase())
                   const pts = pointsByUser.get(s.username.toLowerCase()) ?? 0
-                  const conflicts = getSameWeekConflicts(event, allEvents, s.username)
-                  const osInfo = offSpecByUser.get(s.username.toLowerCase()) || null
+                  const conflicts = s.isPug ? [] : getSameWeekConflicts(event, allEvents, s.username)
+                  const osInfo = resolveSignupOffSpecInfo(s, offSpecByUser)
                   return (
                     <div
                       key={s.id}
@@ -3800,9 +4211,11 @@ function EventWorkspace({
                         'flex min-w-0 flex-col gap-2 rounded-lg border p-3 text-xs transition',
                         s.isOffSpec
                           ? 'border-amber-400/75 bg-gradient-to-br from-amber-500/[0.11] via-[#091626] to-[#071422] shadow-[0_0_18px_rgba(251,191,36,0.16)]'
-                          : conflicts.some((c) => c.severity === 'assigned')
-                            ? 'border-amber-400/50 bg-amber-500/[0.04]'
-                            : 'border-border/70 bg-[#071422]',
+                          : s.isPug
+                            ? 'border-fuchsia-400/45 bg-fuchsia-500/[0.04]'
+                            : conflicts.some((c) => c.severity === 'assigned')
+                              ? 'border-amber-400/50 bg-amber-500/[0.04]'
+                              : 'border-border/70 bg-[#071422]',
                       )}
                     >
                       {/* Row 1: Name + Rank + Points */}
@@ -3825,10 +4238,16 @@ function EventWorkspace({
                           )}
                         </span>
                         <span className="inline-flex shrink-0 items-center gap-1">
-                          {rk && (
-                            <RankPill label={rk.label} color={rk.color} armoryRankId={rk.armoryRankId} />
+                          {s.isPug ? (
+                            <PugBadge signup={s} />
+                          ) : (
+                            <>
+                              {rk && (
+                                <RankPill label={rk.label} color={rk.color} armoryRankId={rk.armoryRankId} />
+                              )}
+                              <PointsPill points={pts} />
+                            </>
                           )}
-                          <PointsPill points={pts} />
                         </span>
                       </div>
 
@@ -3840,23 +4259,27 @@ function EventWorkspace({
                         canEdit={event.status !== 'ARCHIVED'}
                         busy={busy}
                         onToggleOffSpec={onToggleOffSpec}
-                        readinessBadge={
-                          s.isOffSpec
-                            ? offSpecReadinessBadges[s.username.toLowerCase()] ||
-                              readinessBadges[s.username.toLowerCase()] ||
-                              null
-                            : readinessBadges[s.username.toLowerCase()] || null
-                        }
-                        canOpenReadinessPage={canOpenReadinessPage}
+                        readinessBadge={resolveSignupReadinessBadge(
+                          s,
+                          readinessBadges,
+                          offSpecReadinessBadges,
+                        )}
+                        canOpenReadinessPage={!s.isPug && canOpenReadinessPage}
                         onOpenReadinessPlayer={onOpenReadinessPlayer}
                         trailing={
                           !isOfficer ? (
-                            <ConfirmDot
-                              status={s.confirmStatus}
-                              published={isSignupPublished(event, s.assignment)}
-                              forced={s.forcedByOfficer}
-                              forcedBy={s.forcedBy}
-                            />
+                            s.isPug ? (
+                              <span className="text-[10px] font-semibold text-fuchsia-300/90">
+                                Misafir · 0p
+                              </span>
+                            ) : (
+                              <ConfirmDot
+                                status={s.confirmStatus}
+                                published={isSignupPublished(event, s.assignment)}
+                                forced={s.forcedByOfficer}
+                                forcedBy={s.forcedBy}
+                              />
+                            )
                           ) : undefined
                         }
                       />
@@ -3877,12 +4300,18 @@ function EventWorkspace({
                       {/* Row 3: OS · G1 · G2 · Bench · Havuz · Delete */}
                       {isOfficer && (
                         <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-border/50 pt-2">
-                          <ConfirmDot
-                            status={s.confirmStatus}
-                            published={event.status === 'ROSTERS_PUBLISHED'}
-                            forced={s.forcedByOfficer}
-                            forcedBy={s.forcedBy}
-                          />
+                          {s.isPug ? (
+                            <span className="text-[10px] font-semibold text-fuchsia-300/90">
+                              Misafir · 0p
+                            </span>
+                          ) : (
+                            <ConfirmDot
+                              status={s.confirmStatus}
+                              published={event.status === 'ROSTERS_PUBLISHED'}
+                              forced={s.forcedByOfficer}
+                              forcedBy={s.forcedBy}
+                            />
+                          )}
                           <CompactAssignControl
                             signup={s}
                             event={event}
@@ -3906,10 +4335,10 @@ function EventWorkspace({
       {/* Mode 2: Post-Raid Attendance Processing & Archiving (Officer/GM) — Grouped by Roster */}
       {viewMode === 'postraid' && isOfficer && (() => {
         const nonEmptyRosters = event.rosters.filter((r) =>
-          event.signups.some((s) => s.assignment === r.id),
+          event.signups.some((s) => s.assignment === r.id && !s.isPug),
         )
         const scoredRostersCount = nonEmptyRosters.filter((r) => Boolean(r.scoredBy)).length
-        const benchRequired = benchSignups.length > 0
+        const benchRequired = benchSignups.some((s) => !s.isPug)
         const totalRequiredGroups = nonEmptyRosters.length + (benchRequired ? 1 : 0)
         const totalApprovedGroups = scoredRostersCount + (benchRequired && event.benchScoredBy ? 1 : 0)
         const allGroupsScored = totalRequiredGroups > 0 && totalApprovedGroups === totalRequiredGroups
@@ -4054,7 +4483,8 @@ function EventWorkspace({
             {visibleSections.map((sec) => {
               const isCollapsed = Boolean(collapsedPostraidGroups[sec.id])
               const isScored = Boolean(sec.scoredBy)
-              const unscoredInSec = sec.members.filter(
+              const guildMembersInSec = sec.members.filter((m) => !m.isPug)
+              const unscoredInSec = guildMembersInSec.filter(
                 (m) => m.attendanceOutcome === 'NONE' && m.confirmStatus !== 'DECLINED_EXCUSED',
               ).length
 
@@ -4105,13 +4535,13 @@ function EventWorkspace({
                     </button>
 
                     <div className="flex flex-wrap items-center gap-2">
-                      {sec.kind === 'roster' && sec.members.length > 0 && (
+                      {sec.kind === 'roster' && guildMembersInSec.length > 0 && (
                         <GhostButton
                           type="button"
                           disabled={busy || !eventHasStarted}
                           onClick={() =>
                             onBatchSetOutcome(
-                              sec.members.map((m) => ({
+                              guildMembersInSec.map((m) => ({
                                 signupId: m.id,
                                 flags:
                                   m.confirmStatus === 'DECLINED_EXCUSED'
@@ -4127,13 +4557,13 @@ function EventWorkspace({
                           Tümünü Katıldı (+{baseRaidPts}p)
                         </GhostButton>
                       )}
-                      {sec.kind === 'bench' && sec.members.length > 0 && (
+                      {sec.kind === 'bench' && guildMembersInSec.length > 0 && (
                         <GhostButton
                           type="button"
                           disabled={busy || !eventHasStarted}
                           onClick={() =>
                             onBatchSetOutcome(
-                              sec.members.map((m) => ({
+                              guildMembersInSec.map((m) => ({
                                 signupId: m.id,
                                 flags:
                                   m.confirmStatus === 'DECLINED_EXCUSED'
@@ -4149,7 +4579,7 @@ function EventWorkspace({
                           Tümünü Yedek (+{rules.benchReadyPoints ?? 6}p)
                         </GhostButton>
                       )}
-                      {(sec.kind === 'roster' || sec.kind === 'bench') && sec.members.length > 0 && (
+                      {(sec.kind === 'roster' || sec.kind === 'bench') && guildMembersInSec.length > 0 && (
                         <button
                           type="button"
                           disabled={busy || !eventHasStarted || (!isScored && unscoredInSec > 0)}
@@ -4312,50 +4742,67 @@ function EventWorkspace({
                                     >
                                       <span className="inline-flex flex-wrap items-center gap-1.5">
                                         <span>{s.characterName}</span>
-                                        {(() => {
-                                          const rk = rankByUser.get(s.username.toLowerCase())
-                                          return rk ? (
-                                            <RankPill
-                                              label={rk.label}
-                                              color={rk.color}
-                                              armoryRankId={rk.armoryRankId}
-                                            />
-                                          ) : null
-                                        })()}
-                                        <PointsPill points={pointsByUser.get(s.username.toLowerCase()) ?? 0} />
+                                        {s.isPug ? (
+                                          <PugBadge signup={s} />
+                                        ) : (
+                                          <>
+                                            {(() => {
+                                              const rk = rankByUser.get(s.username.toLowerCase())
+                                              return rk ? (
+                                                <RankPill
+                                                  label={rk.label}
+                                                  color={rk.color}
+                                                  armoryRankId={rk.armoryRankId}
+                                                />
+                                              ) : null
+                                            })()}
+                                            <PointsPill points={pointsByUser.get(s.username.toLowerCase()) ?? 0} />
+                                          </>
+                                        )}
                                       </span>
                                       <span className="ml-1.5 text-[11px] font-normal text-muted-foreground">
                                         ({s.spec})
                                       </span>
                                     </td>
                                     <td className="py-2.5 pr-3">
-                                      <div className="flex flex-wrap items-center gap-1">
-                                        <Badge
-                                          className={
-                                            s.confirmStatus === 'CONFIRMED'
-                                              ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
-                                              : s.confirmStatus === 'DECLINED_EXCUSED'
-                                                ? 'border-slate-500/40 bg-slate-500/10 text-slate-300'
-                                                : 'border-amber-500/40 bg-amber-500/10 text-amber-300'
-                                          }
-                                        >
-                                          {s.confirmStatus === 'CONFIRMED'
-                                            ? 'Onaylı'
-                                            : s.confirmStatus === 'DECLINED_EXCUSED'
-                                              ? 'Mazeretli İptal'
-                                              : 'Onay Bekliyor'}
+                                      {s.isPug ? (
+                                        <Badge className="border-fuchsia-500/35 bg-fuchsia-500/10 text-fuchsia-200">
+                                          Misafir (PUG)
                                         </Badge>
-                                        {s.noSignupPoint && (
-                                          <span title="İmza atmadan yetkili tarafından eklendi — imza puanı (0p) verilmez">
-                                            <Badge className="border-slate-500/40 bg-slate-500/10 text-slate-300">
-                                              İmza 0p
-                                            </Badge>
-                                          </span>
-                                        )}
-                                      </div>
+                                      ) : (
+                                        <div className="flex flex-wrap items-center gap-1">
+                                          <Badge
+                                            className={
+                                              s.confirmStatus === 'CONFIRMED'
+                                                ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
+                                                : s.confirmStatus === 'DECLINED_EXCUSED'
+                                                  ? 'border-slate-500/40 bg-slate-500/10 text-slate-300'
+                                                  : 'border-amber-500/40 bg-amber-500/10 text-amber-300'
+                                            }
+                                          >
+                                            {s.confirmStatus === 'CONFIRMED'
+                                              ? 'Onaylı'
+                                              : s.confirmStatus === 'DECLINED_EXCUSED'
+                                                ? 'Mazeretli İptal'
+                                                : 'Onay Bekliyor'}
+                                          </Badge>
+                                          {s.noSignupPoint && (
+                                            <span title="İmza atmadan yetkili tarafından eklendi — imza puanı (0p) verilmez">
+                                              <Badge className="border-slate-500/40 bg-slate-500/10 text-slate-300">
+                                                İmza 0p
+                                              </Badge>
+                                            </span>
+                                          )}
+                                        </div>
+                                      )}
                                     </td>
                                     <td className="py-2.5 pr-3">
-                                      <div className="flex flex-wrap items-center gap-2">
+                                      {s.isPug ? (
+                                        <span className="text-[11px] text-muted-foreground">
+                                          Tek seferlik misafir — puanlamaya dahil edilmez
+                                        </span>
+                                      ) : (
+                                        <div className="flex flex-wrap items-center gap-2">
                                         <div className="inline-flex flex-wrap items-center gap-1">
                                           {primaryItems.map((item) => {
                                             const selected = Boolean(activeFlags[item.key])
@@ -4409,9 +4856,14 @@ function EventWorkspace({
                                           })}
                                         </div>
                                       </div>
+                                      )}
                                     </td>
                                     <td className="py-2.5 text-right font-mono font-bold">
-                                      {isUnscored ? (
+                                      {s.isPug ? (
+                                        <span className="rounded border border-fuchsia-500/35 bg-fuchsia-500/10 px-2 py-0.5 font-sans text-[11px] font-semibold text-fuchsia-200">
+                                          Puan Dışı (0p)
+                                        </span>
+                                      ) : isUnscored ? (
                                         <span className="rounded border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 font-sans text-[11px] font-semibold text-amber-300">
                                           İncelenmedi
                                         </span>

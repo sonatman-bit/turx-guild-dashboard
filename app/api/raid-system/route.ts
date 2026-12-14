@@ -2,6 +2,7 @@ import { timingSafeEqual } from 'node:crypto'
 import { NextResponse } from 'next/server'
 import { resolveArmoryDisplayRank } from '@/lib/armory-ranks'
 import { sessionFromRequest } from '@/lib/auth-email'
+import { fetchMissingForeverItemsBatch } from '@/lib/forever-item-db'
 import type { WowClass } from '@/lib/guild-data'
 import {
   calculateSignupPoints,
@@ -46,6 +47,12 @@ import {
   type RosterTemplateSlot,
   type WowItemTooltipData,
 } from '@/lib/raid-loot-system'
+import {
+  evaluateCharacterReadiness,
+  normalizeRaidReadinessState,
+  toCompactReadinessBadge,
+  type CompactReadinessBadgeData,
+} from '@/lib/raid-readiness'
 import { isGuildMasterEmail } from '@/lib/turx-identity'
 import {
   blobConfigured,
@@ -56,13 +63,15 @@ import {
 } from '@/lib/turx-store'
 import {
   foreverArmorySlug,
+  loadArmoryReadinessProfile,
   loadArmorySnapshot,
   loadTurxGuildRosterRanks,
   type ArmoryGuildRosterMember,
 } from '@/lib/wow-armory'
-import { hasValidOffSpec, roleForWowSpec } from '@/lib/wow-specs'
+import { CLASS_SPECS, hasValidOffSpec, roleForWowSpec } from '@/lib/wow-specs'
 
 export const dynamic = 'force-dynamic'
+export const maxDuration = 60
 
 type StoredCharacter = {
   id?: string
@@ -195,6 +204,7 @@ function computeAttendanceLeaderboard(
 
   for (const ev of archivedEvents) {
     for (const s of ev.signups) {
+      if (s.isPug) continue
       if (s.attendanceOutcome === 'NONE') continue
       const key = s.username.toLowerCase()
       let row = map.get(key)
@@ -535,6 +545,157 @@ export async function POST(request: Request) {
           }
         }
         verifiedArmoryLevel = effectiveLevel
+      }
+    }
+
+    type PreparedPugEntry = {
+      slug: string
+      characterName: string
+      wowClass: WowClass
+      spec: string
+      role: RaidRoleType
+      offSpec: string | null
+      level: number
+      guildName: string | null
+      armoryUrl: string
+      availableSpecs: string[]
+      readinessBadge: CompactReadinessBadgeData
+      offSpecReadinessBadge: CompactReadinessBadgeData | null
+    }
+    let preparedPug: PreparedPugEntry | null = null
+
+    if (action === 'officer_add_pug') {
+      const preStore = await loadGuildStore(true)
+      const preCaller = getCallerInfo(session.username, preStore)
+      if (!preCaller.account) {
+        return NextResponse.json({ error: 'Kullanıcı hesabı bulunamadı.' }, { status: 404 })
+      }
+      if (!preCaller.isOfficer) {
+        return NextResponse.json(
+          { error: 'Bu işlem için GM veya Görevli (Officer) yetkisi gereklidir.' },
+          { status: 403 },
+        )
+      }
+
+      const eventId = String(body.eventId || '')
+      let firstName = String(body.firstName || '').trim()
+      let lastName = String(body.lastName || '').trim()
+      if (firstName && !lastName && /\s+/.test(firstName)) {
+        const parts = firstName.split(/\s+/).filter(Boolean)
+        if (parts.length >= 2) {
+          firstName = parts[0]
+          lastName = parts.slice(1).join(' ')
+        }
+      }
+      if (!firstName || !lastName) {
+        return NextResponse.json(
+          { error: 'PUG eklemek için karakterin İsim ve Soyisim bilgisi zorunludur.' },
+          { status: 400 },
+        )
+      }
+
+      const preRs = normalizeRaidSystemStore(preStore.raidSystem)
+      const targetEv = preRs.events.find((e) => e.id === eventId)
+      if (!targetEv) {
+        return NextResponse.json({ error: 'Raid etkinliği bulunamadı.' }, { status: 404 })
+      }
+      if (targetEv.status === 'ARCHIVED') {
+        return NextResponse.json({ error: 'Arşivlenmiş raid üzerinde işlem yapılamaz.' }, { status: 400 })
+      }
+
+      const snap = await loadArmoryReadinessProfile(firstName, lastName, 'Warrior')
+      if (!snap.found) {
+        return NextResponse.json(
+          {
+            error: `WoW Armory'de "${firstName} ${lastName}" karakteri bulunamadı. İsim ve soyismin doğru yazıldığından emin olun.`,
+          },
+          { status: 404 },
+        )
+      }
+
+      const readiness = normalizeRaidReadinessState(preStore.raidReadiness)
+      const itemIds: number[] = []
+      for (const item of Object.values(snap.gear || {})) {
+        if (item && typeof item.id === 'number' && item.id > 0) {
+          itemIds.push(item.id)
+        }
+      }
+      const fetchedItems = await fetchMissingForeverItemsBatch(
+        itemIds,
+        readiness.itemCache || {},
+        { concurrency: 6, maxNewFetches: 25 },
+      ).catch(() => ({}))
+      const mergedItemCache = { ...(readiness.itemCache || {}), ...fetchedItems }
+
+      const wowClass = snap.wowClass
+      const classSpecs = CLASS_SPECS[wowClass] || []
+      const specOverrideRaw = typeof body.specOverride === 'string' ? body.specOverride.trim() : ''
+      const matchedOverride = specOverrideRaw
+        ? classSpecs.find((sp) => sp.label.toLowerCase() === specOverrideRaw.toLowerCase())
+        : undefined
+      const chosenSpec =
+        matchedOverride?.label || snap.armoryActiveSpec || classSpecs[0]?.label || 'DPS'
+      const role = roleForWowSpec(wowClass, chosenSpec)
+      const validOffSpec =
+        snap.armoryOffSpec && snap.armoryOffSpec.toLowerCase() !== chosenSpec.toLowerCase()
+          ? snap.armoryOffSpec
+          : undefined
+
+      const mainRow = evaluateCharacterReadiness({
+        username: `pug:${snap.slug}`,
+        characterName: snap.characterName,
+        slug: snap.slug,
+        armoryUrl: snap.armoryUrl,
+        wowClass,
+        spec: chosenSpec,
+        offSpec: validOffSpec || null,
+        level: snap.level,
+        onyxiaAttuned: Boolean(snap.hasDrakefireAmulet),
+        snapshot: snap,
+        config: readiness.config,
+        itemCache: mergedItemCache,
+      })
+      const mainBadge = toCompactReadinessBadge(mainRow)
+
+      let offSpecBadge: CompactReadinessBadgeData | null = null
+      if (validOffSpec) {
+        const offRow = evaluateCharacterReadiness({
+          username: `pug:${snap.slug}`,
+          characterName: snap.characterName,
+          slug: snap.slug,
+          armoryUrl: snap.armoryUrl,
+          wowClass,
+          spec: validOffSpec,
+          offSpec: chosenSpec,
+          level: snap.level,
+          onyxiaAttuned: Boolean(snap.hasDrakefireAmulet),
+          snapshot: snap,
+          config: readiness.config,
+          itemCache: mergedItemCache,
+        })
+        offSpecBadge = toCompactReadinessBadge(offRow)
+      }
+
+      preparedPug = {
+        slug: snap.slug,
+        characterName: snap.characterName,
+        wowClass,
+        spec: chosenSpec,
+        role,
+        offSpec: validOffSpec || null,
+        level: snap.level ?? 60,
+        guildName: snap.guildName || null,
+        armoryUrl: snap.armoryUrl,
+        availableSpecs: classSpecs.map((s) => s.label),
+        readinessBadge: mainBadge,
+        offSpecReadinessBadge: offSpecBadge,
+      }
+
+      if (body.previewOnly === true) {
+        return NextResponse.json(
+          { ok: true, preview: preparedPug },
+          { headers: { 'Cache-Control': 'no-store' } },
+        )
       }
     }
 
@@ -1018,6 +1179,55 @@ export async function POST(request: Request) {
           break
         }
 
+        case 'officer_add_pug': {
+          requireOfficer()
+          if (!preparedPug) throw new Error('PUG_PREPARE_FAILED')
+          const eventId = String(body.eventId || '')
+          const ev = rs.events.find((e) => e.id === eventId)
+          if (!ev) throw new Error('EVENT_NOT_FOUND')
+          if (ev.status === 'ARCHIVED') throw new Error('EVENT_ARCHIVED')
+
+          const pugUsername = `pug:${preparedPug.slug}`
+          const alreadyExists = ev.signups.some(
+            (s) =>
+              s.username.toLowerCase() === pugUsername.toLowerCase() ||
+              s.characterName.trim().toLowerCase() === preparedPug!.characterName.trim().toLowerCase(),
+          )
+          if (alreadyExists) {
+            throw new Error('PUG_ALREADY_ADDED')
+          }
+
+          ev.signups.push({
+            id: `pug-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            username: pugUsername,
+            characterId: `pug-${preparedPug.slug}`,
+            characterName: preparedPug.characterName,
+            wowClass: preparedPug.wowClass,
+            spec: preparedPug.spec,
+            role: preparedPug.role,
+            isOffSpec: false,
+            mainSpec: preparedPug.spec,
+            mainRole: preparedPug.role,
+            offSpec: preparedPug.offSpec || undefined,
+            level: preparedPug.level,
+            signedAt: nowIso,
+            assignment: 'BENCH',
+            confirmStatus: 'CONFIRMED',
+            attendanceOutcome: 'NONE',
+            pointsBreakdown: { signup: 0, confirm: 0, raid: 0, penalty: 0, total: 0 },
+            officerNote: `PUG (${session.username} tarafından tek seferlik eklendi)`,
+            forcedByOfficer: true,
+            forcedBy: session.username,
+            noSignupPoint: true,
+            isPug: true,
+            pugArmoryUrl: preparedPug.armoryUrl,
+            pugGuildName: preparedPug.guildName,
+            pugReadinessBadge: preparedPug.readinessBadge,
+            pugOffSpecReadinessBadge: preparedPug.offSpecReadinessBadge || undefined,
+          })
+          break
+        }
+
         case 'officer_remove_signup': {
           requireOfficer()
           const eventId = String(body.eventId || '')
@@ -1160,7 +1370,7 @@ export async function POST(request: Request) {
 
           for (const upd of updates) {
             const entry = ev.signups.find((s) => s.id === upd.signupId)
-            if (!entry) continue
+            if (!entry || entry.isPug) continue
             if (upd.flags) {
               entry.attendanceFlags = upd.flags
               entry.attendanceOutcome = deriveOutcomeFromFlags(upd.flags)
@@ -1187,7 +1397,7 @@ export async function POST(request: Request) {
           }
 
           if (rosterId === 'BENCH') {
-            const benchMembers = ev.signups.filter((s) => s.assignment === 'BENCH')
+            const benchMembers = ev.signups.filter((s) => s.assignment === 'BENCH' && !s.isPug)
             if (scored) {
               if (benchMembers.length === 0) {
                 throw new Error('EMPTY_GROUP')
@@ -1216,7 +1426,7 @@ export async function POST(request: Request) {
 
           const roster = ev.rosters.find((r) => r.id === rosterId)
           if (!roster) throw new Error('ROSTER_NOT_FOUND')
-          const rosterMembers = ev.signups.filter((s) => s.assignment === rosterId)
+          const rosterMembers = ev.signups.filter((s) => s.assignment === rosterId && !s.isPug)
           if (scored) {
             if (rosterMembers.length === 0) {
               throw new Error('EMPTY_GROUP')
@@ -1254,19 +1464,24 @@ export async function POST(request: Request) {
             throw new Error('EVENT_NOT_STARTED_YET')
           }
 
-          // Require every non-empty planned roster (and non-empty bench) to be approved first
+          // Require every non-empty planned roster (and non-empty bench) to be approved first (PUG guests excluded)
           const nonEmptyRosters = ev.rosters.filter((r) =>
-            ev.signups.some((s) => s.assignment === r.id),
+            ev.signups.some((s) => s.assignment === r.id && !s.isPug),
           )
           const unscoredRosters = nonEmptyRosters.filter((r) => !r.scoredBy)
-          const hasBenchMembers = ev.signups.some((s) => s.assignment === 'BENCH')
+          const hasBenchMembers = ev.signups.some((s) => s.assignment === 'BENCH' && !s.isPug)
           const benchUnscored = hasBenchMembers && !ev.benchScoredBy
           if (unscoredRosters.length > 0 || benchUnscored) {
             throw new Error('ROSTERS_NOT_SCORED')
           }
 
-          // Calculate final breakdown only for scored/excused members; never auto-award untouched NONE rows
+          // Calculate final breakdown only for scored/excused guild members; PUGs always stay NONE / 0p
           for (const s of ev.signups) {
+            if (s.isPug) {
+              s.attendanceOutcome = 'NONE'
+              s.pointsBreakdown = { signup: 0, confirm: 0, raid: 0, penalty: 0, total: 0 }
+              continue
+            }
             if (s.attendanceOutcome === 'NONE' && s.confirmStatus === 'DECLINED_EXCUSED') {
               s.attendanceFlags = { excused: true }
               s.attendanceOutcome = 'EXCUSED'
@@ -1329,7 +1544,7 @@ export async function POST(request: Request) {
           let changedCount = 0
           for (const upd of rawUpdates) {
             const entry = ev.signups.find((s) => s.id === String(upd.signupId || ''))
-            if (!entry) continue
+            if (!entry || entry.isPug) continue
 
             if (upd.flags && typeof upd.flags === 'object') {
               const cleanFlags: AttendanceFlags = {}
@@ -1838,7 +2053,7 @@ export async function POST(request: Request) {
       }
     }
 
-    return NextResponse.json({ ok: true })
+    return NextResponse.json({ ok: true, ...(preparedPug ? { pug: preparedPug } : {}) })
   } catch (err: unknown) {
     const code = err instanceof Error ? err.message : String(err)
     const errorMap: Record<string, [string, number]> = {
@@ -1848,6 +2063,8 @@ export async function POST(request: Request) {
       EVENT_NOT_FOUND: ['Raid etkinliği bulunamadı.', 404],
       EVENT_ARCHIVED: ['Arşivlenmiş raid üzerinde işlem yapılamaz.', 400],
       EVENT_NOT_ARCHIVED: ['Bu işlem yalnızca arşivlenmiş raidler üzerinde yapılabilir.', 400],
+      PUG_PREPARE_FAILED: ['PUG karakter verisi hazırlanamadı.', 400],
+      PUG_ALREADY_ADDED: ['Bu PUG oyuncu bu raid listesinde zaten ekli.', 400],
       SIGNUP_CLOSED: ['İmza süresi dolmuştur.', 400],
       CONFIRM_CLOSED: ['Konfirmasyon süresi dolmuştur.', 400],
       NOT_SIGNED_UP: ['Önce bu raide imza atmalısınız.', 400],

@@ -1,5 +1,6 @@
 import type { ArmoryRankColorId } from './armory-ranks'
 import { CLASS_COLORS, type WowClass } from './guild-data'
+import type { CompactReadinessBadgeData } from './raid-readiness'
 
 export type RaidRoleType = 'TANK' | 'HEALER' | 'MELEE' | 'RANGED'
 
@@ -73,6 +74,12 @@ export type RaidEventSignup = {
   forcedBy?: string
   /** When true, signup bonus (+1p) is omitted (confirm & raid points still apply) */
   noSignupPoint?: boolean
+  /** True when added as a temporary single-raid guest (PuG); excluded from all guild scoring & leaderboard */
+  isPug?: boolean
+  pugArmoryUrl?: string
+  pugGuildName?: string | null
+  pugReadinessBadge?: CompactReadinessBadgeData
+  pugOffSpecReadinessBadge?: CompactReadinessBadgeData
 }
 
 export type RaidSubRoster = {
@@ -1944,6 +1951,9 @@ export function calculateSignupPoints(
   size: 10 | 20 | 40,
   rules: PointRules,
 ): PointBreakdown {
+  if (signup.isPug) {
+    return { signup: 0, confirm: 0, raid: 0, penalty: 0, total: 0 }
+  }
   const base = raidBasePoints(size, rules)
 
   if (signup.attendanceFlags) {

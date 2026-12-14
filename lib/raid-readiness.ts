@@ -375,6 +375,7 @@ export type StoredReadinessSnapshot = {
   scannedAt: string
   found: boolean
   inTurxGuild: boolean
+  guildName?: string | null
   hasDrakefireAmulet?: boolean
   professions?: StoredProfessionSkill[]
   gear: Partial<Record<CombatSlotKey, ParsedArmoryGearItem>>

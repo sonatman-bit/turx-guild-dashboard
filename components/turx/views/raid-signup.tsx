@@ -31,7 +31,7 @@ import {
   Users,
   XCircle,
 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ArmoryRankColorId } from '@/lib/armory-ranks'
 import { authHeaders } from '@/lib/client-session'
 import { CLASS_COLORS, type WowClass } from '@/lib/guild-data'
@@ -67,7 +67,7 @@ import { useLiveNow, useRaidSystem } from '@/lib/use-raid-system'
 import { cn } from '@/lib/utils'
 import { roleForWowSpec } from '@/lib/wow-specs'
 import { useAuth } from '../auth-provider'
-import { RaidCalendarGrid } from '../raid-calendar-grid'
+import { RaidCalendarGrid, trDateKey } from '../raid-calendar-grid'
 import { ReadinessEpPill } from '../readiness-ep-pill'
 import { useSiteCopy } from '../site-copy-provider'
 import { useToast } from '../toast'
@@ -227,6 +227,19 @@ function formatShortDayTime(iso: string): string {
     }).format(new Date(iso))
   } catch {
     return iso
+  }
+}
+
+function formatTrDateKeyLong(dateKey: string): string {
+  try {
+    return new Intl.DateTimeFormat('tr-TR', {
+      timeZone: 'Europe/Istanbul',
+      day: 'numeric',
+      month: 'long',
+      weekday: 'long',
+    }).format(new Date(`${dateKey}T12:00:00+03:00`))
+  } catch {
+    return dateKey
   }
 }
 
@@ -802,7 +815,11 @@ export function RaidSignupView({
 
   const [showCycle, setShowCycle] = useState(false)
   const [calendarFilter, setCalendarFilter] = useState<string>('all')
+  const todayKey = useMemo(() => trDateKey(new Date()), [])
+  const [selectedDateKey, setSelectedDateKey] = useState<string>(todayKey)
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null)
+  const hasInitializedSelectionRef = useRef(false)
+  const pendingSelectDateRef = useRef<string | null>(null)
   const [createOpen, setCreateOpen] = useState(false)
   const [editModalEvent, setEditModalEvent] = useState<RaidEvent | null>(null)
   const [confirmModalEvent, setConfirmModalEvent] = useState<RaidEvent | null>(null)
@@ -908,21 +925,68 @@ export function RaidSignupView({
     [allEventsSorted],
   )
 
-  // Default selection: nearest upcoming active raid, otherwise latest archived event
+  // Default selection: select today (and any raid scheduled today); never auto-jump to a future day's raid
   useEffect(() => {
-    if (allEventsSorted.length === 0) {
-      setSelectedEventId(null)
+    if (loading) return
+
+    if (pendingSelectDateRef.current) {
+      const pendingDate = pendingSelectDateRef.current
+      const createdMatches = allEventsSorted.filter(
+        (e) => trDateKey(e.scheduledAt) === pendingDate,
+      )
+      const chosen =
+        createdMatches.find((e) => e.status !== 'ARCHIVED') ||
+        createdMatches[createdMatches.length - 1] ||
+        null
+      if (chosen) {
+        setSelectedDateKey(pendingDate)
+        setSelectedEventId(chosen.id)
+        pendingSelectDateRef.current = null
+        hasInitializedSelectionRef.current = true
+        return
+      }
+      pendingSelectDateRef.current = null
+    }
+
+    if (!hasInitializedSelectionRef.current) {
+      hasInitializedSelectionRef.current = true
+      const todaysEvents = allEventsSorted.filter((e) => trDateKey(e.scheduledAt) === todayKey)
+      const initialToday =
+        todaysEvents.find((e) => e.status !== 'ARCHIVED') || todaysEvents[0] || null
+      setSelectedDateKey(todayKey)
+      setSelectedEventId(initialToday ? initialToday.id : null)
       return
     }
-    if (!allEventsSorted.some((e) => e.id === selectedEventId)) {
-      const now = Date.now()
-      const nextUpcoming = activeEvents.find((e) => new Date(e.scheduledAt).getTime() >= now) || activeEvents[0]
-      setSelectedEventId(nextUpcoming ? nextUpcoming.id : allEventsSorted[allEventsSorted.length - 1].id)
-    }
-  }, [allEventsSorted, activeEvents, selectedEventId])
 
-  const selectedEvent =
-    allEventsSorted.find((e) => e.id === selectedEventId) || activeEvents[0] || allEventsSorted[0] || null
+    if (selectedEventId && !allEventsSorted.some((e) => e.id === selectedEventId)) {
+      setSelectedEventId(null)
+    }
+  }, [loading, allEventsSorted, selectedEventId, todayKey])
+
+  const selectedEvent = selectedEventId
+    ? allEventsSorted.find((e) => e.id === selectedEventId) || null
+    : null
+
+  const nextUpcomingEvent = useMemo(() => {
+    const now = Date.now()
+    return activeEvents.find((e) => new Date(e.scheduledAt).getTime() >= now) || null
+  }, [activeEvents])
+
+  const handleSelectDate = (dateKey: string) => {
+    setSelectedDateKey(dateKey)
+    const dayMatches = allEventsSorted.filter(
+      (e) =>
+        trDateKey(e.scheduledAt) === dateKey &&
+        (calendarFilter === 'all' || e.raidId === calendarFilter),
+    )
+    const chosen = dayMatches.find((e) => e.status !== 'ARCHIVED') || dayMatches[0] || null
+    setSelectedEventId(chosen ? chosen.id : null)
+  }
+
+  const handleSelectEvent = (ev: RaidEvent) => {
+    setSelectedDateKey(trDateKey(ev.scheduledAt))
+    setSelectedEventId(ev.id)
+  }
 
   const runAction = async (payload: Record<string, unknown>, successMsg: string) => {
     try {
@@ -1076,6 +1140,7 @@ export function RaidSignupView({
       `${finalName} (${isGuildMeetingEvent(def.id) ? 'Tüm Guild' : `${def.size}-man`}) takvime eklendi.`,
     )
     if (ok) {
+      pendingSelectDateRef.current = trDateKey(new Date(newScheduledAt))
       setCreateOpen(false)
       setNewRaidName('')
       setNewNotes('')
@@ -1271,7 +1336,9 @@ export function RaidSignupView({
       <RaidCalendarGrid
         events={allEventsSorted}
         selectedEventId={selectedEvent?.id || null}
-        onSelectEvent={(clicked) => setSelectedEventId(clicked.id)}
+        onSelectEvent={handleSelectEvent}
+        selectedDateKey={selectedDateKey}
+        onSelectDate={handleSelectDate}
         currentUsername={user?.username || null}
         isOfficer={isOfficer}
         onQuickCreateForDate={(dateKey) => openCreateModal(calendarFilter, dateKey)}
@@ -1281,16 +1348,72 @@ export function RaidSignupView({
 
       {/* Selected Event Workspace (Active/Upcoming 4-Role Board OR Archived Score Breakdown) */}
       {!selectedEvent ? (
-        <Panel className="border-dashed border-border/80 py-12 text-center">
+        <Panel className="border-dashed border-border/80 py-10 text-center">
           <CalendarClock className="mx-auto size-10 text-muted-foreground/60" />
-          <p className="mt-3 font-display text-lg font-bold text-foreground">
-            {copy('raid-signup.empty.title')}
-          </p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {isOfficer
-              ? 'Gelecek bir gün kutusunun sağ üstündeki + düğmesiyle veya yukarıdaki "Yeni Raid Aç" butonuyla takvime raid ekleyebilirsiniz.'
-              : copy('raid-signup.empty.member')}
-          </p>
+          {allEventsSorted.length > 0 ? (
+            <div className="mx-auto mt-3 max-w-lg space-y-3">
+              <div className="inline-flex items-center gap-2 rounded-full border border-neon/35 bg-neon/10 px-3 py-1 text-xs font-semibold text-neon">
+                <span>{formatTrDateKeyLong(selectedDateKey)}</span>
+                {selectedDateKey === todayKey && (
+                  <span className="rounded bg-gold/25 px-1.5 py-0.2 text-[10px] font-black text-gold uppercase">
+                    Bugün
+                  </span>
+                )}
+              </div>
+              <p className="font-display text-lg font-bold text-foreground">
+                {formatTrDateKeyLong(selectedDateKey)} için planlanan bir raid yok
+              </p>
+              <p className="text-sm text-muted-foreground">
+                {calendarFilter !== 'all'
+                  ? 'Seçili filtreye uygun bu gün için planlanmış bir etkinlik bulunmuyor. Takvimden başka bir günü seçebilir veya filtreyi temizleyebilirsiniz.'
+                  : 'Takvim üzerinden raid bulunan başka bir günü seçebilir veya yaklaşan en yakın raide geçebilirsiniz.'}
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                {nextUpcomingEvent && (
+                  <GhostButton
+                    type="button"
+                    onClick={() => handleSelectEvent(nextUpcomingEvent)}
+                    className="border-emerald-400/45 bg-emerald-500/10 text-xs text-emerald-200 hover:bg-emerald-500/20"
+                  >
+                    En Yakın Raid: {nextUpcomingEvent.raidName} ({formatTrShortDateTime(nextUpcomingEvent.scheduledAt)})
+                  </GhostButton>
+                )}
+                {isOfficer && selectedDateKey >= todayKey && (
+                  <GoldButton
+                    type="button"
+                    onClick={() => openCreateModal(calendarFilter, selectedDateKey)}
+                    className="text-xs"
+                  >
+                    <CalendarPlus className="size-3.5" />
+                    Bu Güne Raid Aç
+                  </GoldButton>
+                )}
+              </div>
+            </div>
+          ) : (
+            <>
+              <p className="mt-3 font-display text-lg font-bold text-foreground">
+                {copy('raid-signup.empty.title')}
+              </p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {isOfficer
+                  ? 'Gelecek bir gün kutusunun sağ üstündeki + düğmesiyle veya yukarıdaki "Yeni Raid Aç" butonuyla takvime raid ekleyebilirsiniz.'
+                  : copy('raid-signup.empty.member')}
+              </p>
+              {isOfficer && selectedDateKey >= todayKey && (
+                <div className="mt-4 flex justify-center">
+                  <GoldButton
+                    type="button"
+                    onClick={() => openCreateModal(calendarFilter, selectedDateKey)}
+                    className="text-xs"
+                  >
+                    <CalendarPlus className="size-3.5" />
+                    Bu Güne Raid Aç
+                  </GoldButton>
+                </div>
+              )}
+            </>
+          )}
         </Panel>
       ) : selectedEvent.status === 'ARCHIVED' ? (
         <ArchivedEventPanel

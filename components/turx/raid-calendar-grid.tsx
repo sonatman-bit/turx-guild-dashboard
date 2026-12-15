@@ -45,7 +45,7 @@ const MONTH_SHORT_TR = [
   'Ara',
 ] as const
 
-function trDateKey(isoOrDate: string | Date): string {
+export function trDateKey(isoOrDate: string | Date): string {
   const d = typeof isoOrDate === 'string' ? new Date(isoOrDate) : isoOrDate
   return new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Europe/Istanbul',
@@ -119,6 +119,8 @@ export function RaidCalendarGrid({
   events,
   selectedEventId,
   onSelectEvent,
+  selectedDateKey = null,
+  onSelectDate,
   currentUsername = null,
   isOfficer = false,
   onQuickCreateForDate,
@@ -128,6 +130,8 @@ export function RaidCalendarGrid({
   events: RaidEvent[]
   selectedEventId: string | null
   onSelectEvent: (event: RaidEvent) => void
+  selectedDateKey?: string | null
+  onSelectDate?: (dateKey: string) => void
   currentUsername?: string | null
   isOfficer?: boolean
   onQuickCreateForDate?: (dateKey: string) => void
@@ -271,6 +275,7 @@ export function RaidCalendarGrid({
   const resetToday = () => {
     setWeekShift(0)
     setMonthCursor({ y: todayParts.y, m: todayParts.m })
+    onSelectDate?.(todayKey)
   }
 
   const nowMs = Date.now()
@@ -443,14 +448,18 @@ export function RaidCalendarGrid({
                   {/* 7 Day Boxes (Pzt..Paz) */}
                   {week.map((cell) => {
                     const dayEvents = eventsByDate.get(cell.key) || []
+                    const isSelectedDay = selectedDateKey === cell.key
                     return (
                       <div
                         key={cell.key}
+                        onClick={() => onSelectDate?.(cell.key)}
                         className={cn(
-                          'group relative flex min-h-[96px] flex-col gap-1 border-r border-border/35 p-1.5 transition last:border-r-0',
+                          'group relative flex min-h-[96px] cursor-pointer flex-col gap-1 border-r border-border/35 p-1.5 transition last:border-r-0 hover:bg-white/[0.03]',
                           !cell.inCurrentMonth && 'bg-[#040a13]/70 opacity-40',
-                          cell.isToday && 'bg-gold/[0.07] ring-1 ring-inset ring-gold/45',
-                          cell.isPastDay && cell.inCurrentMonth && !cell.isToday && 'bg-[#050d18]/65',
+                          cell.isPastDay && cell.inCurrentMonth && !cell.isToday && !isSelectedDay && 'bg-[#050d18]/65',
+                          cell.isToday && !isSelectedDay && 'bg-gold/[0.07] ring-1 ring-inset ring-gold/45',
+                          isSelectedDay && !selectedEventId && 'bg-neon/[0.08] opacity-100 ring-2 ring-inset ring-neon/75',
+                          isSelectedDay && selectedEventId && 'ring-1 ring-inset ring-gold/55',
                         )}
                       >
                         {/* Day Number Header */}
@@ -458,11 +467,13 @@ export function RaidCalendarGrid({
                           <span
                             className={cn(
                               'inline-flex items-center gap-1 font-mono text-[11px] font-bold',
-                              cell.isToday
-                                ? 'text-gold'
-                                : cell.isPastDay
-                                  ? 'text-muted-foreground/65'
-                                  : 'text-silver/90',
+                              isSelectedDay && !cell.isToday && !selectedEventId
+                                ? 'text-neon'
+                                : cell.isToday
+                                  ? 'text-gold'
+                                  : cell.isPastDay
+                                    ? 'text-muted-foreground/65'
+                                    : 'text-silver/90',
                             )}
                           >
                             <span>{cell.dayNum}</span>
@@ -482,7 +493,10 @@ export function RaidCalendarGrid({
                             {isOfficer && !cell.isPastDay && onQuickCreateForDate && (
                               <button
                                 type="button"
-                                onClick={() => onQuickCreateForDate(cell.key)}
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  onQuickCreateForDate(cell.key)
+                                }}
                                 title={`${cell.dayNum} ${MONTH_NAMES_TR[cell.monthIndex]} tarihine yeni raid aç`}
                                 className="cursor-pointer rounded border border-emerald-400/40 bg-emerald-500/15 p-0.5 text-emerald-300 opacity-0 transition group-hover:opacity-100 hover:bg-emerald-500/30"
                               >
@@ -508,7 +522,10 @@ export function RaidCalendarGrid({
                               <button
                                 key={ev.id}
                                 type="button"
-                                onClick={() => onSelectEvent(ev)}
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  onSelectEvent(ev)
+                                }}
                                 title={`${ev.raidName} · ${timeStr} TR (${ev.signups.length} kayıt)${
                                   mySignup
                                     ? mySignup.confirmStatus === 'CONFIRMED'

@@ -1,7 +1,7 @@
 import { isGuildMasterEmail } from '@/lib/turx-identity'
 
-export const DISCORD_INVITE_URL = 'https://discord.gg/8XkyjsbKWQ'
-export const DISCORD_INVITE_CODE = '8XkyjsbKWQ'
+export const DISCORD_INVITE_URL = 'https://discord.gg/g9785HC9xv'
+export const DISCORD_INVITE_CODE = 'g9785HC9xv'
 export const DISCORD_GUILD_ID = '613468335379841031'
 export const GM_DISCORD_USER_ID = '187553078201942016'
 export const GM_DISCORD_USERNAME = 'sonatman'

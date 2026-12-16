@@ -320,7 +320,7 @@ export function HeroLanding({ onNavigate }: { onNavigate: (tab: TabId) => void }
             {/* Join Discord CTA Button */}
             <div className="mt-5">
               <a
-                href={discordData.instantInvite || DISCORD_INVITE_URL}
+                href={DISCORD_INVITE_URL}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex w-full items-center justify-center gap-2.5 rounded-xl bg-[#5865F2] px-4 py-3 text-center text-sm font-extrabold text-white shadow-[0_4px_16px_rgba(88,101,242,0.4)] transition-all hover:bg-[#4752C4] hover:shadow-[0_4px_24px_rgba(88,101,242,0.6)] active:scale-[0.98]"

@@ -265,7 +265,7 @@ export async function GET() {
     // Attempt to fetch exact approximate_member_count from Discord invite API
     let totalMembers = Math.max(presenceCount * 5, 215)
     try {
-      const inviteUrl = widgetData.instant_invite || DISCORD_INVITE_URL
+      const inviteUrl = DISCORD_INVITE_URL || widgetData.instant_invite
       const code = inviteUrl.split('/').pop()?.split('?')[0]?.trim()
       if (code) {
         const invRes = await fetch(`https://discord.com/api/v10/invites/${code}?with_counts=true`, {
@@ -289,7 +289,7 @@ export async function GET() {
       presenceCount,
       voiceCount,
       totalMembers,
-      instantInvite: widgetData.instant_invite || DISCORD_INVITE_URL,
+      instantInvite: DISCORD_INVITE_URL,
       members: onlineMembers,
       voiceChannels,
       officers: liveOfficers,

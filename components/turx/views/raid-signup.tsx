@@ -38,15 +38,24 @@ import { CLASS_COLORS, type WowClass } from '@/lib/guild-data'
 import type { CompactReadinessBadgeData } from '@/lib/raid-readiness'
 import {
   calculateSignupPoints,
+  defaultAllowBelow60ForRaid,
   deriveOutcomeFromFlags,
+  eventAllowsBelow60,
+  eventAwardsPoints,
+  eventRequiresConfirm,
   formatCountdown,
   formatTrDateTime,
   formatTrShortDateTime,
   getRaidLockoutDisplayName,
+  isCustomRaidEvent,
   isGuildMeetingEvent,
+  isPhase1CatalogRaid,
+  isPvpEvent,
   isRosterPublished,
   isSameRaidResetWeek,
   isSignupPublished,
+  isSpecialGuildEvent,
+  matchesCalendarFilter,
   PHASE1_RAID_UNLOCK_ISO,
   RAID_CATALOG,
   raidBasePoints,
@@ -760,7 +769,7 @@ function toDateTimeLocal(ms: number) {
 function defaultRaidScheduleMs(raidId = 'barrow') {
   const weekAhead = new Date(Date.now() + 7 * 86_400_000)
   weekAhead.setHours(21, 0, 0, 0)
-  if (!isGuildMeetingEvent(raidId)) {
+  if (isPhase1CatalogRaid(raidId)) {
     const unlock = new Date(PHASE1_RAID_UNLOCK_ISO)
     unlock.setHours(21, 0, 0, 0)
     if (weekAhead.getTime() < unlock.getTime()) {
@@ -768,6 +777,188 @@ function defaultRaidScheduleMs(raidId = 'barrow') {
     }
   }
   return weekAhead.getTime()
+}
+
+function EventTypeOptions() {
+  const pvpItems = SPECIAL_EVENT_CATALOG.filter((r) => r.category === 'pvp')
+  const customRaidItems = SPECIAL_EVENT_CATALOG.filter((r) => r.category === 'custom_raid')
+  const guildItems = SPECIAL_EVENT_CATALOG.filter((r) => r.category === 'guild')
+  return (
+    <>
+      <optgroup label="PvE Raidler (Phase 1)">
+        {RAID_CATALOG.map((r) => (
+          <option key={r.id} value={r.id}>
+            {r.name} ({r.size}-Man)
+          </option>
+        ))}
+      </optgroup>
+      <optgroup label="PvP Etkinlikleri">
+        {pvpItems.map((r) => (
+          <option key={r.id} value={r.id}>
+            {r.name} ({r.size}-Man)
+          </option>
+        ))}
+      </optgroup>
+      <optgroup label="Diğer Raidler (World Boss / Özel)">
+        {customRaidItems.map((r) => (
+          <option key={r.id} value={r.id}>
+            {r.name} ({r.size}-Man)
+          </option>
+        ))}
+      </optgroup>
+      <optgroup label="Guild Etkinlikleri">
+        {guildItems.map((r) => (
+          <option key={r.id} value={r.id}>
+            {r.name} ({r.defaultAllowBelow60 ? 'Tüm Seviyeler' : `${r.size}-Man`})
+          </option>
+        ))}
+      </optgroup>
+    </>
+  )
+}
+
+function EventOptionsFields({
+  raidId,
+  size,
+  onChangeSize,
+  allowBelow60,
+  onChangeAllowBelow60,
+  noPoints,
+  onChangeNoPoints,
+  noConfirm,
+  onChangeNoConfirm,
+}: {
+  raidId: string
+  size: 10 | 20 | 40
+  onChangeSize: (size: 10 | 20 | 40) => void
+  allowBelow60: boolean
+  onChangeAllowBelow60: (allow: boolean) => void
+  noPoints: boolean
+  onChangeNoPoints: (val: boolean) => void
+  noConfirm: boolean
+  onChangeNoConfirm: (val: boolean) => void
+}) {
+  return (
+    <div className="space-y-3 rounded-xl border border-border/70 bg-[#071422]/85 p-3">
+      <div className="space-y-1.5">
+        <span className="block text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">
+          Etkinlik Kuralları
+        </span>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <button
+            type="button"
+            onClick={() => onChangeNoPoints(!noPoints)}
+            title="Kapatıldığında bu etkinlik Devam Takibine puan eklemez (0p)"
+            className={cn(
+              'flex cursor-pointer items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition',
+              !noPoints
+                ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/20'
+                : 'border-amber-400/50 bg-amber-500/10 text-amber-200 hover:bg-amber-500/20',
+            )}
+          >
+            <span>Puanlama</span>
+            <span className="rounded px-1.5 py-0.5 font-mono text-[10px] font-bold bg-black/25">
+              {!noPoints ? 'AÇIK' : 'KAPALI (0p)'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onChangeNoConfirm(!noConfirm)}
+            title="Kapatıldığında oyuncuların konfirmasyon imzası vermesi gerekmez"
+            className={cn(
+              'flex cursor-pointer items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition',
+              !noConfirm
+                ? 'border-cyan-500/50 bg-cyan-500/15 text-cyan-200 hover:bg-cyan-500/20'
+                : 'border-amber-400/50 bg-amber-500/10 text-amber-200 hover:bg-amber-500/20',
+            )}
+          >
+            <span>Konfirmasyon</span>
+            <span className="rounded px-1.5 py-0.5 font-mono text-[10px] font-bold bg-black/25">
+              {!noConfirm ? 'AÇIK' : 'KAPALI'}
+            </span>
+          </button>
+        </div>
+      </div>
+
+      {!isPhase1CatalogRaid(raidId) && (
+        <div className="space-y-2.5 border-t border-border/50 pt-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-silver">Kadro Kapasitesi</span>
+            <div className="inline-flex rounded-lg border border-border/80 bg-[#06101c] p-0.5 text-xs font-semibold">
+              {([10, 20, 40] as const).map((sz) => (
+                <button
+                  key={sz}
+                  type="button"
+                  onClick={() => onChangeSize(sz)}
+                  className={cn(
+                    'cursor-pointer rounded-md px-2.5 py-1 transition',
+                    size === sz
+                      ? 'bg-gold/20 text-gold shadow-[inset_0_0_0_1px_rgba(212,175,55,0.45)]'
+                      : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  {sz}-Man
+                </button>
+              ))}
+            </div>
+          </div>
+          <label className="flex cursor-pointer items-center gap-2 text-xs text-silver">
+            <input
+              type="checkbox"
+              checked={allowBelow60}
+              onChange={(e) => onChangeAllowBelow60(e.target.checked)}
+              className="size-3.5 accent-[#00f2fe]"
+            />
+            <span>Tüm seviyeler imza atabilsin (Lv60 altı dahil)</span>
+          </label>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function EventTypeHeaderBadges({ event }: { event: RaidEvent }) {
+  const isMeeting = isGuildMeetingEvent(event.raidId)
+  const isPvp = isPvpEvent(event.raidId)
+  const isCustom = isCustomRaidEvent(event.raidId)
+  const isSpecialGuild = isSpecialGuildEvent(event.raidId)
+  const below60 = eventAllowsBelow60(event)
+  return (
+    <>
+      {isPvp && (
+        <Badge className="border-rose-400/45 bg-rose-500/15 text-rose-200">PvP</Badge>
+      )}
+      {isCustom && (
+        <Badge className="border-cyan-400/45 bg-cyan-500/15 text-cyan-200">
+          {event.raidId === 'world-boss' ? 'World Boss' : 'Özel Raid'}
+        </Badge>
+      )}
+      {isSpecialGuild && !isMeeting && (
+        <Badge className="border-purple-400/40 bg-purple-500/15 text-purple-200">
+          Guild Etkinliği
+        </Badge>
+      )}
+      <Badge
+        className={
+          isMeeting
+            ? 'border-purple-400/40 bg-purple-500/15 text-purple-200'
+            : 'border-gold/40 bg-gold/10 text-gold'
+        }
+      >
+        {isMeeting ? 'Tüm Guild · Tüm Seviyeler' : `${event.size}-Man`}
+      </Badge>
+      {below60 && !isMeeting && (
+        <Badge className="border-neon/35 bg-neon/10 text-neon">Tüm Seviyeler</Badge>
+      )}
+      {event.noPoints && (
+        <Badge className="border-slate-400/45 bg-slate-500/15 text-slate-200">Puansız (0p)</Badge>
+      )}
+      {event.noConfirm && (
+        <Badge className="border-sky-400/40 bg-sky-500/10 text-sky-200">Konfirmasyonsuz</Badge>
+      )}
+    </>
+  )
 }
 
 export function RaidSignupView({
@@ -837,6 +1028,10 @@ export function RaidSignupView({
   // Create Raid form state
   const [newRaidId, setNewRaidId] = useState('barrow')
   const [newRaidName, setNewRaidName] = useState('')
+  const [newSize, setNewSize] = useState<10 | 20 | 40>(10)
+  const [newAllowBelow60, setNewAllowBelow60] = useState(false)
+  const [newNoPoints, setNewNoPoints] = useState(false)
+  const [newNoConfirm, setNewNoConfirm] = useState(false)
   const [newScheduledAt, setNewScheduledAt] = useState(() => toDateTimeLocal(defaultRaidScheduleMs('barrow')))
   const [newSignupDeadline, setNewSignupDeadline] = useState(() =>
     toDateTimeLocal(defaultRaidScheduleMs('barrow') - 3 * 86_400_000),
@@ -850,6 +1045,10 @@ export function RaidSignupView({
   // Edit Raid form state
   const [editRaidId, setEditRaidId] = useState('barrow')
   const [editRaidName, setEditRaidName] = useState('')
+  const [editSize, setEditSize] = useState<10 | 20 | 40>(10)
+  const [editAllowBelow60, setEditAllowBelow60] = useState(false)
+  const [editNoPoints, setEditNoPoints] = useState(false)
+  const [editNoConfirm, setEditNoConfirm] = useState(false)
   const [editScheduledAt, setEditScheduledAt] = useState('')
   const [editSignupDeadline, setEditSignupDeadline] = useState('')
   const [editConfirmDeadline, setEditConfirmDeadline] = useState('')
@@ -977,7 +1176,7 @@ export function RaidSignupView({
     const dayMatches = allEventsSorted.filter(
       (e) =>
         trDateKey(e.scheduledAt) === dateKey &&
-        (calendarFilter === 'all' || e.raidId === calendarFilter),
+        matchesCalendarFilter(e, calendarFilter),
     )
     const chosen = dayMatches.find((e) => e.status !== 'ARCHIVED') || dayMatches[0] || null
     setSelectedEventId(chosen ? chosen.id : null)
@@ -1003,13 +1202,26 @@ export function RaidSignupView({
     }
   }
 
+  const resolveCatalogEntry = (id: string) =>
+    RAID_CATALOG.find((r) => r.id === id) ||
+    SPECIAL_EVENT_CATALOG.find((r) => r.id === id)
+
   const openCreateModal = (preferredRaidId?: string, dateKey?: string) => {
-    const targetId =
+    const rawPreferred =
       preferredRaidId && preferredRaidId !== 'all'
         ? preferredRaidId
         : calendarFilter !== 'all'
           ? calendarFilter
           : 'barrow'
+    const targetId =
+      rawPreferred === 'pvp'
+        ? 'pvp-bg'
+        : rawPreferred === 'other'
+          ? 'custom-raid'
+          : resolveCatalogEntry(rawPreferred)
+            ? rawPreferred
+            : 'barrow'
+    const def = resolveCatalogEntry(targetId) || RAID_CATALOG[0]
     let schedMs = defaultRaidScheduleMs(targetId)
     if (dateKey) {
       const parsed = new Date(`${dateKey}T21:00:00+03:00`).getTime()
@@ -1018,6 +1230,10 @@ export function RaidSignupView({
       }
     }
     setNewRaidId(targetId)
+    setNewSize(def.size)
+    setNewAllowBelow60(defaultAllowBelow60ForRaid(targetId))
+    setNewNoPoints(false)
+    setNewNoConfirm(false)
     setNewRaidName('')
     setNewScheduledAt(toDateTimeLocal(schedMs))
     setNewSignupDeadline(toDateTimeLocal(schedMs - 3 * 86_400_000))
@@ -1030,6 +1246,10 @@ export function RaidSignupView({
     setEditModalEvent(ev)
     setEditRaidId(ev.raidId)
     setEditRaidName(ev.raidName)
+    setEditSize(ev.size)
+    setEditAllowBelow60(eventAllowsBelow60(ev))
+    setEditNoPoints(Boolean(ev.noPoints))
+    setEditNoConfirm(Boolean(ev.noConfirm))
     const schedMs = new Date(ev.scheduledAt).getTime()
     const signupMs = new Date(ev.signupDeadline).getTime()
     const confirmMs = new Date(ev.confirmDeadline).getTime()
@@ -1082,17 +1302,21 @@ export function RaidSignupView({
     const schedMs = new Date(newScheduledAt).getTime()
     const signupMs = new Date(newSignupDeadline).getTime()
     const confirmMs = new Date(newConfirmDeadline).getTime()
-    if (!Number.isFinite(schedMs) || !Number.isFinite(signupMs) || !Number.isFinite(confirmMs)) {
+    if (!Number.isFinite(schedMs) || !Number.isFinite(signupMs) || (!newNoConfirm && !Number.isFinite(confirmMs))) {
       return 'Lütfen geçerli tarih ve saat değerleri girin.'
     }
-    if (!isGuildMeetingEvent(newRaidId) && schedMs < new Date(PHASE1_RAID_UNLOCK_ISO).getTime()) {
+    if (isPhase1CatalogRaid(newRaidId) && schedMs < new Date(PHASE1_RAID_UNLOCK_ISO).getTime()) {
       return 'Gerçek raidler Phase 1 açılış tarihi olan 9 Aralık 2026 öncesine planlanamaz.'
     }
-    if (!(signupMs < confirmMs && confirmMs < schedMs)) {
+    if (newNoConfirm) {
+      if (!(signupMs < schedMs)) {
+        return 'İmza kapanışı etkinlik başlangıcından önce olmalıdır.'
+      }
+    } else if (!(signupMs < confirmMs && confirmMs < schedMs)) {
       return 'Tarih sırası geçersiz: İmza kapanışı < Konfirmasyon kapanışı < Etkinlik başlangıcı olmalıdır.'
     }
     return null
-  }, [newRaidId, newScheduledAt, newSignupDeadline, newConfirmDeadline])
+  }, [newRaidId, newScheduledAt, newSignupDeadline, newConfirmDeadline, newNoConfirm])
 
   const editValidationError = useMemo(() => {
     if (!editModalEvent) return null
@@ -1103,17 +1327,21 @@ export function RaidSignupView({
     const schedMs = new Date(editScheduledAt).getTime()
     const signupMs = new Date(editSignupDeadline).getTime()
     const confirmMs = new Date(editConfirmDeadline).getTime()
-    if (!Number.isFinite(schedMs) || !Number.isFinite(signupMs) || !Number.isFinite(confirmMs)) {
+    if (!Number.isFinite(schedMs) || !Number.isFinite(signupMs) || (!editNoConfirm && !Number.isFinite(confirmMs))) {
       return 'Lütfen geçerli tarih ve saat değerleri girin.'
     }
-    if (!isGuildMeetingEvent(editRaidId) && schedMs < new Date(PHASE1_RAID_UNLOCK_ISO).getTime()) {
+    if (isPhase1CatalogRaid(editRaidId) && schedMs < new Date(PHASE1_RAID_UNLOCK_ISO).getTime()) {
       return 'Gerçek raidler Phase 1 açılış tarihi olan 9 Aralık 2026 öncesine planlanamaz.'
     }
-    if (!(signupMs < confirmMs && confirmMs < schedMs)) {
+    if (editNoConfirm) {
+      if (!(signupMs < schedMs)) {
+        return 'İmza kapanışı etkinlik başlangıcından önce olmalıdır.'
+      }
+    } else if (!(signupMs < confirmMs && confirmMs < schedMs)) {
       return 'Tarih sırası geçersiz: İmza kapanışı < Konfirmasyon kapanışı < Etkinlik başlangıcı olmalıdır.'
     }
     return null
-  }, [editModalEvent, editRaidId, editRaidName, editScheduledAt, editSignupDeadline, editConfirmDeadline])
+  }, [editModalEvent, editRaidId, editRaidName, editScheduledAt, editSignupDeadline, editConfirmDeadline, editNoConfirm])
 
   const handleCreateEvent = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -1121,23 +1349,38 @@ export function RaidSignupView({
       toast({ variant: 'error', title: 'Geçersiz Tarih', description: createDateValidationError })
       return
     }
-    const def =
-      RAID_CATALOG.find((r) => r.id === newRaidId) ||
-      SPECIAL_EVENT_CATALOG.find((r) => r.id === newRaidId) ||
-      RAID_CATALOG[0]
+    const def = resolveCatalogEntry(newRaidId) || RAID_CATALOG[0]
+    if (def.id === 'custom-raid' && !newRaidName.trim()) {
+      toast({
+        variant: 'error',
+        title: 'Başlık Gerekli',
+        description: 'Özel raid için lütfen bir raid veya etkinlik adı girin.',
+      })
+      return
+    }
     const finalName = newRaidName.trim() || def.name
+    const finalSize = isPhase1CatalogRaid(def.id) ? def.size : newSize
+    const finalAllowBelow60 = isPhase1CatalogRaid(def.id) ? false : newAllowBelow60
+    const schedMs = new Date(newScheduledAt).getTime()
+    const signupMs = new Date(newSignupDeadline).getTime()
+    const safeConfirmIso = newNoConfirm
+      ? new Date(Math.min(schedMs - 60_000, Math.max(signupMs + 60_000, schedMs - 60_000))).toISOString()
+      : new Date(newConfirmDeadline).toISOString()
     const ok = await runAction(
       {
         action: 'create_event',
         raidId: def.id,
         raidName: finalName,
-        size: def.size,
-        scheduledAt: new Date(newScheduledAt).toISOString(),
-        signupDeadline: new Date(newSignupDeadline).toISOString(),
-        confirmDeadline: new Date(newConfirmDeadline).toISOString(),
+        size: finalSize,
+        allowBelow60: finalAllowBelow60,
+        noPoints: newNoPoints,
+        noConfirm: newNoConfirm,
+        scheduledAt: new Date(schedMs).toISOString(),
+        signupDeadline: new Date(signupMs).toISOString(),
+        confirmDeadline: safeConfirmIso,
         notes: newNotes,
       },
-      `${finalName} (${isGuildMeetingEvent(def.id) ? 'Tüm Guild' : `${def.size}-man`}) takvime eklendi.`,
+      `${finalName} (${isGuildMeetingEvent(def.id) ? 'Tüm Guild' : `${finalSize}-man`}) takvime eklendi.`,
     )
     if (ok) {
       pendingSelectDateRef.current = trDateKey(new Date(newScheduledAt))
@@ -1155,9 +1398,7 @@ export function RaidSignupView({
       toast({ variant: 'error', title: 'Geçersiz Bilgi', description: editValidationError })
       return
     }
-    const def =
-      RAID_CATALOG.find((r) => r.id === editRaidId) ||
-      SPECIAL_EVENT_CATALOG.find((r) => r.id === editRaidId)
+    const def = resolveCatalogEntry(editRaidId)
     const payload: Record<string, unknown> = {
       action: 'update_event',
       eventId: editModalEvent.id,
@@ -1165,11 +1406,21 @@ export function RaidSignupView({
       notes: editNotes,
     }
     if (editModalEvent.status !== 'ARCHIVED') {
+      const schedMs = new Date(editScheduledAt).getTime()
+      const signupMs = new Date(editSignupDeadline).getTime()
+      const safeConfirmIso = editNoConfirm
+        ? new Date(Math.min(schedMs - 60_000, Math.max(signupMs + 60_000, schedMs - 60_000))).toISOString()
+        : new Date(editConfirmDeadline).toISOString()
       payload.raidId = editRaidId
-      payload.size = def?.size ?? editModalEvent.size
-      payload.scheduledAt = new Date(editScheduledAt).toISOString()
-      payload.signupDeadline = new Date(editSignupDeadline).toISOString()
-      payload.confirmDeadline = new Date(editConfirmDeadline).toISOString()
+      payload.size = isPhase1CatalogRaid(editRaidId)
+        ? (def?.size ?? editModalEvent.size)
+        : editSize
+      payload.allowBelow60 = isPhase1CatalogRaid(editRaidId) ? false : editAllowBelow60
+      payload.noPoints = editNoPoints
+      payload.noConfirm = editNoConfirm
+      payload.scheduledAt = new Date(schedMs).toISOString()
+      payload.signupDeadline = new Date(signupMs).toISOString()
+      payload.confirmDeadline = safeConfirmIso
     }
     const ok = await runAction(payload, `"${editRaidName.trim()}" bilgileri güncellendi.`)
     if (ok) {
@@ -1203,7 +1454,9 @@ export function RaidSignupView({
           level: char.level,
         },
       },
-      `${ev.raidName} için imzanız kaydedildi (+${rs?.settings.pointRules.signup ?? 1}p).`,
+      ev.noPoints
+        ? `${ev.raidName} için imzanız kaydedildi.`
+        : `${ev.raidName} için imzanız kaydedildi (+${rs?.settings.pointRules.signup ?? 1}p).`,
     )
   }
 
@@ -1230,7 +1483,9 @@ export function RaidSignupView({
         eventId: confirmModalEvent.id,
         prepChecklist,
       },
-      `Katılımınız teyit edildi (+${confirmPts} puan). Raid saatinden 15 dk önce alanda görüşürüz!`,
+      confirmModalEvent.noPoints
+        ? 'Katılımınız teyit edildi. Raid saatinden 15 dk önce alanda görüşürüz!'
+        : `Katılımınız teyit edildi (+${confirmPts} puan). Raid saatinden 15 dk önce alanda görüşürüz!`,
     )
     if (ok) setConfirmModalEvent(null)
   }
@@ -1253,16 +1508,20 @@ export function RaidSignupView({
 
   const handleFinalizeArchive = async () => {
     if (!archiveModalEvent) return
-    const shouldOpenNext = !isGuildMeetingEvent(archiveModalEvent.raidId) && openNextWeekOnArchive
+    const shouldOpenNext = !isSpecialGuildEvent(archiveModalEvent.raidId) && openNextWeekOnArchive
     const ok = await runAction(
       {
         action: 'finalize_and_archive',
         eventId: archiveModalEvent.id,
         openNextWeek: shouldOpenNext,
       },
-      shouldOpenNext
-        ? 'Raid arşivlendi, puanlar Devam Takibine işlendi ve gelecek haftanın raidi açıldı!'
-        : 'Etkinlik arşivlendi ve puanlar Devam Takibine işlendi!',
+      archiveModalEvent.noPoints
+        ? shouldOpenNext
+          ? 'Etkinlik arşivlendi ve gelecek haftanın etkinliği açıldı!'
+          : 'Etkinlik arşivlendi!'
+        : shouldOpenNext
+          ? 'Raid arşivlendi, puanlar Devam Takibine işlendi ve gelecek haftanın raidi açıldı!'
+          : 'Etkinlik arşivlendi ve puanlar Devam Takibine işlendi!',
     )
     if (ok) {
       setArchiveModalEvent(null)
@@ -1559,7 +1818,7 @@ export function RaidSignupView({
             setManualAddRole('ALL')
             setManualAddConfirmStatus('PENDING')
             setManualAddNotify(true)
-            setManualAddIncludeBelow60(isGuildMeetingEvent(selectedEvent.raidId))
+            setManualAddIncludeBelow60(eventAllowsBelow60(selectedEvent))
             setManualAddOffSpecMap({})
             setAddMemberModalEvent(selectedEvent)
           }}
@@ -1597,34 +1856,54 @@ export function RaidSignupView({
             <select
               className={inputClass}
               value={newRaidId}
-              onChange={(e) => setNewRaidId(e.target.value)}
+              onChange={(e) => {
+                const nextId = e.target.value
+                setNewRaidId(nextId)
+                const nextDef = resolveCatalogEntry(nextId)
+                if (nextDef) setNewSize(nextDef.size)
+                setNewAllowBelow60(defaultAllowBelow60ForRaid(nextId))
+              }}
             >
-              <optgroup label="Raidler">
-                {RAID_CATALOG.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.name} ({r.size}-Man)
-                  </option>
-                ))}
-              </optgroup>
-              <optgroup label="Özel Guild Etkinlikleri (Tüm Seviyeler)">
-                {SPECIAL_EVENT_CATALOG.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.name} (Tüm Guild)
-                  </option>
-                ))}
-              </optgroup>
+              <EventTypeOptions />
             </select>
           </Field>
 
+          <EventOptionsFields
+            raidId={newRaidId}
+            size={newSize}
+            onChangeSize={setNewSize}
+            allowBelow60={newAllowBelow60}
+            onChangeAllowBelow60={setNewAllowBelow60}
+            noPoints={newNoPoints}
+            onChangeNoPoints={setNewNoPoints}
+            noConfirm={newNoConfirm}
+            onChangeNoConfirm={setNewNoConfirm}
+          />
+
           <Field
-            label="Özel Başlık / Raid Adı (Opsiyonel)"
-            hint="Boş bırakırsanız seçili raid türü adı kullanılır."
+            label={
+              newRaidId === 'custom-raid'
+                ? 'Raid / Etkinlik Adı (Zorunlu)'
+                : 'Özel Başlık / Raid Adı (Opsiyonel)'
+            }
+            hint={
+              newRaidId === 'custom-raid'
+                ? 'Özel raid veya etkinlik adını yazın.'
+                : 'Boş bırakırsanız seçili etkinlik türü adı kullanılır.'
+            }
           >
             <input
               type="text"
+              required={newRaidId === 'custom-raid'}
               maxLength={90}
               className={inputClass}
-              placeholder="Örn: Barrow Deeps · Grup 1 (Hızlı Run)"
+              placeholder={
+                newRaidId === 'custom-raid'
+                  ? "Örn: Molten Core, Zul'Gurub, Azuregos, Arena Turnuvası..."
+                  : isPvpEvent(newRaidId)
+                    ? 'Örn: Arathi Basin Premade / Stormwind Baskını'
+                    : 'Örn: Barrow Deeps · Grup 1 (Hızlı Run)'
+              }
               value={newRaidName}
               onChange={(e) => setNewRaidName(e.target.value)}
             />
@@ -1662,7 +1941,7 @@ export function RaidSignupView({
                 </button>
               )}
             </div>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className={cn('grid gap-3', !newNoConfirm && 'sm:grid-cols-2')}>
               <Field label="İmza Kapanış (TR)">
                 <input
                   type="datetime-local"
@@ -1675,18 +1954,20 @@ export function RaidSignupView({
                   }}
                 />
               </Field>
-              <Field label="Konfirmasyon Kapanış (TR)">
-                <input
-                  type="datetime-local"
-                  required
-                  className={inputClass}
-                  value={newConfirmDeadline}
-                  onChange={(e) => {
-                    setDeadlinesAuto(false)
-                    setNewConfirmDeadline(e.target.value)
-                  }}
-                />
-              </Field>
+              {!newNoConfirm && (
+                <Field label="Konfirmasyon Kapanış (TR)">
+                  <input
+                    type="datetime-local"
+                    required
+                    className={inputClass}
+                    value={newConfirmDeadline}
+                    onChange={(e) => {
+                      setDeadlinesAuto(false)
+                      setNewConfirmDeadline(e.target.value)
+                    }}
+                  />
+                </Field>
+              )}
             </div>
           </div>
 
@@ -1746,28 +2027,33 @@ export function RaidSignupView({
 
           {editModalEvent?.status !== 'ARCHIVED' && (
             <>
-              <Field label="Raid Türü / Kapasite">
+              <Field label="Raid / Etkinlik Türü">
                 <select
                   className={inputClass}
                   value={editRaidId}
-                  onChange={(e) => setEditRaidId(e.target.value)}
+                  onChange={(e) => {
+                    const nextId = e.target.value
+                    setEditRaidId(nextId)
+                    const nextDef = resolveCatalogEntry(nextId)
+                    if (nextDef) setEditSize(nextDef.size)
+                    setEditAllowBelow60(defaultAllowBelow60ForRaid(nextId))
+                  }}
                 >
-                  <optgroup label="Raidler">
-                    {RAID_CATALOG.map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {r.name} ({r.size}-Man)
-                      </option>
-                    ))}
-                  </optgroup>
-                  <optgroup label="Özel Guild Etkinlikleri (Tüm Seviyeler)">
-                    {SPECIAL_EVENT_CATALOG.map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {r.name} (Tüm Guild)
-                      </option>
-                    ))}
-                  </optgroup>
+                  <EventTypeOptions />
                 </select>
               </Field>
+
+              <EventOptionsFields
+                raidId={editRaidId}
+                size={editSize}
+                onChangeSize={setEditSize}
+                allowBelow60={editAllowBelow60}
+                onChangeAllowBelow60={setEditAllowBelow60}
+                noPoints={editNoPoints}
+                onChangeNoPoints={setEditNoPoints}
+                noConfirm={editNoConfirm}
+                onChangeNoConfirm={setEditNoConfirm}
+              />
 
               <Field
                 label="Raid Tarih ve Saati (TR · UTC+3)"
@@ -1799,7 +2085,7 @@ export function RaidSignupView({
                     Otomatiğe Sıfırla (-3g / -1g)
                   </button>
                 </div>
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className={cn('grid gap-3', !editNoConfirm && 'sm:grid-cols-2')}>
                   <Field label="İmza Kapanış (TR)">
                     <input
                       type="datetime-local"
@@ -1812,18 +2098,20 @@ export function RaidSignupView({
                       }}
                     />
                   </Field>
-                  <Field label="Konfirmasyon Kapanış (TR)">
-                    <input
-                      type="datetime-local"
-                      required
-                      className={inputClass}
-                      value={editConfirmDeadline}
-                      onChange={(e) => {
-                        setEditDeadlinesAuto(false)
-                        setEditConfirmDeadline(e.target.value)
-                      }}
-                    />
-                  </Field>
+                  {!editNoConfirm && (
+                    <Field label="Konfirmasyon Kapanış (TR)">
+                      <input
+                        type="datetime-local"
+                        required
+                        className={inputClass}
+                        value={editConfirmDeadline}
+                        onChange={(e) => {
+                          setEditDeadlinesAuto(false)
+                          setEditConfirmDeadline(e.target.value)
+                        }}
+                      />
+                    </Field>
+                  )}
                 </div>
               </div>
             </>
@@ -1958,11 +2246,19 @@ export function RaidSignupView({
       <Modal
         open={Boolean(archiveModalEvent)}
         onClose={() => setArchiveModalEvent(null)}
-        title="Etkinliği Tamamla, Puanları İşle & Arşivle"
-        description="Onayladığınızda bu etkinlik arşive taşınır, işaretlenen tüm katılımcı ve bench puanları Devam Takibine kalıcı olarak eklenir."
+        title={
+          archiveModalEvent?.noPoints
+            ? 'Etkinliği Tamamla & Arşivle'
+            : 'Etkinliği Tamamla, Puanları İşle & Arşivle'
+        }
+        description={
+          archiveModalEvent?.noPoints
+            ? 'Onayladığınızda bu etkinlik arşive taşınır (puansız etkinlik — Devam Takibine puan eklenmez).'
+            : 'Onayladığınızda bu etkinlik arşive taşınır, işaretlenen tüm katılımcı ve bench puanları Devam Takibine kalıcı olarak eklenir.'
+        }
       >
         <div className="space-y-4">
-          {archiveModalEvent && !isGuildMeetingEvent(archiveModalEvent.raidId) && (
+          {archiveModalEvent && !isSpecialGuildEvent(archiveModalEvent.raidId) && (
             <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-gold/30 bg-gold/5 p-3 text-xs text-foreground">
               <input
                 type="checkbox"
@@ -1995,7 +2291,7 @@ export function RaidSignupView({
         const liveAddEvent = addMemberModalEvent
           ? rs.events.find((e) => e.id === addMemberModalEvent.id) || addMemberModalEvent
           : null
-        const isAddMeeting = liveAddEvent ? isGuildMeetingEvent(liveAddEvent.raidId) : false
+        const isAddMeeting = liveAddEvent ? eventAllowsBelow60(liveAddEvent) : false
         const signedLowerSet = new Set((liveAddEvent?.signups || []).map((s) => s.username.toLowerCase()))
         const allUnsigned = liveAddEvent
           ? guildMembers.filter((m) => !signedLowerSet.has(m.username.toLowerCase()))
@@ -2799,9 +3095,7 @@ function ArchivedEventPanel({
           <div className="flex flex-wrap items-center gap-2">
             <span className="size-2.5 rounded-full bg-rose-400/80" />
             <h2 className="font-display text-xl font-bold text-rose-200">{event.raidName}</h2>
-            <Badge className={isMeeting ? 'border-purple-400/35 bg-purple-500/15 text-purple-200' : 'border-gold/30 bg-gold/10 text-gold'}>
-              {isMeeting ? 'Tüm Guild' : `${event.size}-Man`}
-            </Badge>
+            <EventTypeHeaderBadges event={event} />
             <Badge className="border-rose-500/40 bg-rose-500/15 text-rose-300">
               <Archive className="size-3" /> Arşivlendi
             </Badge>
@@ -2827,7 +3121,7 @@ function ArchivedEventPanel({
             Toplam Kayıt: <strong className="text-foreground">{event.signups.length}</strong> · Grup Sayısı:{' '}
             <strong className="text-foreground">{event.rosters.length}</strong>
           </div>
-          {canEdit && onSaveArchivedScores && !editingScores && (
+          {canEdit && onSaveArchivedScores && !editingScores && !event.noPoints && (
             <GoldButton
               type="button"
               disabled={busy}
@@ -3266,6 +3560,9 @@ function EventWorkspace({
   const confirmExpired = new Date(event.confirmDeadline).getTime() <= Date.now()
   const eventHasStarted = new Date(event.scheduledAt).getTime() <= Date.now()
   const isMeeting = isGuildMeetingEvent(event.raidId)
+  const allowBelow60 = eventAllowsBelow60(event)
+  const awardsPoints = eventAwardsPoints(event)
+  const requiresConfirm = eventRequiresConfirm(event)
 
   const myEntry = event.signups.find(
     (s) => currentUsername && s.username.toLowerCase() === currentUsername.toLowerCase(),
@@ -3280,7 +3577,9 @@ function EventWorkspace({
     : myEntry.assignment === 'POOL'
       ? 'İmza Havuzunda (Roster bekleniyor)'
       : myEntry.assignment === 'BENCH'
-        ? `Yedek (Bench) — Hazır beklersen +${rules.benchReadyPoints ?? 6}p!`
+        ? awardsPoints
+          ? `Yedek (Bench) — Hazır beklersen +${rules.benchReadyPoints ?? 6}p!`
+          : 'Yedek (Bench)'
         : (() => {
             const rosterName = event.rosters.find((r) => r.id === myEntry.assignment)?.name || myEntry.assignment
             return myEntryPublished ? rosterName : `${rosterName} (Taslak — Yayın bekleniyor)`
@@ -3291,7 +3590,7 @@ function EventWorkspace({
     rosterFilterId === 'all' ? event.rosters : event.rosters.filter((r) => r.id === rosterFilterId)
 
   const myLevel = myMain?.level ?? 0
-  const isBelowLevel60 = Boolean(!isMeeting && currentUsername && myLevel < 60)
+  const isBelowLevel60 = Boolean(!allowBelow60 && currentUsername && myLevel < 60)
 
   return (
     <div className="space-y-5">
@@ -3328,15 +3627,7 @@ function EventWorkspace({
                   Düzenle
                 </button>
               )}
-              <Badge
-                className={
-                  isMeeting
-                    ? 'border-purple-400/40 bg-purple-500/15 text-purple-200'
-                    : 'border-gold/40 bg-gold/10 text-gold'
-                }
-              >
-                {isMeeting ? 'Tüm Guild · Tüm Seviyeler' : `${event.size}-Man`}
-              </Badge>
+              <EventTypeHeaderBadges event={event} />
               <Badge
                 className={
                   eventHasStarted
@@ -3347,11 +3638,15 @@ function EventWorkspace({
                 }
               >
                 {eventHasStarted
-                  ? 'Süresi Geçti · Puanlama & Arşiv Bekliyor'
+                  ? awardsPoints
+                    ? 'Süresi Geçti · Puanlama & Arşiv Bekliyor'
+                    : 'Süresi Geçti · Arşiv Bekliyor'
                   : publishedRosterCount > 0
                     ? publishedRosterCount < event.rosters.length
                       ? `${publishedRosterCount}/${event.rosters.length} Takım Yayında`
-                      : 'Roster Yayında — Konfirmasyon Açık'
+                      : requiresConfirm
+                        ? 'Roster Yayında — Konfirmasyon Açık'
+                        : 'Roster Yayında'
                     : 'İmza Toplama Aşaması'}
               </Badge>
             </div>
@@ -3373,11 +3668,13 @@ function EventWorkspace({
               <CountdownValue targetIso={event.signupDeadline} accentClass="text-neon" className="text-sm font-bold" />
               <p className="mt-0.5 text-[10px] text-muted-foreground">{formatTrShortDateTime(event.signupDeadline)}</p>
             </div>
-            <div className="rounded-xl border border-gold/25 bg-[#071422] px-3.5 py-2 text-center">
-              <p className="text-[10px] tracking-wider text-muted-foreground uppercase">Konfirme Kapanış</p>
-              <CountdownValue targetIso={event.confirmDeadline} accentClass="text-gold" className="text-sm font-bold" />
-              <p className="mt-0.5 text-[10px] text-muted-foreground">{formatTrShortDateTime(event.confirmDeadline)}</p>
-            </div>
+            {requiresConfirm && (
+              <div className="rounded-xl border border-gold/25 bg-[#071422] px-3.5 py-2 text-center">
+                <p className="text-[10px] tracking-wider text-muted-foreground uppercase">Konfirme Kapanış</p>
+                <CountdownValue targetIso={event.confirmDeadline} accentClass="text-gold" className="text-sm font-bold" />
+                <p className="mt-0.5 text-[10px] text-muted-foreground">{formatTrShortDateTime(event.confirmDeadline)}</p>
+              </div>
+            )}
           </div>
         </div>
 
@@ -3398,9 +3695,9 @@ function EventWorkspace({
                   <PointsPill points={pointsByUser.get(myEntry.username.toLowerCase()) ?? 0} />
                 </span>
                 <Badge className="border-neon/30 bg-neon/10 text-neon">{myAssignmentLabel}</Badge>
-                {myEntry.confirmStatus === 'CONFIRMED' && (
+                {requiresConfirm && myEntry.confirmStatus === 'CONFIRMED' && (
                   <Badge className="border-emerald-500/40 bg-emerald-500/15 text-emerald-300">
-                    Konfirme Edildi (+{rules.confirm}p)
+                    Konfirme Edildi{awardsPoints ? ` (+${rules.confirm}p)` : ''}
                   </Badge>
                 )}
                 {myEntry.confirmStatus === 'DECLINED_EXCUSED' && (
@@ -3435,8 +3732,10 @@ function EventWorkspace({
             ) : (
               <span className="text-muted-foreground">
                 {isMeeting
-                  ? 'Bu guild toplantısına henüz imza atmadınız. Tüm seviyeler imza atabilir — ilk puanlarınız bu demo ile başlar!'
-                  : 'Bu raide henüz imza atmadınız. Tek imza havuzuna kaydolun, Officerlar uygun gruba atasın.'}
+                  ? 'Bu guild toplantısına henüz imza atmadınız. Tüm seviyeler imza atabilir!'
+                  : allowBelow60
+                    ? 'Bu etkinliğe henüz imza atmadınız. Tüm seviyeler imza atabilir.'
+                    : 'Bu etkinliğe henüz imza atmadınız. Tek imza havuzuna kaydolun, Officerlar uygun gruba atasın.'}
               </span>
             )}
           </div>
@@ -3463,15 +3762,20 @@ function EventWorkspace({
               ) : (
                 <GoldButton disabled={busy || (signupExpired && !isOfficer)} onClick={onSignup}>
                   <UserCheck className="size-4" />
-                  {isMeeting ? `Toplantıya İmza At (+${rules.signup}p)` : `Raide İmza At (+${rules.signup}p)`}
+                  {isMeeting
+                    ? 'Toplantıya İmza At'
+                    : isPvpEvent(event.raidId) || isSpecialGuildEvent(event.raidId)
+                      ? 'Etkinliğe İmza At'
+                      : 'Raide İmza At'}
+                  {awardsPoints ? ` (+${rules.signup}p)` : ''}
                 </GoldButton>
               )
             ) : (
               <>
-                {myEntryPublished && myEntry.confirmStatus !== 'CONFIRMED' && (
+                {requiresConfirm && myEntryPublished && myEntry.confirmStatus !== 'CONFIRMED' && (
                   <GoldButton disabled={busy || (confirmExpired && !isOfficer)} onClick={onOpenConfirm}>
                     <CheckCircle2 className="size-4" />
-                    Katılımı Konfirme Et (+{rules.confirm}p)
+                    Katılımı Konfirme Et{awardsPoints ? ` (+${rules.confirm}p)` : ''}
                   </GoldButton>
                 )}
                 {myEntry.confirmStatus !== 'DECLINED_EXCUSED' && (
@@ -3481,7 +3785,7 @@ function EventWorkspace({
                     className="border-rose-500/30 text-rose-300 hover:bg-rose-500/10"
                   >
                     <XCircle className="size-4" />
-                    {!myEntryPublished ? 'İmzayı Geri Çek' : 'Mazeretli İptal (0p)'}
+                    {!myEntryPublished ? 'İmzayı Geri Çek' : awardsPoints ? 'Mazeretli İptal (0p)' : 'Mazeretli İptal'}
                   </GhostButton>
                 )}
               </>
@@ -3498,8 +3802,10 @@ function EventWorkspace({
                 Yetkili Tarafından Eklendin ({myEntry.forcedBy || 'Yönetim'})
               </p>
               <p className="mt-0.5 leading-relaxed text-sky-100/85">
-                İmza atmadığın bu etkinliğe <strong>{myAssignmentLabel}</strong> olarak eklendin. Lütfen katılım
-                durumunu yukarıdan konfirme et veya katılamayacaksan mazeret bildir.
+                İmza atmadığın bu etkinliğe <strong>{myAssignmentLabel}</strong> olarak eklendin.{' '}
+                {requiresConfirm
+                  ? 'Lütfen katılım durumunu yukarıdan konfirme et veya katılamayacaksan mazeret bildir.'
+                  : 'Katılamayacaksan yukarıdan mazeret bildirebilirsin.'}
               </p>
             </div>
           </div>
@@ -3552,7 +3858,7 @@ function EventWorkspace({
                     )}
                   >
                     <Archive className="mr-1.5 inline size-3.5" />
-                    2. Raid Sonu Puanlama &amp; Arşiv
+                    {awardsPoints ? '2. Raid Sonu Puanlama & Arşiv' : '2. Tamamla & Arşivle'}
                   </button>
                 </>
               )}
@@ -3730,6 +4036,10 @@ function EventWorkspace({
                               <span className="text-[10px] font-semibold text-fuchsia-300/90">
                                 Misafir · 0p
                               </span>
+                            ) : !requiresConfirm ? (
+                              <span className="text-[10px] font-semibold text-emerald-300/90">
+                                {s.confirmStatus === 'DECLINED_EXCUSED' ? 'İptal' : 'İmzalı'}
+                              </span>
                             ) : (
                               <ConfirmDot
                                 status={s.confirmStatus}
@@ -3761,6 +4071,10 @@ function EventWorkspace({
                           {s.isPug ? (
                             <span className="text-[10px] font-semibold text-fuchsia-300/90">
                               Misafir · 0p
+                            </span>
+                          ) : !requiresConfirm ? (
+                            <span className="text-[10px] font-semibold text-emerald-300/90">
+                              {s.confirmStatus === 'DECLINED_EXCUSED' ? 'İptal' : 'İmzalı'}
                             </span>
                           ) : (
                             <ConfirmDot
@@ -3986,11 +4300,13 @@ function EventWorkspace({
                             Ort. Puan: {teamEpStats.avgEp.toLocaleString('tr-TR')}
                           </span>
                         )}
-                        <span className="text-[11px] text-emerald-300">{confirmedCount} Konfirme</span>
+                        {requiresConfirm && (
+                          <span className="text-[11px] text-emerald-300">{confirmedCount} Konfirme</span>
+                        )}
                         {rosterPublished ? (
                           <Badge className="inline-flex items-center gap-1.5 border-emerald-500/50 bg-emerald-500/15 text-[10px] font-bold text-emerald-300">
                             <span className="size-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.9)]" />
-                            Yayında · Konfirmasyon Açık
+                            {requiresConfirm ? 'Yayında · Konfirmasyon Açık' : 'Yayında'}
                           </Badge>
                         ) : (
                           <Badge className="inline-flex items-center gap-1.5 border-amber-400/60 bg-amber-500/15 text-[10px] font-bold tracking-wide text-amber-200 uppercase">
@@ -4221,6 +4537,10 @@ function EventWorkspace({
                                           <span className="text-[10px] font-semibold text-fuchsia-300/90">
                                             Misafir · 0p
                                           </span>
+                                        ) : !requiresConfirm ? (
+                                          <span className="text-[10px] font-semibold text-emerald-300/90">
+                                            {s.confirmStatus === 'DECLINED_EXCUSED' ? 'İptal' : 'İmzalı'}
+                                          </span>
                                         ) : (
                                           <ConfirmDot
                                             status={s.confirmStatus}
@@ -4260,6 +4580,10 @@ function EventWorkspace({
                                         <span className="text-[10px] font-semibold text-fuchsia-300/90">
                                           Misafir · 0p
                                         </span>
+                                      ) : !requiresConfirm ? (
+                                        <span className="text-[10px] font-semibold text-emerald-300/90">
+                                          {s.confirmStatus === 'DECLINED_EXCUSED' ? 'İptal' : 'İmzalı'}
+                                        </span>
                                       ) : (
                                         <ConfirmDot
                                           status={s.confirmStatus}
@@ -4296,7 +4620,8 @@ function EventWorkspace({
           <Panel className="border-cyan-500/25 p-4">
             <div className="mb-3 flex items-center justify-between gap-2">
               <h3 className="flex items-center gap-2 font-display text-sm font-bold text-cyan-300">
-                <UserMinus className="size-4" /> Yedek / Bench (Hazır = +{rules.benchReadyPoints ?? 6}p)
+                <UserMinus className="size-4" /> Yedek / Bench
+                {awardsPoints ? ` (Hazır = +${rules.benchReadyPoints ?? 6}p)` : ''}
               </h3>
               <div className="flex items-center gap-2">
                 {isOfficer && event.status !== 'ARCHIVED' && (
@@ -4395,6 +4720,10 @@ function EventWorkspace({
                               <span className="text-[10px] font-semibold text-fuchsia-300/90">
                                 Misafir · 0p
                               </span>
+                            ) : !requiresConfirm ? (
+                              <span className="text-[10px] font-semibold text-emerald-300/90">
+                                {s.confirmStatus === 'DECLINED_EXCUSED' ? 'İptal' : 'İmzalı'}
+                              </span>
                             ) : (
                               <ConfirmDot
                                 status={s.confirmStatus}
@@ -4427,6 +4756,10 @@ function EventWorkspace({
                             <span className="text-[10px] font-semibold text-fuchsia-300/90">
                               Misafir · 0p
                             </span>
+                          ) : !requiresConfirm ? (
+                            <span className="text-[10px] font-semibold text-emerald-300/90">
+                              {s.confirmStatus === 'DECLINED_EXCUSED' ? 'İptal' : 'İmzalı'}
+                            </span>
                           ) : (
                             <ConfirmDot
                               status={s.confirmStatus}
@@ -4457,6 +4790,44 @@ function EventWorkspace({
 
       {/* Mode 2: Post-Raid Attendance Processing & Archiving (Officer/GM) — Grouped by Roster */}
       {viewMode === 'postraid' && isOfficer && (() => {
+        if (!awardsPoints) {
+          return (
+            <Panel className="border-gold/35">
+              <PanelTitle
+                icon={Archive}
+                action={
+                  <GoldButton
+                    disabled={busy || !eventHasStarted}
+                    onClick={onOpenArchive}
+                    title={
+                      !eventHasStarted
+                        ? 'Etkinlik başlangıç saati gelmeden arşivleme yapılamaz.'
+                        : 'Etkinliği arşivle'
+                    }
+                  >
+                    <Archive className="size-4" />
+                    Tamamla &amp; Arşivle
+                  </GoldButton>
+                }
+              >
+                Etkinlik Tamamlama &amp; Arşiv — {event.raidName}
+              </PanelTitle>
+              {!eventHasStarted && (
+                <div className="mb-3 flex items-start gap-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200">
+                  <Lock className="mt-0.5 size-4 shrink-0 text-amber-300" />
+                  <span>
+                    <strong>Etkinlik henüz başlamadı ({formatTrDateTime(event.scheduledAt)}).</strong> Arşivleme işlemi etkinlik saati geldiğinde otomatik olarak açılır.
+                  </span>
+                </div>
+              )}
+              <div className="rounded-xl border border-slate-500/35 bg-slate-500/10 px-4 py-3 text-xs text-silver">
+                Bu etkinlik <strong className="text-foreground">Puansız (0p)</strong> olarak açıldığı için Devam Takibine puan işlenmez ve grup puanlama onayı gerektirmez. Etkinlik tamamlandığında doğrudan{' '}
+                <strong className="text-gold">&quot;Tamamla &amp; Arşivle&quot;</strong> düğmesini kullanabilirsiniz.
+              </div>
+            </Panel>
+          )
+        }
+
         const nonEmptyRosters = event.rosters.filter((r) =>
           event.signups.some((s) => s.assignment === r.id && !s.isPug),
         )

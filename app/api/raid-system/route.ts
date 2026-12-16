@@ -9,8 +9,10 @@ import {
   canonicalizeSpecLabel,
   cloneDefaultRosterTemplates,
   cloneStarterLootItems,
+  defaultAllowBelow60ForRaid,
   defaultQuotaForRaid,
   deriveOutcomeFromFlags,
+  eventAllowsBelow60,
   formatTierLabel,
   formatTrDateTime,
   getActiveLootRoundState,
@@ -18,7 +20,10 @@ import {
   getRoundTierAwards,
   hasCharacterReceivedItem,
   isGuildMeetingEvent,
+  isNonLootEvent,
+  isPhase1CatalogRaid,
   isSignupPublished,
+  isSpecialGuildEvent,
   normalizePriorityTiers,
   normalizeRaidSystemStore,
   normalizeRosterSlotsForSize,
@@ -203,6 +208,7 @@ function computeAttendanceLeaderboard(
     .sort((a, b) => b.scheduledAt.localeCompare(a.scheduledAt))
 
   for (const ev of archivedEvents) {
+    if (ev.noPoints) continue
     for (const s of ev.signups) {
       if (s.isPug) continue
       if (s.attendanceOutcome === 'NONE') continue
@@ -524,7 +530,7 @@ export async function POST(request: Request) {
       if (action === 'signup') {
         const preRs = normalizeRaidSystemStore(preStore.raidSystem)
         const targetEv = preRs.events.find((e) => e.id === String(body.eventId || ''))
-        const bypassLevel60 = isGuildMeetingEvent(targetEv?.raidId)
+        const bypassLevel60 = eventAllowsBelow60(targetEv)
 
         if (!bypassLevel60) {
           if (effectiveLevel === null) {
@@ -830,6 +836,7 @@ export async function POST(request: Request) {
           const ev = rs.events.find((e) => e.id === eventId)
           if (!ev) throw new Error('EVENT_NOT_FOUND')
           if (ev.status === 'ARCHIVED') throw new Error('EVENT_ARCHIVED')
+          if (ev.noConfirm) throw new Error('CONFIRM_NOT_REQUIRED')
           const entry = ev.signups.find(
             (s) => s.username.toLowerCase() === session.username.toLowerCase(),
           )
@@ -888,15 +895,27 @@ export async function POST(request: Request) {
           const catalog =
             RAID_CATALOG.find((r) => r.id === raidId) ||
             SPECIAL_EVENT_CATALOG.find((r) => r.id === raidId)
-          const raidName = String(body.raidName || catalog?.name || raidId)
-          const size = (Number(body.size) === 40 ? 40 : Number(body.size) === 20 ? 20 : 10) as 10 | 20 | 40
+          if (raidId === 'custom-raid' && !(typeof body.raidName === 'string' && body.raidName.trim())) {
+            throw new Error('RAID_NAME_REQUIRED')
+          }
+          const raidName = String(
+            (typeof body.raidName === 'string' && body.raidName.trim()) || catalog?.name || raidId,
+          ).slice(0, 90)
+          const rawSize = body.size !== undefined ? Number(body.size) : catalog?.size ?? 10
+          const size = (rawSize === 40 ? 40 : rawSize === 20 ? 20 : 10) as 10 | 20 | 40
+          const allowBelow60 =
+            typeof body.allowBelow60 === 'boolean'
+              ? body.allowBelow60
+              : defaultAllowBelow60ForRaid(raidId)
+          const noPoints = Boolean(body.noPoints)
+          const noConfirm = Boolean(body.noConfirm)
           const scheduledAt = String(body.scheduledAt || '')
           if (!scheduledAt) throw new Error('DATE_REQUIRED')
 
           const schedMs = new Date(scheduledAt).getTime()
           if (!Number.isFinite(schedMs)) throw new Error('DATE_REQUIRED')
 
-          if (!isGuildMeetingEvent(raidId) && schedMs < new Date(PHASE1_RAID_UNLOCK_ISO).getTime()) {
+          if (isPhase1CatalogRaid(raidId) && schedMs < new Date(PHASE1_RAID_UNLOCK_ISO).getTime()) {
             throw new Error('RAID_NOT_UNLOCKED_YET')
           }
 
@@ -908,12 +927,24 @@ export async function POST(request: Request) {
           )
           const signupMs = new Date(signupDeadline).getTime()
           const confirmMs = new Date(confirmDeadline).getTime()
-          if (!Number.isFinite(signupMs) || !Number.isFinite(confirmMs)) {
-            throw new Error('INVALID_DATE_ORDER')
+          if (noConfirm) {
+            if (!Number.isFinite(signupMs) || !(signupMs < schedMs)) {
+              throw new Error('INVALID_DATE_ORDER')
+            }
+          } else {
+            if (!Number.isFinite(signupMs) || !Number.isFinite(confirmMs)) {
+              throw new Error('INVALID_DATE_ORDER')
+            }
+            if (!(signupMs < confirmMs && confirmMs < schedMs)) {
+              throw new Error('INVALID_DATE_ORDER')
+            }
           }
-          if (!(signupMs < confirmMs && confirmMs < schedMs)) {
-            throw new Error('INVALID_DATE_ORDER')
-          }
+          const finalConfirmMs = noConfirm
+            ? Math.min(
+                schedMs - 1000,
+                Math.max(signupMs + 1000, Number.isFinite(confirmMs) ? confirmMs : schedMs - 60_000),
+              )
+            : confirmMs
 
           const ev: RaidEvent = {
             id: `evt-${raidId}-${Date.now()}`,
@@ -921,9 +952,12 @@ export async function POST(request: Request) {
             raidId,
             raidName,
             size,
+            allowBelow60,
+            noPoints,
+            noConfirm,
             scheduledAt: new Date(schedMs).toISOString(),
             signupDeadline: new Date(signupMs).toISOString(),
-            confirmDeadline: new Date(confirmMs).toISOString(),
+            confirmDeadline: new Date(finalConfirmMs).toISOString(),
             status: 'SIGNUP_OPEN',
             notes: typeof body.notes === 'string' ? body.notes.trim() : '',
             rosters: isGuildMeetingEvent(raidId)
@@ -973,20 +1007,37 @@ export async function POST(request: Request) {
                 ? body.confirmDeadline.trim()
                 : ev.confirmDeadline
 
+            const nextNoPoints =
+              typeof body.noPoints === 'boolean' ? body.noPoints : Boolean(ev.noPoints)
+            const nextNoConfirm =
+              typeof body.noConfirm === 'boolean' ? body.noConfirm : Boolean(ev.noConfirm)
+
             const schedMs = new Date(nextScheduledIso).getTime()
             const signupMs = new Date(nextSignupIso).getTime()
             const confirmMs = new Date(nextConfirmIso).getTime()
 
             if (!Number.isFinite(schedMs)) throw new Error('DATE_REQUIRED')
-            if (!isGuildMeetingEvent(nextRaidId) && schedMs < new Date(PHASE1_RAID_UNLOCK_ISO).getTime()) {
+            if (isPhase1CatalogRaid(nextRaidId) && schedMs < new Date(PHASE1_RAID_UNLOCK_ISO).getTime()) {
               throw new Error('RAID_NOT_UNLOCKED_YET')
             }
-            if (!Number.isFinite(signupMs) || !Number.isFinite(confirmMs)) {
-              throw new Error('INVALID_DATE_ORDER')
+            if (nextNoConfirm) {
+              if (!Number.isFinite(signupMs) || !(signupMs < schedMs)) {
+                throw new Error('INVALID_DATE_ORDER')
+              }
+            } else {
+              if (!Number.isFinite(signupMs) || !Number.isFinite(confirmMs)) {
+                throw new Error('INVALID_DATE_ORDER')
+              }
+              if (!(signupMs < confirmMs && confirmMs < schedMs)) {
+                throw new Error('INVALID_DATE_ORDER')
+              }
             }
-            if (!(signupMs < confirmMs && confirmMs < schedMs)) {
-              throw new Error('INVALID_DATE_ORDER')
-            }
+            const finalConfirmMs = nextNoConfirm
+              ? Math.min(
+                  schedMs - 1000,
+                  Math.max(signupMs + 1000, Number.isFinite(confirmMs) ? confirmMs : schedMs - 60_000),
+                )
+              : confirmMs
 
             ev.raidId = nextRaidId
             if (typeof body.size === 'number' || typeof body.size === 'string') {
@@ -995,9 +1046,14 @@ export async function POST(request: Request) {
             } else if (catalog) {
               ev.size = catalog.size
             }
+            if (typeof body.allowBelow60 === 'boolean') {
+              ev.allowBelow60 = body.allowBelow60
+            }
+            ev.noPoints = nextNoPoints
+            ev.noConfirm = nextNoConfirm
             ev.scheduledAt = new Date(schedMs).toISOString()
             ev.signupDeadline = new Date(signupMs).toISOString()
-            ev.confirmDeadline = new Date(confirmMs).toISOString()
+            ev.confirmDeadline = new Date(finalConfirmMs).toISOString()
           }
           break
         }
@@ -1352,6 +1408,7 @@ export async function POST(request: Request) {
           const ev = rs.events.find((e) => e.id === eventId)
           if (!ev) throw new Error('EVENT_NOT_FOUND')
           if (ev.status === 'ARCHIVED') throw new Error('EVENT_ARCHIVED')
+          if (ev.noPoints) throw new Error('EVENT_NO_POINTS')
           if (new Date(ev.scheduledAt).getTime() > Date.now()) {
             throw new Error('EVENT_NOT_STARTED_YET')
           }
@@ -1464,36 +1521,42 @@ export async function POST(request: Request) {
             throw new Error('EVENT_NOT_STARTED_YET')
           }
 
-          // Require every non-empty planned roster (and non-empty bench) to be approved first (PUG guests excluded)
-          const nonEmptyRosters = ev.rosters.filter((r) =>
-            ev.signups.some((s) => s.assignment === r.id && !s.isPug),
-          )
-          const unscoredRosters = nonEmptyRosters.filter((r) => !r.scoredBy)
-          const hasBenchMembers = ev.signups.some((s) => s.assignment === 'BENCH' && !s.isPug)
-          const benchUnscored = hasBenchMembers && !ev.benchScoredBy
-          if (unscoredRosters.length > 0 || benchUnscored) {
-            throw new Error('ROSTERS_NOT_SCORED')
-          }
-
-          // Calculate final breakdown only for scored/excused guild members; PUGs always stay NONE / 0p
-          for (const s of ev.signups) {
-            if (s.isPug) {
-              s.attendanceOutcome = 'NONE'
+          if (ev.noPoints) {
+            for (const s of ev.signups) {
               s.pointsBreakdown = { signup: 0, confirm: 0, raid: 0, penalty: 0, total: 0 }
-              continue
             }
-            if (s.attendanceOutcome === 'NONE' && s.confirmStatus === 'DECLINED_EXCUSED') {
-              s.attendanceFlags = { excused: true }
-              s.attendanceOutcome = 'EXCUSED'
+          } else {
+            // Require every non-empty planned roster (and non-empty bench) to be approved first (PUG guests excluded)
+            const nonEmptyRosters = ev.rosters.filter((r) =>
+              ev.signups.some((s) => s.assignment === r.id && !s.isPug),
+            )
+            const unscoredRosters = nonEmptyRosters.filter((r) => !r.scoredBy)
+            const hasBenchMembers = ev.signups.some((s) => s.assignment === 'BENCH' && !s.isPug)
+            const benchUnscored = hasBenchMembers && !ev.benchScoredBy
+            if (unscoredRosters.length > 0 || benchUnscored) {
+              throw new Error('ROSTERS_NOT_SCORED')
             }
-            s.pointsBreakdown = calculateSignupPoints(s, ev.size, rs.settings.pointRules)
+
+            // Calculate final breakdown only for scored/excused guild members; PUGs always stay NONE / 0p
+            for (const s of ev.signups) {
+              if (s.isPug) {
+                s.attendanceOutcome = 'NONE'
+                s.pointsBreakdown = { signup: 0, confirm: 0, raid: 0, penalty: 0, total: 0 }
+                continue
+              }
+              if (s.attendanceOutcome === 'NONE' && s.confirmStatus === 'DECLINED_EXCUSED') {
+                s.attendanceFlags = { excused: true }
+                s.attendanceOutcome = 'EXCUSED'
+              }
+              s.pointsBreakdown = calculateSignupPoints(s, ev.size, rs.settings.pointRules)
+            }
           }
 
           ev.status = 'ARCHIVED'
           ev.archivedAt = nowIso
           ev.archivedBy = session.username
 
-          if (openNextWeek && !isGuildMeetingEvent(ev.raidId)) {
+          if (openNextWeek && !isSpecialGuildEvent(ev.raidId)) {
             const nextSched = new Date(new Date(ev.scheduledAt).getTime() + 7 * 86_400_000)
             const nextEvent: RaidEvent = {
               id: `evt-${ev.raidId}-${Date.now()}`,
@@ -1501,6 +1564,9 @@ export async function POST(request: Request) {
               raidId: ev.raidId,
               raidName: ev.raidName,
               size: ev.size,
+              allowBelow60: ev.allowBelow60,
+              noPoints: ev.noPoints,
+              noConfirm: ev.noConfirm,
               scheduledAt: nextSched.toISOString(),
               signupDeadline: new Date(nextSched.getTime() - 3 * 86_400_000).toISOString(),
               confirmDeadline: new Date(nextSched.getTime() - 1 * 86_400_000).toISOString(),
@@ -1522,6 +1588,7 @@ export async function POST(request: Request) {
           const ev = rs.events.find((e) => e.id === eventId)
           if (!ev) throw new Error('EVENT_NOT_FOUND')
           if (ev.status !== 'ARCHIVED') throw new Error('EVENT_NOT_ARCHIVED')
+          if (ev.noPoints) throw new Error('EVENT_NO_POINTS')
 
           const rawUpdates = Array.isArray(body.updates)
             ? (body.updates as {
@@ -1753,7 +1820,7 @@ export async function POST(request: Request) {
           if (awardInput.raidEventId) {
             const linkedEv = rs.events.find((e) => e.id === awardInput.raidEventId)
             if (linkedEv) {
-              if (isGuildMeetingEvent(linkedEv.raidId)) {
+              if (isNonLootEvent(linkedEv.raidId)) {
                 throw new Error('MEETING_CANNOT_AWARD_LOOT')
               }
               if (new Date(linkedEv.scheduledAt).getTime() > Date.now()) {
@@ -2067,6 +2134,8 @@ export async function POST(request: Request) {
       PUG_ALREADY_ADDED: ['Bu PUG oyuncu bu raid listesinde zaten ekli.', 400],
       SIGNUP_CLOSED: ['İmza süresi dolmuştur.', 400],
       CONFIRM_CLOSED: ['Konfirmasyon süresi dolmuştur.', 400],
+      CONFIRM_NOT_REQUIRED: ['Bu etkinlikte konfirmasyon imzası kapalıdır.', 400],
+      EVENT_NO_POINTS: ['Bu etkinlik puansız (0p) olarak açıldığı için puanlama yapılamaz.', 400],
       NOT_SIGNED_UP: ['Önce bu raide imza atmalısınız.', 400],
       CANNOT_WITHDRAW_PUBLISHED: ['Roster yayınlandıktan sonra geri çekme yerine mazeretli iptal kullanın.', 400],
       CHAR_REQUIRED: ['Karakter bilgisi zorunludur.', 400],

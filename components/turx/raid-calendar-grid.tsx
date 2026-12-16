@@ -10,7 +10,14 @@ import {
   RotateCcw,
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { isGuildMeetingEvent, type RaidEvent } from '@/lib/raid-loot-system'
+import {
+  isCustomRaidEvent,
+  isGuildMeetingEvent,
+  isPvpEvent,
+  isSpecialGuildEvent,
+  matchesCalendarFilter,
+  type RaidEvent,
+} from '@/lib/raid-loot-system'
 import { cn } from '@/lib/utils'
 
 const WEEKDAYS_MON_FIRST = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'] as const
@@ -97,6 +104,21 @@ function shortEventTitle(ev: RaidEvent): string {
       ? 'Toplantı'
       : name
   }
+  if (ev.raidId === 'guild-event') {
+    return name === 'Guild Etkinliği / Farm / Attunement' ? 'Etkinlik' : name
+  }
+  if (ev.raidId === 'pvp-bg') {
+    return name === 'PvP · Battleground (Premade)' ? 'BG Premade' : name
+  }
+  if (ev.raidId === 'pvp-world') {
+    return name === 'World PvP / Şehir Baskını' ? 'World PvP' : name
+  }
+  if (ev.raidId === 'pvp-event') {
+    return name === 'PvP Turnuva / Özel PvP' ? 'PvP' : name
+  }
+  if (ev.raidId === 'world-boss') {
+    return name === 'World Boss Raid' ? 'World Boss' : name
+  }
   if (ev.raidId === 'barrow') return name === 'Barrow Deeps' ? 'Barrow' : name
   if (ev.raidId === 'hyjal') return name === 'Hyjal Summit' ? 'Hyjal' : name
   if (ev.raidId === 'onyxia') return name === "Onyxia's Lair" ? 'Onyxia' : name
@@ -151,10 +173,7 @@ export function RaidCalendarGrid({
   }))
 
   const filteredEvents = useMemo(
-    () =>
-      raidTypeFilter === 'all'
-        ? events
-        : events.filter((e) => e.raidId === raidTypeFilter),
+    () => events.filter((e) => matchesCalendarFilter(e, raidTypeFilter)),
     [events, raidTypeFilter],
   )
 
@@ -282,10 +301,11 @@ export function RaidCalendarGrid({
 
   const FILTER_CHIPS = [
     { id: 'all', label: 'Tümü' },
-    { id: 'guild-meeting', label: 'Toplantı' },
     { id: 'barrow', label: 'Barrow 10m' },
     { id: 'hyjal', label: 'Hyjal 20m' },
     { id: 'onyxia', label: 'Onyxia 40m' },
+    { id: 'pvp', label: 'PvP' },
+    { id: 'other', label: 'Diğer / Etkinlik' },
   ]
 
   return (
@@ -597,9 +617,13 @@ export function RaidCalendarGrid({
                                         ? ev.status === 'ARCHIVED'
                                           ? 'Arşiv'
                                           : 'Geçti'
-                                        : isGuildMeetingEvent(ev.raidId)
-                                          ? 'Guild'
-                                          : `${ev.size}m`}
+                                        : isPvpEvent(ev.raidId)
+                                          ? 'PvP'
+                                          : isSpecialGuildEvent(ev.raidId)
+                                            ? 'Guild'
+                                            : isCustomRaidEvent(ev.raidId)
+                                              ? `${ev.size}m`
+                                              : `${ev.size}m`}
                                     </span>
                                   </span>
                                 </div>

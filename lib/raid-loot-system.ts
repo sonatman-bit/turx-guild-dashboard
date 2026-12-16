@@ -125,6 +125,9 @@ export type RaidEvent = {
   raidId: string
   raidName: string
   size: 10 | 20 | 40
+  allowBelow60?: boolean
+  noPoints?: boolean
+  noConfirm?: boolean
   scheduledAt: string
   signupDeadline: string
   confirmDeadline: string
@@ -701,22 +704,127 @@ export const RAID_CATALOG: {
   },
 ]
 
+export type SpecialEventCategory = 'pvp' | 'custom_raid' | 'guild'
+
 export const SPECIAL_EVENT_CATALOG: {
   id: string
   name: string
   size: 10 | 20 | 40
+  category: SpecialEventCategory
+  defaultAllowBelow60: boolean
   bosses: string[]
 }[] = [
+  {
+    id: 'pvp-bg',
+    name: 'PvP · Battleground (Premade)',
+    size: 10,
+    category: 'pvp',
+    defaultAllowBelow60: false,
+    bosses: [],
+  },
+  {
+    id: 'pvp-world',
+    name: 'World PvP / Şehir Baskını',
+    size: 40,
+    category: 'pvp',
+    defaultAllowBelow60: true,
+    bosses: [],
+  },
+  {
+    id: 'pvp-event',
+    name: 'PvP Turnuva / Özel PvP',
+    size: 20,
+    category: 'pvp',
+    defaultAllowBelow60: true,
+    bosses: [],
+  },
+  {
+    id: 'world-boss',
+    name: 'World Boss Raid',
+    size: 40,
+    category: 'custom_raid',
+    defaultAllowBelow60: false,
+    bosses: [],
+  },
+  {
+    id: 'custom-raid',
+    name: 'Diğer / Özel Raid',
+    size: 20,
+    category: 'custom_raid',
+    defaultAllowBelow60: false,
+    bosses: [],
+  },
   {
     id: 'guild-meeting',
     name: 'TURX Guild Toplantısı',
     size: 40,
+    category: 'guild',
+    defaultAllowBelow60: true,
+    bosses: [],
+  },
+  {
+    id: 'guild-event',
+    name: 'Guild Etkinliği / Farm / Attunement',
+    size: 20,
+    category: 'guild',
+    defaultAllowBelow60: true,
     bosses: [],
   },
 ]
 
 export function isGuildMeetingEvent(raidId?: string | null): boolean {
   return (raidId || '').trim().toLowerCase() === 'guild-meeting'
+}
+
+export function isPvpEvent(raidId?: string | null): boolean {
+  return (raidId || '').trim().toLowerCase().startsWith('pvp-')
+}
+
+export function isCustomRaidEvent(raidId?: string | null): boolean {
+  const clean = (raidId || '').trim().toLowerCase()
+  return clean === 'world-boss' || clean === 'custom-raid'
+}
+
+export function isSpecialGuildEvent(raidId?: string | null): boolean {
+  const clean = (raidId || '').trim().toLowerCase()
+  return clean === 'guild-meeting' || clean === 'guild-event'
+}
+
+export function isPhase1CatalogRaid(raidId?: string | null): boolean {
+  const clean = (raidId || '').trim().toLowerCase()
+  return RAID_CATALOG.some((r) => r.id === clean)
+}
+
+export function isNonLootEvent(raidId?: string | null): boolean {
+  return isSpecialGuildEvent(raidId) || isPvpEvent(raidId)
+}
+
+export function defaultAllowBelow60ForRaid(raidId?: string | null): boolean {
+  const clean = (raidId || '').trim().toLowerCase()
+  return Boolean(SPECIAL_EVENT_CATALOG.find((r) => r.id === clean)?.defaultAllowBelow60)
+}
+
+export function eventAllowsBelow60(
+  ev?: Pick<RaidEvent, 'raidId' | 'allowBelow60'> | null,
+): boolean {
+  if (!ev) return false
+  if (typeof ev.allowBelow60 === 'boolean') return ev.allowBelow60
+  return defaultAllowBelow60ForRaid(ev.raidId)
+}
+
+export function eventAwardsPoints(ev?: Pick<RaidEvent, 'noPoints'> | null): boolean {
+  return !ev?.noPoints
+}
+
+export function eventRequiresConfirm(ev?: Pick<RaidEvent, 'noConfirm'> | null): boolean {
+  return !ev?.noConfirm
+}
+
+export function matchesCalendarFilter(ev: Pick<RaidEvent, 'raidId'>, filterId: string): boolean {
+  if (!filterId || filterId === 'all') return true
+  if (filterId === 'pvp') return isPvpEvent(ev.raidId)
+  if (filterId === 'other') return isCustomRaidEvent(ev.raidId) || isSpecialGuildEvent(ev.raidId)
+  return ev.raidId === filterId
 }
 
 export const RAID_WEEK_MS = 7 * 86_400_000
@@ -739,12 +847,15 @@ export function isSameRaidResetWeek(isoA: string, isoB: string): boolean {
 
 /** Resolves a canonical raid lockout key so same-raid conflict checks ignore custom titles or dropdown mismatches. */
 export function resolveRaidLockoutKey(ev: Pick<RaidEvent, 'raidId' | 'raidName'>): string | null {
-  if (isGuildMeetingEvent(ev.raidId)) return null
+  if (isSpecialGuildEvent(ev.raidId) || isPvpEvent(ev.raidId)) return null
   const nameLower = (ev.raidName || '').trim().toLocaleLowerCase('tr-TR')
   if (nameLower.includes('barrow')) return 'barrow'
   if (nameLower.includes('hyjal')) return 'hyjal'
   if (nameLower.includes('onyxia')) return 'onyxia'
   const idLower = (ev.raidId || '').trim().toLowerCase()
+  if (isCustomRaidEvent(ev.raidId)) {
+    return nameLower ? `${idLower}:${nameLower}` : idLower
+  }
   return idLower || nameLower || null
 }
 

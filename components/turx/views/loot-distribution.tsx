@@ -41,7 +41,7 @@ import {
   getSpecColor,
   getSpecWowClass,
   hasCharacterReceivedItem,
-  isGuildMeetingEvent,
+  isNonLootEvent,
   RAID_CATALOG,
   WOW_ITEM_ICON_PRESETS,
   type LootItem,
@@ -179,7 +179,7 @@ export function LootDistributionView() {
   }, [guildMembers])
 
   const activeRaidEvents = useMemo(
-    () => (rs?.events || []).filter((e) => e.status !== 'ARCHIVED' && !isGuildMeetingEvent(e.raidId)),
+    () => (rs?.events || []).filter((e) => e.status !== 'ARCHIVED' && !isNonLootEvent(e.raidId)),
     [rs?.events],
   )
 

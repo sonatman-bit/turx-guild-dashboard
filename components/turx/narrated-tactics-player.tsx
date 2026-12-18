@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   BookOpen,
   Captions,
+  Check,
   ChevronDown,
   ChevronUp,
   ExternalLink,
@@ -22,6 +23,7 @@ import { Badge } from './ui'
 import { cn } from '@/lib/utils'
 import type {
   NarratedActorState,
+  NarratedCamera,
   NarratedGuideConfig,
   NarratedStep,
   NarratedTone,
@@ -80,6 +82,7 @@ const ZONE_STYLE: Record<NarratedTone, { fill: string; stroke: string; text: str
   blue: { fill: 'rgba(56, 189, 248, 0.16)', stroke: 'rgba(56, 189, 248, 0.88)', text: '#7dd3fc' },
   emerald: { fill: 'rgba(16, 185, 129, 0.15)', stroke: 'rgba(52, 211, 153, 0.85)', text: '#6ee7b7' },
   gold: { fill: 'rgba(245, 158, 11, 0.15)', stroke: 'rgba(251, 191, 36, 0.85)', text: '#fde68a' },
+  purple: { fill: 'rgba(168, 85, 247, 0.24)', stroke: 'rgba(192, 132, 252, 0.9)', text: '#e9d5ff' },
 }
 
 const CAST_BAR_TONE: Record<NarratedTone, string> = {
@@ -87,12 +90,30 @@ const CAST_BAR_TONE: Record<NarratedTone, string> = {
   blue: 'from-sky-500 to-cyan-400 border-sky-400/60',
   emerald: 'from-emerald-600 to-teal-400 border-emerald-400/60',
   gold: 'from-amber-600 to-yellow-400 border-amber-400/60',
+  purple: 'from-purple-600 to-fuchsia-400 border-purple-400/60',
+}
+
+const HEALTH_BAR_FILL: Record<NarratedTone, string> = {
+  danger: 'bg-gradient-to-r from-rose-600 to-rose-400',
+  blue: 'bg-gradient-to-r from-sky-600 to-cyan-400',
+  emerald: 'bg-gradient-to-r from-emerald-600 to-teal-400',
+  gold: 'bg-gradient-to-r from-amber-600 to-yellow-400',
+  purple: 'bg-gradient-to-r from-purple-600 to-fuchsia-400',
+}
+
+const ARROW_TONE: Record<'gold' | 'blue' | 'emerald' | 'danger' | 'white', string> = {
+  gold: '#fbbf24',
+  blue: '#38bdf8',
+  emerald: '#34d399',
+  danger: '#fb7185',
+  white: '#f8fafc',
 }
 
 interface InterpolatedFrame {
   activeStep: NarratedStep
   u: number
   fightTimeSec: number
+  camera: NarratedCamera
   actors: NarratedActorState[]
   actorMap: Record<string, NarratedActorState>
   zones: NarratedZone[]
@@ -122,9 +143,13 @@ function interpolateFrame(guide: NarratedGuideConfig, timeSec: number): Interpol
       ...base,
     }
   }
+  let baselineCamera: NarratedCamera = { x: 50, y: 50, zoom: 1 }
   for (let i = 0; i < stepIdx; i += 1) {
     const kfs = guide.steps[i].keyframes
     for (const kf of kfs) {
+      if (kf.camera) {
+        baselineCamera = kf.camera
+      }
       if (!kf.actors) continue
       for (const [id, patch] of Object.entries(kf.actors)) {
         if (baseline[id]) {
@@ -139,9 +164,38 @@ function interpolateFrame(guide: NarratedGuideConfig, timeSec: number): Interpol
   const actorMap: Record<string, NarratedActorState> = {}
   const sortedKfs = [...kfs].sort((a, b) => a.u - b.u)
 
+  // Interpolate camera across keyframes carrying baseline forward
+  const camKfs: Array<{ u: number; cam: NarratedCamera }> = [{ u: 0, cam: baselineCamera }]
+  for (const kf of sortedKfs) {
+    if (kf.camera) {
+      if (kf.u === 0) {
+        camKfs[0] = { u: 0, cam: kf.camera }
+      } else {
+        camKfs.push({ u: kf.u, cam: kf.camera })
+      }
+    }
+  }
+  let camPrev = camKfs[0]
+  let camNext = camKfs[camKfs.length - 1]
+  for (let k = 0; k < camKfs.length - 1; k += 1) {
+    if (u >= camKfs[k].u && u <= camKfs[k + 1].u) {
+      camPrev = camKfs[k]
+      camNext = camKfs[k + 1]
+      break
+    }
+  }
+  if (u >= camNext.u) camPrev = camNext
+  const camSpan = camNext.u - camPrev.u
+  const camT = camSpan > 0.0001 ? smoothstep((u - camPrev.u) / camSpan) : 0
+  const camera: NarratedCamera = {
+    x: lerp(camPrev.cam.x, camNext.cam.x, camT),
+    y: lerp(camPrev.cam.y, camNext.cam.y, camT),
+    zoom: clamp(lerp(camPrev.cam.zoom, camNext.cam.zoom, camT), 1, 2.2),
+  }
+
   for (const id of Object.keys(baseline)) {
-    const actorKfs: Array<{ u: number; state: NarratedActorState }> = [{ u: 0, state: { ...baseline[id] } }]
-    let rolling = { ...baseline[id] }
+    const actorKfs: Array<{ u: number; state: NarratedActorState }> = [{ u: 0, state: { ...baseline[id], stunned: false } }]
+    let rolling = { ...baseline[id], stunned: false }
     for (const kf of sortedKfs) {
       const patch = kf.actors?.[id]
       if (patch) {
@@ -177,8 +231,14 @@ function interpolateFrame(guide: NarratedGuideConfig, timeSec: number): Interpol
       opacity: lerp(prev.state.opacity ?? 1, next.state.opacity ?? 1, localT),
       facingDeg: lerpAngleDeg(prev.state.facingDeg ?? 0, next.state.facingDeg ?? 0, localT),
       visible: localT >= 0.99 ? next.state.visible : prev.state.visible || next.state.visible,
-      glowing: localT >= 0.15 && next.state.glowing ? next.state.glowing : prev.state.glowing,
+      glowing:
+        localT >= 0.85 && next.state.glowing !== undefined
+          ? next.state.glowing
+          : localT >= 0.15 && next.state.glowing
+            ? next.state.glowing
+            : prev.state.glowing,
       rooted: localT >= 0.85 ? next.state.rooted : prev.state.rooted,
+      stunned: localT >= 0.5 ? next.state.stunned : prev.state.stunned,
     }
   }
 
@@ -218,6 +278,7 @@ function interpolateFrame(guide: NarratedGuideConfig, timeSec: number): Interpol
     activeStep,
     u,
     fightTimeSec,
+    camera,
     actors: Object.values(actorMap),
     actorMap,
     zones,
@@ -473,14 +534,43 @@ export function NarratedTacticsPlayer({ guide, rosterCount, rosterLabel }: Narra
     )
   }, [frame.activeStep, currentSec])
 
-  // Active cast bar state
+  // Active cast bar state (single or multiple sequential castBars)
   const activeCast = useMemo(() => {
-    const cb = frame.activeStep.castBar
-    if (!cb || frame.u < cb.startU || frame.u > cb.endU) return null
+    const list = frame.activeStep.castBars?.length
+      ? frame.activeStep.castBars
+      : frame.activeStep.castBar
+        ? [frame.activeStep.castBar]
+        : []
+    const cb = list.find((item) => frame.u >= item.startU && frame.u <= item.endU)
+    if (!cb) return null
     const progress = clamp((frame.u - cb.startU) / Math.max(0.05, cb.endU - cb.startU), 0, 1)
     const remaining = Math.max(0, cb.durationSec * (1 - progress))
     return { ...cb, progress, remaining }
   }, [frame.activeStep, frame.u])
+
+  // Active contextual boss/ghost health bar (appears only during threshold steps)
+  const activeHealthBar = useMemo(() => {
+    const hb = frame.activeStep.healthBars?.find((item) => frame.u >= item.startU && frame.u <= item.endU)
+    if (!hb) return null
+    const t = clamp((frame.u - hb.startU) / Math.max(0.05, hb.endU - hb.startU), 0, 1)
+    const pct = clamp(Math.round(lerp(hb.startPct, hb.endPct, smoothstep(t))), 0, 100)
+    return { ...hb, pct }
+  }, [frame.activeStep, frame.u])
+
+  // Step title banner (fades cleanly at start of step before motion)
+  const activeBannerOpacity = useMemo(() => {
+    if (!frame.activeStep.stepBannerTitle || frame.u > 0.14) return 0
+    if (frame.u < 0.025) return clamp(frame.u / 0.025, 0, 1)
+    if (frame.u > 0.1) return clamp((0.14 - frame.u) / 0.04, 0, 1)
+    return 1
+  }, [frame.activeStep.stepBannerTitle, frame.u])
+
+  const vbW = 160 / frame.camera.zoom
+  const vbH = 90 / frame.camera.zoom
+  const vbX = clamp(frame.camera.x * 1.6 - vbW / 2, 0, Math.max(0, 160 - vbW))
+  const vbY = clamp(frame.camera.y * 0.9 - vbH / 2, 0, Math.max(0, 90 - vbH))
+  const dynamicViewBox = `${vbX.toFixed(2)} ${vbY.toFixed(2)} ${vbW.toFixed(2)} ${vbH.toFixed(2)}`
+  const tokenScale = guide.tokenScale ?? 0.88
 
   // Scrubber click seek
   const handleScrub = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -577,15 +667,8 @@ export function NarratedTacticsPlayer({ guide, rosterCount, rosterLabel }: Narra
                   : undefined
               }
             >
-            <img
-              src={guide.arenaImage}
-              alt={`${guide.bossName} 2D Taktik Arenası`}
-              className="h-full w-full object-cover opacity-95"
-            />
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#03070d]/25 via-transparent to-[#03070d]/20" />
-
-            {/* SVG 160x90 True-Circle Choreography Layer */}
-            <svg viewBox="0 0 160 90" className="pointer-events-none absolute inset-0 h-full w-full">
+            {/* SVG 160x90 Zoomable Unified Choreography Stage */}
+            <svg viewBox={dynamicViewBox} className="pointer-events-none block h-full w-full">
               <defs>
                 <filter id="narratedGlow" x="-40%" y="-40%" width="180%" height="180%">
                   <feGaussianBlur stdDeviation="1.1" result="blur" />
@@ -594,14 +677,46 @@ export function NarratedTacticsPlayer({ guide, rosterCount, rosterLabel }: Narra
                     <feMergeNode in="SourceGraphic" />
                   </feMerge>
                 </filter>
+                {(['gold', 'blue', 'emerald', 'danger', 'white'] as const).map((toneKey) => (
+                  <marker
+                    key={toneKey}
+                    id={`narrated-arrow-${toneKey}`}
+                    viewBox="0 0 10 10"
+                    refX="7.5"
+                    refY="5"
+                    markerWidth="4.2"
+                    markerHeight="4.2"
+                    orient="auto-start-reverse"
+                  >
+                    <path d="M 0 1.4 L 9.2 5 L 0 8.6 L 2.2 5 Z" fill={ARROW_TONE[toneKey]} />
+                  </marker>
+                ))}
               </defs>
 
-              {/* Dynamic Zones (Cones / Circles / Blast Rings) */}
+              <image
+                href={guide.arenaImage}
+                x="0"
+                y="0"
+                width="160"
+                height="90"
+                preserveAspectRatio="xMidYMid slice"
+              />
+
+              {/* Dynamic Zones (Isolated temporally via startU / endU when present) */}
               {frame.zones.map((z) => {
+                if (z.startU !== undefined && frame.u < z.startU) return null
+                if (z.endU !== undefined && frame.u > z.endU) return null
                 const cx = z.x * 1.6
                 const cy = z.y * 0.9
                 const st = ZONE_STYLE[z.tone]
-                const op = z.opacity ?? 1
+                let fade = 1
+                if (z.startU !== undefined && z.endU !== undefined) {
+                  fade =
+                    clamp((frame.u - z.startU) / 0.04, 0, 1) *
+                    clamp((z.endU - frame.u) / 0.04, 0, 1)
+                }
+                const op = (z.opacity ?? 1) * fade
+                if (op <= 0.01) return null
                 if (z.kind === 'cone') {
                   const len = z.length ?? 20
                   const d = buildConePath(cx, cy, len, z.angleDeg ?? 0, z.spreadDeg ?? 65)
@@ -611,7 +726,7 @@ export function NarratedTacticsPlayer({ guide, rosterCount, rosterLabel }: Narra
                         d={d}
                         fill={st.fill}
                         stroke={st.stroke}
-                        strokeWidth={0.42}
+                        strokeWidth={z.strokeWidth ?? 0.42}
                         strokeDasharray={z.dashed ? '1.6 1.1' : undefined}
                       />
                       {z.label && (
@@ -619,7 +734,7 @@ export function NarratedTacticsPlayer({ guide, rosterCount, rosterLabel }: Narra
                           x={cx + Math.cos(((z.angleDeg ?? 0) * Math.PI) / 180) * (len * 0.62)}
                           y={cy + Math.sin(((z.angleDeg ?? 0) * Math.PI) / 180) * (len * 0.62)}
                           fill={st.text}
-                          fontSize="2.2"
+                          fontSize="2.1"
                           fontWeight="700"
                           textAnchor="middle"
                           dominantBaseline="middle"
@@ -641,16 +756,17 @@ export function NarratedTacticsPlayer({ guide, rosterCount, rosterLabel }: Narra
                       cy={cy}
                       r={r}
                       fill={z.kind === 'ring' ? 'transparent' : st.fill}
+                      fillOpacity={z.fillOpacity ?? 1}
                       stroke={st.stroke}
-                      strokeWidth={z.kind === 'ring' ? 0.52 : 0.36}
+                      strokeWidth={z.strokeWidth ?? (z.kind === 'ring' ? 0.52 : 0.36)}
                       strokeDasharray={z.dashed ? '1.8 1.2' : undefined}
                     />
                     {z.label && (
                       <text
                         x={cx}
-                        y={cy - r - 1.3}
+                        y={cy - r - 1.2}
                         fill={st.text}
-                        fontSize="2.1"
+                        fontSize="2.0"
                         fontWeight="700"
                         textAnchor="middle"
                         stroke="#040b14"
@@ -658,6 +774,49 @@ export function NarratedTacticsPlayer({ guide, rosterCount, rosterLabel }: Narra
                         paintOrder="stroke"
                       >
                         {z.label}
+                      </text>
+                    )}
+                  </g>
+                )
+              })}
+
+              {/* Transient Directional Callout Arrows */}
+              {(frame.activeStep.arrows || []).map((arr, idx) => {
+                if (frame.u < arr.startU || frame.u > arr.endU) return null
+                const fade =
+                  clamp((frame.u - arr.startU) / 0.035, 0, 1) *
+                  clamp((arr.endU - frame.u) / 0.035, 0, 1)
+                if (fade <= 0.02) return null
+                const x1 = arr.fromX * 1.6
+                const y1 = arr.fromY * 0.9
+                const x2 = arr.toX * 1.6
+                const y2 = arr.toY * 0.9
+                const stroke = ARROW_TONE[arr.tone]
+                return (
+                  <g key={`arrow-${idx}`} opacity={fade}>
+                    <line
+                      x1={x1}
+                      y1={y1}
+                      x2={x2}
+                      y2={y2}
+                      stroke={stroke}
+                      strokeWidth={arr.strokeWidth ?? 0.58}
+                      strokeDasharray={arr.dashed !== false ? '1.7 0.95' : undefined}
+                      markerEnd={`url(#narrated-arrow-${arr.tone})`}
+                    />
+                    {arr.label && (
+                      <text
+                        x={(x1 + x2) / 2}
+                        y={(y1 + y2) / 2 - 1.7}
+                        fill={stroke}
+                        fontSize="2.05"
+                        fontWeight="800"
+                        textAnchor="middle"
+                        stroke="#040b14"
+                        strokeWidth="0.46"
+                        paintOrder="stroke"
+                      >
+                        {arr.label}
                       </text>
                     )}
                   </g>
@@ -863,13 +1022,41 @@ export function NarratedTacticsPlayer({ guide, rosterCount, rosterLabel }: Narra
                 }
 
                 if (a.role === 'add') {
+                  if (a.bossVariant === 'banshee') {
+                    return (
+                      <g key={a.id} transform={`translate(${cx.toFixed(2)}, ${cy.toFixed(2)}) scale(${sc.toFixed(3)})`} opacity={op}>
+                        <circle r={3.1} fill="rgba(56, 189, 248, 0.14)" stroke="#67e8f9" strokeWidth={0.34} strokeDasharray="1.2 0.7" />
+                        <path
+                          d="M -2.5 -1.1 Q -0.4 -1.9 1.3 -1.0 L 1.6 1.0 Q -0.4 1.9 -2.5 1.1 Q -1.5 0 -2.5 -1.1 Z"
+                          fill="#164e63"
+                          stroke="#67e8f9"
+                          strokeWidth={0.32}
+                        />
+                        <circle cx={0.85} cy={0} r={0.85} fill="#cffafe" stroke="#22d3ee" strokeWidth={0.28} />
+                        {a.label && (
+                          <text
+                            y={4.7}
+                            fill="#bae6fd"
+                            fontSize="1.85"
+                            fontWeight="800"
+                            textAnchor="middle"
+                            stroke="#040b14"
+                            strokeWidth="0.38"
+                            paintOrder="stroke"
+                          >
+                            {a.label}
+                          </text>
+                        )}
+                      </g>
+                    )
+                  }
                   return (
                     <g key={a.id} transform={`translate(${cx.toFixed(2)}, ${cy.toFixed(2)}) scale(${sc.toFixed(3)})`} opacity={op}>
-                      <circle r={1.9} fill="#1a2e1a" stroke="#a3e635" strokeWidth={0.42} />
-                      <circle r={0.7} fill="#bef264" />
+                      <circle r={1.85} fill="#1a2e1a" stroke="#a3e635" strokeWidth={0.4} />
+                      <circle r={0.68} fill="#bef264" />
                       {a.label && (
                         <text
-                          y={3.8}
+                          y={3.7}
                           fill="#d9f99d"
                           fontSize="1.75"
                           fontWeight="700"
@@ -895,22 +1082,53 @@ export function NarratedTacticsPlayer({ guide, rosterCount, rosterLabel }: Narra
                       ? { fill: '#047857', stroke: '#6ee7b7' }
                       : { fill: '#6d28d9', stroke: '#c4b5fd' }
 
-                const r = isTank ? 2.15 : 1.75
+                const r = (isTank ? 1.85 : 1.48) * tokenScale
 
                 return (
                   <g key={a.id} transform={`translate(${cx.toFixed(2)}, ${cy.toFixed(2)}) scale(${sc.toFixed(3)})`} opacity={op}>
-                    {/* Electric Blue Heaven's Wrath Glow */}
+                    {/* Status & Mechanic Glow Halos */}
                     {a.glowing === 'blue' && (
                       <circle
-                        r={r + 1.2}
+                        r={r + 1.05}
                         fill="rgba(56, 189, 248, 0.28)"
                         stroke="#38bdf8"
-                        strokeWidth={0.5}
+                        strokeWidth={0.44}
                         filter="url(#narratedGlow)"
                       />
                     )}
                     {a.glowing === 'gold' && (
-                      <circle r={r + 1.1} fill="rgba(251, 191, 36, 0.28)" stroke="#fbbf24" strokeWidth={0.45} />
+                      <circle r={r + 0.95} fill="rgba(251, 191, 36, 0.28)" stroke="#fbbf24" strokeWidth={0.42} />
+                    )}
+                    {a.glowing === 'crimson' && (
+                      <circle r={r + 1.0} fill="rgba(244, 63, 94, 0.3)" stroke="#fb7185" strokeWidth={0.46} />
+                    )}
+                    {a.glowing === 'emerald' && (
+                      <circle r={r + 0.95} fill="rgba(16, 185, 129, 0.28)" stroke="#34d399" strokeWidth={0.44} />
+                    )}
+
+                    {/* Stun Halo */}
+                    {a.stunned && (
+                      <>
+                        <circle
+                          r={r + 0.85}
+                          fill="none"
+                          stroke="#fbbf24"
+                          strokeWidth={0.42}
+                          strokeDasharray="0.75 0.5"
+                        />
+                        <text
+                          y={r + 2.1}
+                          fill="#fde68a"
+                          fontSize="1.35"
+                          fontWeight="800"
+                          textAnchor="middle"
+                          stroke="#040b14"
+                          strokeWidth="0.32"
+                          paintOrder="stroke"
+                        >
+                          Stun
+                        </text>
+                      </>
                     )}
 
                     {/* Spiky Green Entangling Roots Ring */}
@@ -919,14 +1137,14 @@ export function NarratedTacticsPlayer({ guide, rosterCount, rosterLabel }: Narra
                         r={r + 0.85}
                         fill="none"
                         stroke="#4ade80"
-                        strokeWidth={0.55}
+                        strokeWidth={0.5}
                         strokeDasharray="0.9 0.55"
                       />
                     )}
 
                     {/* Role Token */}
                     {isTank ? (
-                      <g>
+                      <g transform={`scale(${tokenScale.toFixed(3)})`}>
                         <path
                           d="M 0 -2.15 L 1.75 -1.35 L 1.6 0.35 C 1.45 1.38 0.65 1.98 0 2.28 C -0.65 1.98 -1.45 1.38 -1.6 0.35 L -1.75 -1.35 Z"
                           fill={a.glowing === 'blue' ? '#0284c7' : roleColor.fill}
@@ -946,16 +1164,29 @@ export function NarratedTacticsPlayer({ guide, rosterCount, rosterLabel }: Narra
                           r={r}
                           fill={a.glowing === 'blue' ? '#0284c7' : roleColor.fill}
                           stroke={a.glowing === 'blue' ? '#bae6fd' : roleColor.stroke}
-                          strokeWidth={0.42}
+                          strokeWidth={0.38}
                         />
                         {a.role === 'healer' && (
-                          <path d="M -0.85 0 L 0.85 0 M 0 -0.85 L 0 0.85" stroke="#ecfdf5" strokeWidth={0.45} strokeLinecap="round" />
+                          <path
+                            d={`M ${(-0.75 * tokenScale).toFixed(2)} 0 L ${(0.75 * tokenScale).toFixed(2)} 0 M 0 ${(-0.75 * tokenScale).toFixed(2)} L 0 ${(0.75 * tokenScale).toFixed(2)}`}
+                            stroke="#ecfdf5"
+                            strokeWidth={0.42 * tokenScale}
+                            strokeLinecap="round"
+                          />
                         )}
                         {a.role === 'melee' && (
-                          <path d="M -0.65 0.65 L 0.65 -0.65 M -0.25 0.25 L 0.25 0.7" stroke="#fef2f2" strokeWidth={0.4} strokeLinecap="round" />
+                          <path
+                            d={`M ${(-0.6 * tokenScale).toFixed(2)} ${(0.6 * tokenScale).toFixed(2)} L ${(0.6 * tokenScale).toFixed(2)} ${(-0.6 * tokenScale).toFixed(2)} M ${(-0.22 * tokenScale).toFixed(2)} ${(0.22 * tokenScale).toFixed(2)} L ${(0.22 * tokenScale).toFixed(2)} ${(0.65 * tokenScale).toFixed(2)}`}
+                            stroke="#fef2f2"
+                            strokeWidth={0.38 * tokenScale}
+                            strokeLinecap="round"
+                          />
                         )}
                         {a.role === 'ranged' && (
-                          <polygon points="0,-0.8 0.7,0 0,0.8 -0.7,0" fill="#f5f3ff" />
+                          <polygon
+                            points={`0,${(-0.72 * tokenScale).toFixed(2)} ${(0.64 * tokenScale).toFixed(2)},0 0,${(0.72 * tokenScale).toFixed(2)} ${(-0.64 * tokenScale).toFixed(2)},0`}
+                            fill="#f5f3ff"
+                          />
                         )}
                       </>
                     )}
@@ -976,7 +1207,9 @@ export function NarratedTacticsPlayer({ guide, rosterCount, rosterLabel }: Narra
                       ? '#38bdf8'
                       : p.tone === 'gold'
                         ? '#fbbf24'
-                        : '#34d399'
+                        : p.tone === 'purple'
+                          ? '#d8b4fe'
+                          : '#34d399'
                 return (
                   <text
                     key={`pop-${idx}`}
@@ -984,7 +1217,7 @@ export function NarratedTacticsPlayer({ guide, rosterCount, rosterLabel }: Narra
                     y={py}
                     fill={color}
                     opacity={1 - pt * 0.45}
-                    fontSize="2.7"
+                    fontSize="2.55"
                     fontWeight="900"
                     textAnchor="middle"
                     stroke="#02060c"
@@ -996,6 +1229,89 @@ export function NarratedTacticsPlayer({ guide, rosterCount, rosterLabel }: Narra
                 )
               })}
             </svg>
+
+            {/* CONTEXTUAL TOP-LEFT BOSS/GHOST HEALTH BAR */}
+            {hasStarted && activeHealthBar && (
+              <div className="pointer-events-none absolute top-1.5 left-1.5 z-10 w-44 rounded-md border border-border/80 bg-[#040c16]/85 p-1.5 backdrop-blur-sm sm:w-52">
+                <div className="mb-1 flex items-center justify-between text-[10px] font-bold text-foreground">
+                  <span className="truncate">{activeHealthBar.title}</span>
+                  <span className="ml-2 font-mono text-amber-300">%{activeHealthBar.pct}</span>
+                </div>
+                <div className="relative h-2 w-full overflow-hidden rounded-full bg-slate-900">
+                  <div
+                    className={cn('h-full rounded-full transition-none', HEALTH_BAR_FILL[activeHealthBar.tone])}
+                    style={{ width: `${activeHealthBar.pct}%` }}
+                  />
+                  {activeHealthBar.thresholdPct !== undefined && (
+                    <div
+                      className="absolute inset-y-0 w-0.5 bg-amber-300 shadow-[0_0_6px_rgba(251,191,36,0.9)]"
+                      style={{ left: `${activeHealthBar.thresholdPct}%` }}
+                    />
+                  )}
+                </div>
+                {activeHealthBar.thresholdLabel && (
+                  <div className="mt-0.5 flex justify-between text-[9px] font-semibold text-amber-300/90">
+                    <span>0%</span>
+                    <span>{activeHealthBar.thresholdLabel}</span>
+                    <span>100%</span>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* BRIEF STEP BANNER TITLE (fades out cleanly before animation starts) */}
+            {hasStarted && activeBannerOpacity > 0.02 && frame.activeStep.stepBannerTitle && (
+              <div
+                className="pointer-events-none absolute inset-x-0 top-3 z-10 flex justify-center"
+                style={{ opacity: activeBannerOpacity }}
+              >
+                <div className="rounded-lg border border-gold/40 bg-[#040b15]/80 px-4 py-1 text-center shadow-lg backdrop-blur-sm">
+                  <span className="font-display text-sm font-bold tracking-wide text-gold sm:text-base">
+                    {frame.activeStep.stepBannerTitle}
+                  </span>
+                </div>
+              </div>
+            )}
+
+            {/* FIGHT SUMMARY OVERLAY CHECKLIST */}
+            {hasStarted && frame.activeStep.summaryItems && frame.activeStep.summaryItems.length > 0 && (
+              <div className="pointer-events-none absolute inset-0 z-20 flex flex-col justify-center bg-[#040911]/92 px-5 py-4 backdrop-blur-[2px] sm:px-8">
+                <div className="mb-2.5 flex items-center justify-between border-b border-border/70 pb-1.5">
+                  <span className="font-display text-sm font-bold text-gold sm:text-base">
+                    Savaş Özeti — {guide.bossName}
+                  </span>
+                  <span className="text-[10px] font-semibold text-emerald-300">Kazanma Kuralları</span>
+                </div>
+                <div className="space-y-1.5 sm:space-y-2">
+                  {frame.activeStep.summaryItems.map((item, idx) => {
+                    const revealed = frame.u >= item.revealU
+                    return (
+                      <div
+                        key={idx}
+                        className={cn(
+                          'flex items-center gap-2.5 rounded-lg border px-2.5 py-1.5 transition-all duration-300',
+                          revealed
+                            ? 'translate-x-0 border-emerald-500/35 bg-emerald-950/35 opacity-100'
+                            : 'translate-x-2 border-transparent bg-transparent opacity-15',
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            'flex size-5 shrink-0 items-center justify-center rounded border text-white',
+                            revealed
+                              ? 'border-emerald-400 bg-emerald-500 text-slate-950'
+                              : 'border-slate-700 bg-slate-900',
+                          )}
+                        >
+                          <Check className="size-3.5 stroke-[3]" />
+                        </span>
+                        <span className="text-xs font-semibold text-foreground sm:text-sm">{item.text}</span>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
 
             {/* COMPACT CORNER HUD: Fight Time & Slim Cast Bar */}
             <div className="pointer-events-none absolute top-1.5 right-1.5 flex flex-col items-end gap-1">

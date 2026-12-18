@@ -931,7 +931,7 @@ export const HYJAL_BOSS_GUIDES: RaidBossGuide[] = [
     abilitiesIntro:
       'Gharalis’in göl kenarı mekanikleri ve <%10 Kathris bitirişi:',
     mapPin: { x: 31, y: 20 },
-    arenaImage: '/images/raids/hyjal-summit/boss-gharalis.svg?v=2',
+    arenaImage: '/images/raids/hyjal-summit/boss-gharalis.svg?v=3',
     arenaLegend: 'Kıyı Boyunca Tankla · Miasma Suda Yıka → Scream Öncesi Çık · <%10 Ortada Kathris’i %40’a İndir!',
     abilities: [
       {

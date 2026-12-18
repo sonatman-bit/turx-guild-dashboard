@@ -5,8 +5,8 @@ import {
   HYJAL_SYLVESTRIS_NARRATED_GUIDE,
   HYJAL_TIMELOST_BATTALION_NARRATED_GUIDE,
 } from './hyjal-wing1-labyrinth'
+import { HYJAL_GHARALIS_NARRATED_GUIDE } from './hyjal-gharalis'
 import {
-  HYJAL_GHARALIS_NARRATED_GUIDE,
   HYJAL_GLOOMLURKER_NARRATED_GUIDE,
   HYJAL_KATHRIS_NARRATED_GUIDE,
 } from './hyjal-wing2-undergrove'

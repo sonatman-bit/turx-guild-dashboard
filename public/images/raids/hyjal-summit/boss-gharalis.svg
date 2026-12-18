@@ -1,80 +1,126 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900">
   <defs>
-    <!-- Surrounding Deep Teal/Cyan Water Moat -->
-    <radialGradient id="waterMoat" cx="50%" cy="50%" r="65%">
-      <stop offset="0%" stop-color="#0d5b68" />
-      <stop offset="58%" stop-color="#0b4652" />
-      <stop offset="85%" stop-color="#082e38" />
-      <stop offset="100%" stop-color="#051820" />
+    <!-- Abyssal Cave Backdrop -->
+    <radialGradient id="abyssBg" cx="50%" cy="50%" r="60%">
+      <stop offset="55%" stop-color="#0a2430" />
+      <stop offset="82%" stop-color="#07161e" />
+      <stop offset="100%" stop-color="#040b10" />
     </radialGradient>
-    <!-- Sunken Terraced Mossy Island -->
+
+    <!-- Cool Teal-Blue Circular Water Moat -->
+    <radialGradient id="waterMoat" cx="50%" cy="50%" r="50%">
+      <stop offset="68%" stop-color="#196678" />
+      <stop offset="88%" stop-color="#145666" />
+      <stop offset="97%" stop-color="#0d3d4a" />
+      <stop offset="100%" stop-color="#07222b" />
+    </radialGradient>
+
+    <!-- Lush Mossy-Green Island Surface -->
     <radialGradient id="islandMoss" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#485a31" />
-      <stop offset="68%" stop-color="#364623" />
-      <stop offset="94%" stop-color="#28351a" />
-      <stop offset="100%" stop-color="#53564b" />
+      <stop offset="0%" stop-color="#5a7132" />
+      <stop offset="55%" stop-color="#4b6129" />
+      <stop offset="88%" stop-color="#3c4f21" />
+      <stop offset="100%" stop-color="#32411c" />
     </radialGradient>
-    <radialGradient id="steamNode" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#cffafe" stop-opacity="0.78" />
-      <stop offset="50%" stop-color="#67e8f9" stop-opacity="0.32" />
-      <stop offset="100%" stop-color="#0d5b68" stop-opacity="0" />
+
+    <!-- Cut Stone Curb & Center Ring -->
+    <radialGradient id="stoneSurface" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#9ca398" />
+      <stop offset="100%" stop-color="#767d73" />
+    </radialGradient>
+
+    <!-- Steam / Geyser Glow -->
+    <radialGradient id="geyserFoam" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#e2f6fa" stop-opacity="0.9" />
+      <stop offset="55%" stop-color="#9de3f0" stop-opacity="0.45" />
+      <stop offset="100%" stop-color="#196678" stop-opacity="0" />
     </radialGradient>
   </defs>
 
-  <!-- Outer Cave Water Ring (360° around island) -->
-  <rect width="1600" height="900" fill="url(#waterMoat)" />
+  <!-- Deep Cave Void Surround -->
+  <rect width="1600" height="900" fill="url(#abyssBg)" />
 
-  <!-- Subtle Water Ripples & Shore Depth Ring -->
-  <circle cx="800" cy="450" r="395" fill="none" stroke="#22d3ee" stroke-width="2.5" stroke-dasharray="18 14" opacity="0.28" />
-  <circle cx="800" cy="450" r="345" fill="none" stroke="#67e8f9" stroke-width="5" opacity="0.34" />
+  <!-- Circular Water Moat (Full-Frame WoWF Guides Proportions) -->
+  <circle cx="800" cy="450" r="430" fill="url(#waterMoat)" stroke="#0d3945" stroke-width="6" />
+  <circle cx="800" cy="450" r="392" fill="none" stroke="#38bdf8" stroke-width="2" opacity="0.22" stroke-dasharray="20 14" />
+  <circle cx="800" cy="450" r="365" fill="none" stroke="#67e8f9" stroke-width="3" opacity="0.28" />
 
-  <!-- Pale Circular Steam / Geyser Nodes in Water (WNW ~10:00 and S ~6:00) -->
-  <circle cx="385" cy="305" r="54" fill="url(#steamNode)" />
-  <circle cx="385" cy="305" r="18" fill="#e0f2fe" opacity="0.6" />
-  <circle cx="805" cy="825" r="58" fill="url(#steamNode)" />
-  <circle cx="805" cy="825" r="20" fill="#e0f2fe" opacity="0.6" />
-
-  <!-- Rocky Gray Shoreline Ledge -->
-  <circle cx="800" cy="450" r="326" fill="#5e6158" stroke="#2e342f" stroke-width="5" />
-  <!-- Terraced Mossy Clearing -->
-  <circle cx="800" cy="450" r="302" fill="url(#islandMoss)" stroke="#3e4b2a" stroke-width="3" />
-  <!-- Subtle Concentric Inner Mound Contours -->
-  <circle cx="800" cy="450" r="205" fill="none" stroke="#536837" stroke-width="2.5" opacity="0.55" />
-  <circle cx="800" cy="450" r="115" fill="#4f6335" opacity="0.35" stroke="#647c44" stroke-width="2" />
-
-  <!-- 4 Broken Mossy Stone Pillars around Outer Island Ring (NW, SW, SE, NE) -->
-  <g fill="#8c8a7e" stroke="#3c3c34" stroke-width="2.5">
-    <circle cx="565" cy="240" r="22" />
-    <circle cx="565" cy="240" r="12" fill="#a8a597" />
-    <circle cx="560" cy="655" r="22" />
-    <circle cx="560" cy="655" r="12" fill="#a8a597" />
-    <circle cx="1040" cy="650" r="22" />
-    <circle cx="1040" cy="650" r="12" fill="#a8a597" />
-    <circle cx="1038" cy="245" r="22" />
-    <circle cx="1038" cy="245" r="12" fill="#a8a597" />
+  <!-- 4 Pale-Stone Geyser Basins in Water Moat (W/WNW, S, E, N) -->
+  <!-- WNW Geyser (~9:30) -->
+  <g transform="translate(335 360)">
+    <ellipse cx="0" cy="0" rx="34" ry="28" fill="#5e6552" stroke="#2c3328" stroke-width="3" />
+    <ellipse cx="0" cy="0" rx="22" ry="18" fill="url(#geyserFoam)" />
+    <ellipse cx="0" cy="0" rx="14" ry="11" fill="#dbeafe" opacity="0.72" />
+  </g>
+  <!-- S Geyser (~6:00) -->
+  <g transform="translate(780 862)">
+    <ellipse cx="0" cy="0" rx="34" ry="26" fill="#5e6552" stroke="#2c3328" stroke-width="3" />
+    <ellipse cx="0" cy="0" rx="22" ry="17" fill="url(#geyserFoam)" />
+    <ellipse cx="0" cy="0" rx="13" ry="10" fill="#dbeafe" opacity="0.72" />
+  </g>
+  <!-- E Geyser (~3:00) -->
+  <g transform="translate(1255 480)">
+    <ellipse cx="0" cy="0" rx="34" ry="28" fill="#5e6552" stroke="#2c3328" stroke-width="3" />
+    <ellipse cx="0" cy="0" rx="22" ry="18" fill="url(#geyserFoam)" />
+    <ellipse cx="0" cy="0" rx="14" ry="11" fill="#dbeafe" opacity="0.72" />
+  </g>
+  <!-- N Geyser (~12:30) -->
+  <g transform="translate(860 42)">
+    <ellipse cx="0" cy="0" rx="30" ry="22" fill="#5e6552" stroke="#2c3328" stroke-width="3" />
+    <ellipse cx="0" cy="0" rx="18" ry="13" fill="url(#geyserFoam)" />
+    <ellipse cx="0" cy="0" rx="11" ry="8" fill="#dbeafe" opacity="0.68" />
   </g>
 
-  <!-- Ruined Stone Archway / Lintel NE (~1:30-2:00) -->
-  <g transform="translate(1075 210) rotate(38)">
-    <rect x="-48" y="-15" width="96" height="30" rx="4" fill="#928e81" stroke="#3e3d35" stroke-width="2.5" />
-    <rect x="-34" y="-8" width="68" height="16" fill="#aea99a" opacity="0.65" />
+  <!-- Crisp Cut-Stone Outer Shoreline Curb (r=356) -->
+  <circle cx="800" cy="450" r="356" fill="#8b9288" stroke="#363e37" stroke-width="4.5" />
+  <circle cx="800" cy="450" r="349" fill="none" stroke="#b3b9af" stroke-width="2" stroke-dasharray="28 6" opacity="0.55" />
+
+  <!-- Lush Mossy-Green Island Interior (r=342) -->
+  <circle cx="800" cy="450" r="342" fill="url(#islandMoss)" stroke="#48592d" stroke-width="3" />
+
+  <!-- Subtle Natural Grass & Stone Texture Variations (No Text / No Clutter Circles) -->
+  <g opacity="0.28">
+    <ellipse cx="645" cy="340" rx="75" ry="52" fill="#6d863d" />
+    <ellipse cx="945" cy="390" rx="85" ry="60" fill="#647c36" />
+    <ellipse cx="705" cy="605" rx="90" ry="55" fill="#688039" />
+    <ellipse cx="930" cy="595" rx="68" ry="48" fill="#32421c" />
+    <ellipse cx="565" cy="465" rx="52" ry="70" fill="#6b7f40" />
   </g>
 
-  <!-- Outer Cave Rock Corners -->
-  <g fill="#10181b" opacity="0.88">
-    <ellipse cx="95" cy="95" rx="185" ry="135" />
-    <ellipse cx="1510" cy="95" rx="185" ry="135" />
-    <ellipse cx="95" cy="810" rx="185" ry="135" />
-    <ellipse cx="1510" cy="810" rx="185" ry="135" />
+  <!-- Recessed Broken Circular Middle Stone Ring (for <10% Kathris) -->
+  <g fill="none" stroke-linecap="butt">
+    <circle cx="800" cy="450" r="122" stroke="#475534" stroke-width="24" opacity="0.35" />
+    <!-- Top-West Curved Stone Arc -->
+    <path d="M 702 375 A 122 122 0 0 1 838 334" stroke="url(#stoneSurface)" stroke-width="20" opacity="0.88" />
+    <path d="M 702 375 A 122 122 0 0 1 838 334" stroke="#4c5349" stroke-width="22" stroke-dasharray="2 34" opacity="0.6" />
+    <!-- East-South Curved Stone Arc -->
+    <path d="M 906 392 A 122 122 0 0 1 785 570" stroke="url(#stoneSurface)" stroke-width="20" opacity="0.88" />
+    <path d="M 906 392 A 122 122 0 0 1 785 570" stroke="#4c5349" stroke-width="22" stroke-dasharray="2 34" opacity="0.6" />
+    <!-- Faint Inner Rim Shadow -->
+    <circle cx="800" cy="450" r="102" stroke="#2d3a1c" stroke-width="2.5" stroke-dasharray="14 10" opacity="0.45" />
   </g>
 
-  <!-- Water & Middle Callout Labels -->
-  <g font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="700" text-anchor="middle">
-    <text x="392" y="455" fill="#67e8f9" opacity="0.85" stroke="#051820" stroke-width="4" paint-order="stroke">
-      Su Kıyısı (Miasma Yıka)
-    </text>
-    <text x="800" y="454" fill="#fde68a" opacity="0.6" stroke="#182010" stroke-width="3.5" paint-order="stroke">
-      Orta Alan (&lt;%10 Kathris)
-    </text>
+  <!-- 4 Mossy Stone Pillars around Mid-Island (NW, SW, SE, E) -->
+  <g stroke="#2c3424" stroke-width="3">
+    <!-- NW Pillar -->
+    <circle cx="610" cy="265" r="22" fill="#4f5b35" />
+    <circle cx="610" cy="265" r="13" fill="#6b7748" />
+    <!-- SW Pillar -->
+    <circle cx="605" cy="650" r="22" fill="#4f5b35" />
+    <circle cx="605" cy="650" r="13" fill="#6b7748" />
+    <!-- SE Pillar -->
+    <circle cx="1005" cy="645" r="22" fill="#4f5b35" />
+    <circle cx="1005" cy="645" r="13" fill="#6b7748" />
+    <!-- E Pillar -->
+    <circle cx="1045" cy="395" r="21" fill="#4f5b35" />
+    <circle cx="1045" cy="395" r="12" fill="#6b7748" />
+  </g>
+
+  <!-- Towering Mossy Stone Archway / Lintel at NE (1015, 215) -->
+  <g transform="translate(1015 215) rotate(36)" stroke="#293121" stroke-width="3">
+    <circle cx="-48" cy="0" r="18" fill="#4b5632" />
+    <circle cx="48" cy="0" r="18" fill="#4b5632" />
+    <rect x="-56" y="-13" width="112" height="26" rx="5" fill="#5e6b3f" />
+    <rect x="-42" y="-7" width="84" height="14" rx="3" fill="#778452" opacity="0.7" />
   </g>
 </svg>

@@ -1,6 +1,6 @@
 export type NarratedActorRole = 'boss' | 'mt' | 'ot' | 'melee' | 'healer' | 'ranged' | 'add'
 
-export type NarratedTone = 'danger' | 'blue' | 'emerald' | 'gold'
+export type NarratedTone = 'danger' | 'blue' | 'emerald' | 'gold' | 'purple'
 
 export type NarratedBossVariant =
   | 'keeper-stag'
@@ -33,6 +33,7 @@ export interface NarratedActorState {
   facingDeg?: number
   glowing?: 'blue' | 'emerald' | 'crimson' | 'gold' | null
   rooted?: boolean
+  stunned?: boolean
 }
 
 export interface NarratedZone {
@@ -49,6 +50,46 @@ export interface NarratedZone {
   label?: string
   dashed?: boolean
   opacity?: number
+  startU?: number
+  endU?: number
+  strokeWidth?: number
+  fillOpacity?: number
+}
+
+export interface NarratedArrow {
+  fromX: number
+  fromY: number
+  toX: number
+  toY: number
+  tone: 'gold' | 'blue' | 'emerald' | 'danger' | 'white'
+  dashed?: boolean
+  strokeWidth?: number
+  label?: string
+  startU: number
+  endU: number
+}
+
+export interface NarratedCamera {
+  x: number
+  y: number
+  zoom: number
+}
+
+export interface NarratedHealthBar {
+  title: string
+  startPct: number
+  endPct: number
+  thresholdPct?: number
+  thresholdLabel?: string
+  tone: NarratedTone
+  startU: number
+  endU: number
+}
+
+export interface NarratedSummaryItem {
+  text: string
+  revealU: number
+  tone?: NarratedTone
 }
 
 export interface NarratedBeam {
@@ -90,6 +131,7 @@ export interface NarratedCaption {
 export interface NarratedKeyframe {
   /** Normalized progress within step [0..1] */
   u: number
+  camera?: NarratedCamera
   actors?: Record<string, Partial<NarratedActorState>>
   zones?: NarratedZone[]
 }
@@ -107,8 +149,13 @@ export interface NarratedStep {
   transcript: string
   captions: NarratedCaption[]
   castBar?: NarratedCastBar
+  castBars?: NarratedCastBar[]
   dispelBeams?: NarratedBeam[]
+  arrows?: NarratedArrow[]
   popups?: NarratedPopup[]
+  healthBars?: NarratedHealthBar[]
+  summaryItems?: NarratedSummaryItem[]
+  stepBannerTitle?: string
   keyframes: NarratedKeyframe[]
 }
 
@@ -121,6 +168,7 @@ export interface NarratedGuideConfig {
   audioUrl: string
   totalDurationSec: number
   externalWowfUrl?: string
+  tokenScale?: number
   baseActors: NarratedActorState[]
   steps: NarratedStep[]
 }

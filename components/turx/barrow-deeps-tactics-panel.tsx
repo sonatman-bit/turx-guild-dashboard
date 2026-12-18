@@ -769,6 +769,7 @@ export function BarrowDeepsTacticsPanel() {
     () => BARROW_BOSS_GUIDES.find((b) => b.id === selectedBossId) || BARROW_BOSS_GUIDES[0],
     [selectedBossId],
   )
+  const [showSummaryText, setShowSummaryText] = useState(false)
 
   const placedPlayers = useMemo(
     () => placeRosterOnBoss(boss.slots, activePlayers),
@@ -938,6 +939,7 @@ export function BarrowDeepsTacticsPanel() {
   // Close inline tactic editor when switching bosses
   useEffect(() => {
     setEditingSection(null)
+    setShowSummaryText(false)
     setOpenFaqIdx(0)
     setLootExpanded(false)
   }, [boss.id])
@@ -1056,28 +1058,29 @@ export function BarrowDeepsTacticsPanel() {
   const vordanaarBosses = BARROW_BOSS_GUIDES.filter((b) => b.wing === 'vordanaar')
 
   return (
-    <div className="space-y-5">
-      {/* Top Sub-Navigation & Live Red Team Bar */}
-      <div className="rounded-xl border border-gold/25 bg-gradient-to-br from-[#0b1f35] via-[#081626] to-[#071422] p-4">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge className="border-gold/50 bg-gold/15 text-gold">10-Man · Phase 1</Badge>
-              <Badge className="border-rose-500/45 bg-rose-500/15 text-rose-300">World Buff Çalışmaz</Badge>
-              <Badge className="border-emerald-500/45 bg-emerald-500/10 text-emerald-300">Attunement Yok</Badge>
-            </div>
-            <h3 className="mt-2 font-display text-lg font-bold text-foreground">
+    <div className="space-y-3">
+      {/* Compact Sub-Navigation Header */}
+      <div className="rounded-xl border border-gold/25 bg-gradient-to-br from-[#0b1f35] via-[#081626] to-[#071422] px-3.5 py-2.5">
+        <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="font-display text-sm font-bold text-foreground sm:text-base">
               {BARROW_DEEPS_OVERVIEW.title}
             </h3>
-            <p className="mt-0.5 text-xs text-muted-foreground">{BARROW_DEEPS_OVERVIEW.subtitle}</p>
+            <Badge className="border-gold/50 bg-gold/15 px-1.5 py-0.5 text-[10px] text-gold">10-Man · Phase 1</Badge>
+            <Badge className="border-rose-500/45 bg-rose-500/15 px-1.5 py-0.5 text-[10px] text-rose-300">
+              World Buff Çalışmaz
+            </Badge>
+            <Badge className="border-emerald-500/45 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] text-emerald-300">
+              Attunement Yok
+            </Badge>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               onClick={() => setSubView('tactics')}
               className={cn(
-                'inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition',
+                'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition',
                 subView === 'tactics'
                   ? 'border-gold bg-gold/15 text-gold'
                   : 'border-border bg-[#071422] text-silver hover:border-neon/40',
@@ -1090,7 +1093,7 @@ export function BarrowDeepsTacticsPanel() {
               type="button"
               onClick={() => setSubView('roadmap')}
               className={cn(
-                'inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition',
+                'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition',
                 subView === 'roadmap'
                   ? 'border-neon bg-neon/15 text-neon'
                   : 'border-border bg-[#071422] text-silver hover:border-neon/40',
@@ -1302,14 +1305,14 @@ export function BarrowDeepsTacticsPanel() {
         </div>
       ) : (
         /* VIEW 2: BOSS TAKTİKLERİ & KIRMIZI TAKIM YERLEŞİMİ */
-        <div className="space-y-5">
-          {/* 8 Boss Selector Strip (Wing 1 vs Vord'anaar Wing 2) */}
-          <div className="grid gap-3 lg:grid-cols-[1.65fr_1fr]">
-            <div className="rounded-xl border border-border bg-[#071422] p-3">
-              <div className="mb-2 flex items-center justify-between text-[11px] font-semibold tracking-wide text-neon uppercase">
-                <span>1. Kanat — İlk Hafta Açık (5 Boss · 5 Shard)</span>
-              </div>
-              <div className="grid gap-1.5 sm:grid-cols-5">
+        <div className="space-y-3">
+          {/* Unified Compact Wing & Boss Selector Bar */}
+          <div className="space-y-1.5 rounded-xl border border-border bg-[#071422] px-3 py-2.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="w-44 shrink-0 text-[10px] font-bold tracking-wide text-neon uppercase">
+                1. Kanat (5 Boss)
+              </span>
+              <div className="flex flex-1 flex-wrap items-center gap-1.5">
                 {week1Bosses.map((b) => {
                   const isPublished = Boolean(b.published)
                   return (
@@ -1323,37 +1326,29 @@ export function BarrowDeepsTacticsPanel() {
                         setHighlightedSlotId(null)
                       }}
                       className={cn(
-                        'flex flex-col rounded-lg border px-2.5 py-2 text-left transition',
+                        'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition',
                         !isPublished
                           ? 'cursor-not-allowed border-border/50 bg-[#071422]/60 text-muted-foreground/70 opacity-65'
                           : selectedBossId === b.id
-                            ? 'border-gold bg-gold/15 text-gold shadow-[0_0_16px_rgb(212_175_55/0.15)]'
-                            : 'border-border/80 bg-[#0b1b2d]/70 text-silver hover:border-neon/40',
+                            ? 'border-gold bg-gold/15 text-gold shadow-[0_0_12px_rgb(212_175_55/0.15)]'
+                            : 'border-border/75 bg-[#0b1b2d]/70 text-silver hover:border-neon/40 hover:text-foreground',
                       )}
                     >
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="font-mono text-[10px] opacity-75">BOSS #{b.order}</span>
-                        {isPublished ? (
-                          <span className="rounded bg-emerald-500/20 px-1 py-0.5 font-mono text-[8px] font-bold text-emerald-300">
-                            AKTİF
-                          </span>
-                        ) : (
-                          <span className="font-mono text-[8px] text-muted-foreground">Yakında</span>
-                        )}
-                      </div>
-                      <span className="mt-0.5 truncate text-xs font-bold">{b.name}</span>
+                      <span className="font-mono text-[10px] opacity-70">#{b.order}</span>
+                      <span>{b.name}</span>
+                      {!isPublished && <span className="text-[9px] opacity-75">(Yakında)</span>}
                     </button>
                   )
                 })}
               </div>
             </div>
 
-            <div className="rounded-xl border border-amber-500/30 bg-[#071422] p-3">
-              <div className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-amber-300 uppercase">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="inline-flex w-44 shrink-0 items-center gap-1 text-[10px] font-bold tracking-wide text-amber-300 uppercase">
                 <Lock className="size-3" />
-                <span>2. Kanat — Vord&apos;anaar Kapısı (3 Boss)</span>
-              </div>
-              <div className="grid gap-1.5 sm:grid-cols-3">
+                2. Vord&apos;anaar Kapısı
+              </span>
+              <div className="flex flex-1 flex-wrap items-center gap-1.5">
                 {vordanaarBosses.map((b) => {
                   const isPublished = Boolean(b.published)
                   return (
@@ -1367,25 +1362,23 @@ export function BarrowDeepsTacticsPanel() {
                         setHighlightedSlotId(null)
                       }}
                       className={cn(
-                        'flex flex-col rounded-lg border px-2.5 py-2 text-left transition',
+                        'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition',
                         !isPublished
                           ? 'cursor-not-allowed border-border/50 bg-[#071422]/60 text-muted-foreground/70 opacity-65'
                           : selectedBossId === b.id
-                            ? 'border-gold bg-gold/15 text-gold shadow-[0_0_16px_rgb(212_175_55/0.15)]'
-                            : 'border-border/80 bg-[#0b1b2d]/70 text-silver hover:border-amber-400/50',
+                            ? 'border-gold bg-gold/15 text-gold shadow-[0_0_12px_rgb(212_175_55/0.15)]'
+                            : 'border-border/75 bg-[#0b1b2d]/70 text-silver hover:border-amber-400/50 hover:text-foreground',
                       )}
                     >
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="font-mono text-[10px] opacity-75">BOSS #{b.order}</span>
-                        {isPublished ? (
-                          <span className="rounded bg-amber-500/20 px-1 py-0.5 font-mono text-[8px] font-bold text-amber-300">
-                            KAPI
-                          </span>
-                        ) : (
-                          <span className="font-mono text-[8px] text-muted-foreground">Yakında</span>
-                        )}
-                      </div>
-                      <span className="mt-0.5 truncate text-xs font-bold">{b.name}</span>
+                      <span className="font-mono text-[10px] opacity-70">#{b.order}</span>
+                      <span>{b.name}</span>
+                      {isPublished ? (
+                        <span className="rounded bg-amber-500/20 px-1 py-0.5 font-mono text-[8px] font-bold text-amber-300">
+                          KAPI
+                        </span>
+                      ) : (
+                        <span className="text-[9px] opacity-75">(Yakında)</span>
+                      )}
                     </button>
                   )
                 })}
@@ -1393,65 +1386,66 @@ export function BarrowDeepsTacticsPanel() {
             </div>
           </div>
 
-          {/* Boss Header + Summary */}
-          <div className="rounded-xl border border-border bg-[#071422] p-4">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge className="border-gold/50 bg-gold/15 text-gold">Boss #{boss.order}</Badge>
-                  <Badge className="border-neon/40 bg-neon/10 text-neon">{boss.wingLabel}</Badge>
-                  <Badge
-                    className={
-                      boss.difficulty === 'Çok Zor' || boss.difficulty === 'Final'
-                        ? 'border-rose-500/50 bg-rose-500/15 text-rose-300'
-                        : boss.difficulty === 'Zor'
-                          ? 'border-amber-500/50 bg-amber-500/15 text-amber-300'
-                          : 'border-emerald-500/45 bg-emerald-500/10 text-emerald-300'
-                    }
+          {/* Compact Visual Boss Header Card */}
+          <div className="rounded-xl border border-border bg-[#071422] px-3.5 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge className="border-gold/50 bg-gold/15 px-1.5 py-0.5 text-[10px] text-gold">#{boss.order}</Badge>
+                <h4 className="font-display text-base font-bold text-gold sm:text-lg">{boss.name}</h4>
+                {boss.wowheadNpcUrl && (
+                  <a
+                    href={boss.wowheadNpcUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 rounded-md border border-gold/30 bg-gold/10 px-1.5 py-0.5 text-[10px] font-semibold text-gold transition hover:bg-gold/20"
                   >
-                    Zorluk: {boss.difficulty}
+                    Wowhead
+                    <ExternalLink className="size-2.5" />
+                  </a>
+                )}
+                <Badge
+                  className={cn(
+                    'px-1.5 py-0.5 text-[10px]',
+                    boss.difficulty === 'Çok Zor' || boss.difficulty === 'Final'
+                      ? 'border-rose-500/50 bg-rose-500/15 text-rose-300'
+                      : boss.difficulty === 'Zor'
+                        ? 'border-amber-500/50 bg-amber-500/15 text-amber-300'
+                        : 'border-emerald-500/45 bg-emerald-500/10 text-emerald-300',
+                  )}
+                >
+                  {boss.difficulty}
+                </Badge>
+                {boss.shardDrop && (
+                  <Badge className="border-purple-400/45 bg-purple-500/15 px-1.5 py-0.5 text-[10px] text-purple-200">
+                    Shard: {boss.shardDrop}
                   </Badge>
-                  {boss.shardDrop && (
-                    <Badge className="border-purple-400/45 bg-purple-500/15 text-purple-200">
-                      Shard: {boss.shardDrop}
-                    </Badge>
-                  )}
-                  {boss.updatedDate && (
-                    <Badge className="border-emerald-500/40 bg-emerald-500/10 text-[10px] text-emerald-300">
-                      Güncel: {boss.updatedDate}
-                    </Badge>
-                  )}
-                </div>
-                <div className="mt-2 flex flex-wrap items-center gap-2.5">
-                  <h4 className="font-display text-xl font-bold text-gold">{boss.name}</h4>
-                  {boss.wowheadNpcUrl && (
-                    <a
-                      href={boss.wowheadNpcUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 rounded-md border border-gold/35 bg-gold/10 px-2 py-0.5 text-[11px] font-semibold text-gold transition hover:bg-gold/20"
-                    >
-                      Wowhead
-                      <ExternalLink className="size-3" />
-                    </a>
-                  )}
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  {boss.subtitle} · Konum: {boss.locationLabel}
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-1.5">
+                )}
                 {boss.damageSchools.map((sc) => (
-                  <Badge key={sc} className="border-border bg-[#0b1b2d] text-silver">
+                  <Badge key={sc} className="border-border bg-[#0b1b2d] px-1.5 py-0.5 text-[10px] text-silver">
                     {sc}
                   </Badge>
                 ))}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setShowSummaryText((v) => !v)}
+                  className={cn(
+                    'inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold transition',
+                    showSummaryText
+                      ? 'border-neon/50 bg-neon/10 text-neon'
+                      : 'border-border bg-[#0b1b2d] text-silver hover:border-neon/40',
+                  )}
+                >
+                  <span>Yazılı Özet</span>
+                  <ChevronDown className={cn('size-3 transition-transform', showSummaryText && 'rotate-180')} />
+                </button>
                 {allowDrag && editingSection !== 'summary' && (
                   <button
                     type="button"
                     onClick={openSummaryEditor}
-                    className="inline-flex items-center gap-1 rounded-lg border border-gold/40 bg-gold/10 px-2.5 py-1 text-[11px] font-semibold text-gold transition hover:bg-gold/20"
+                    className="inline-flex items-center gap-1 rounded-lg border border-gold/40 bg-gold/10 px-2 py-1 text-[11px] font-semibold text-gold transition hover:bg-gold/20"
                   >
                     <Pencil className="size-3" />
                     Düzenle
@@ -1599,43 +1593,24 @@ export function BarrowDeepsTacticsPanel() {
               </div>
             ) : (
               <>
-                {boss.quickMeta && boss.quickMeta.length > 0 && (
-                  <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
-                    {boss.quickMeta.map((m) => (
-                      <div key={m.label} className="rounded-lg border border-border/75 bg-[#0b1b2d]/70 px-3 py-2">
-                        <div className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
-                          {m.label}
-                        </div>
-                        <div className="mt-0.5 text-xs font-bold text-foreground">{m.value}</div>
-                      </div>
+                {/* Compact Inline Visual Meta Chips + Potions */}
+                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                  {boss.quickMeta
+                    ?.filter((m) => m.label.toLowerCase() !== 'raid' && m.label.toLowerCase() !== 'kadro')
+                    .map((m) => (
+                      <span
+                        key={m.label}
+                        className="inline-flex items-center gap-1 rounded-md border border-border/70 bg-[#0b1b2d]/75 px-2 py-0.5 text-[11px]"
+                      >
+                        <span className="text-muted-foreground">{m.label}:</span>
+                        <strong className="font-semibold text-foreground">{m.value}</strong>
+                      </span>
                     ))}
-                  </div>
-                )}
-
-                {boss.wipeCondition && (
-                  <div className="mt-3 flex items-start gap-2 rounded-lg border border-rose-500/45 bg-rose-950/25 px-3 py-2.5 text-xs leading-relaxed text-rose-200">
-                    <AlertTriangle className="mt-0.5 size-4 shrink-0 text-rose-400" />
-                    <div>
-                      <strong className="font-bold text-rose-300 uppercase">Asıl Wipe Sebebi: </strong>
-                      <span>{boss.wipeCondition}</span>
-                    </div>
-                  </div>
-                )}
-
-                <p className="mt-3 text-sm leading-relaxed text-silver">{effectiveSummary}</p>
-
-                {effectivePtrNote && (
-                  <p className="mt-3 flex items-start gap-2 rounded-lg border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
-                    <Info className="mt-0.5 size-3.5 shrink-0 text-amber-400" />
-                    <span>{effectivePtrNote}</span>
-                  </p>
-                )}
-
-                {/* Recommended Potions */}
-                <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-border/60 pt-3">
-                  <span className="text-[11px] font-semibold text-muted-foreground uppercase">Önerilen İksirler:</span>
                   {effectivePotions.map((pot) => (
-                    <Badge key={pot} className="border-emerald-500/35 bg-emerald-500/10 text-[11px] text-emerald-300">
+                    <Badge
+                      key={pot}
+                      className="border-emerald-500/35 bg-emerald-500/10 px-2 py-0.5 text-[10px] text-emerald-300"
+                    >
                       {pot}
                     </Badge>
                   ))}
@@ -1643,6 +1618,36 @@ export function BarrowDeepsTacticsPanel() {
                     <Badge className="ml-auto border-neon/35 bg-neon/10 text-[10px] text-neon">Özel Not</Badge>
                   )}
                 </div>
+
+                {/* Slim 1-line Wipe Condition */}
+                {boss.wipeCondition && (
+                  <div className="mt-2 flex items-center gap-2 rounded-lg border border-rose-500/40 bg-rose-950/25 px-2.5 py-1.5 text-[11px] leading-snug text-rose-200">
+                    <AlertTriangle className="size-3.5 shrink-0 text-rose-400" />
+                    <div>
+                      <strong className="font-bold text-rose-300 uppercase">Wipe Sebebi: </strong>
+                      <span>{boss.wipeCondition}</span>
+                    </div>
+                  </div>
+                )}
+
+                {/* Collapsible Full Summary Drawer */}
+                {showSummaryText && (
+                  <div className="mt-2.5 space-y-2 border-t border-border/60 pt-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
+                      <span>
+                        {boss.subtitle} · Konum: {boss.locationLabel}
+                      </span>
+                      {boss.updatedDate && <span className="text-emerald-300/90">Güncel: {boss.updatedDate}</span>}
+                    </div>
+                    <p className="text-xs leading-relaxed text-silver">{effectiveSummary}</p>
+                    {effectivePtrNote && (
+                      <p className="flex items-start gap-2 rounded-lg border border-amber-500/35 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-200">
+                        <Info className="mt-0.5 size-3.5 shrink-0 text-amber-400" />
+                        <span>{effectivePtrNote}</span>
+                      </p>
+                    )}
+                  </div>
+                )}
               </>
             )}
           </div>

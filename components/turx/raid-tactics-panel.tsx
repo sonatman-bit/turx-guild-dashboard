@@ -1688,38 +1688,9 @@ export function RaidTacticsPanel({ config }: { config: RaidGuideConfig }) {
                   <Crosshair className="size-4" />
                   Taktik Arena Görseli & {activeRoster?.rosterName || config.defaultRosterLabel} Dizilimi
                 </h5>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {narratedGuide && (
-                    <div className="mr-1 inline-flex rounded-lg border border-border bg-[#071422] p-0.5">
-                      <button
-                        type="button"
-                        onClick={() => setArenaViewMode('narrated')}
-                        className={cn(
-                          'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-bold transition',
-                          arenaViewMode === 'narrated'
-                            ? 'bg-gold/20 text-gold shadow-sm'
-                            : 'text-muted-foreground hover:text-foreground',
-                        )}
-                      >
-                        <PlayCircle className="size-3.5" />
-                        2D Sesli Anlatım (DEMO)
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setArenaViewMode('board')}
-                        className={cn(
-                          'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-semibold transition',
-                          arenaViewMode === 'board'
-                            ? 'bg-neon/15 text-neon shadow-sm'
-                            : 'text-muted-foreground hover:text-foreground',
-                        )}
-                      >
-                        Sürükle-Bırak Kadro Panosu
-                      </button>
-                    </div>
-                  )}
+                <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
                   {(!narratedGuide || arenaViewMode === 'board') && (
-                    <>
+                    <div className="flex flex-wrap items-center gap-1.5">
                       {saveState === 'saving' && (
                         <Badge className="border-neon/40 bg-neon/10 text-[10px] text-neon">
                           <Save className="size-3 animate-pulse" />
@@ -1757,7 +1728,36 @@ export function RaidTacticsPanel({ config }: { config: RaidGuideConfig }) {
                         <Maximize2 className="size-3" />
                         Tam Ekran
                       </button>
-                    </>
+                    </div>
+                  )}
+                  {narratedGuide && (
+                    <div className="grid shrink-0 grid-cols-2 gap-1 rounded-lg border border-border/80 bg-[#050d17] p-0.5 sm:w-[368px]">
+                      <button
+                        type="button"
+                        onClick={() => setArenaViewMode('narrated')}
+                        className={cn(
+                          'inline-flex w-full items-center justify-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap transition',
+                          arenaViewMode === 'narrated'
+                            ? 'bg-gold/15 text-gold ring-1 ring-gold/50'
+                            : 'text-muted-foreground hover:text-foreground',
+                        )}
+                      >
+                        <PlayCircle className="size-3.5 shrink-0" />
+                        2D Sesli Anlatım
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setArenaViewMode('board')}
+                        className={cn(
+                          'inline-flex w-full items-center justify-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap transition',
+                          arenaViewMode === 'board'
+                            ? 'bg-neon/15 text-neon ring-1 ring-neon/50'
+                            : 'text-muted-foreground hover:text-foreground',
+                        )}
+                      >
+                        Sürükle-Bırak Pano
+                      </button>
+                    </div>
                   )}
                 </div>
               </div>

@@ -1251,58 +1251,81 @@ export function RaidTacticsPanel({ config }: { config: RaidGuideConfig }) {
         </div>
       ) : (
         <div className="space-y-3">
-          {/* Unified Compact Wing & Boss Selector Bar */}
-          <div className="space-y-1.5 rounded-xl border border-border bg-[#071422] px-3 py-2.5">
-            {config.wings.map((wing) => {
-              const wingBosses = config.bosses.filter((b) => b.wing === wing.id)
-              const headerTextClass =
-                wing.accentTone === 'amber'
-                  ? 'text-amber-300'
-                  : wing.accentTone === 'gold'
-                    ? 'text-gold'
-                    : wing.accentTone === 'emerald'
-                      ? 'text-emerald-300'
-                      : 'text-neon'
+          {/* Unified Compact Wing & Boss Selector Bar (Equal-Width Columns) */}
+          {(() => {
+            const maxBossesPerWing = Math.max(
+              1,
+              ...config.wings.map((w) => config.bosses.filter((b) => b.wing === w.id).length),
+            )
+            const bossGridCols =
+              maxBossesPerWing >= 5
+                ? 'sm:grid-cols-5'
+                : maxBossesPerWing === 4
+                  ? 'sm:grid-cols-4'
+                  : maxBossesPerWing === 3
+                    ? 'sm:grid-cols-3'
+                    : 'sm:grid-cols-2'
 
-              return (
-                <div key={wing.id} className="flex flex-wrap items-center gap-1.5">
-                  <span className={cn('w-44 shrink-0 text-[10px] font-bold tracking-wide uppercase', headerTextClass)}>
-                    {wing.title}
-                  </span>
-                  <div className="flex flex-1 flex-wrap items-center gap-1.5">
-                    {wingBosses.map((b) => {
-                      const hasVideo = Boolean(getNarratedGuide(b.id))
-                      const active = selectedBossId === b.id
-                      return (
-                        <button
-                          key={b.id}
-                          type="button"
-                          onClick={() => {
-                            setSelectedBossId(b.id)
-                            setHighlightedSlotId(null)
-                          }}
-                          className={cn(
-                            'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition',
-                            active
-                              ? 'border-gold bg-gold/15 text-gold shadow-[0_0_12px_rgb(212_175_55/0.15)]'
-                              : 'border-border/75 bg-[#0b1b2d]/70 text-silver hover:border-neon/40 hover:text-foreground',
-                          )}
-                        >
-                          <span className="font-mono text-[10px] opacity-70">
-                            {config.raidId === 'onyxia' ? `P${b.order}` : `#${b.order}`}
-                          </span>
-                          <span>{b.name}</span>
-                          {hasVideo && (
-                            <PlayCircle className={cn('size-3 shrink-0', active ? 'text-gold' : 'text-neon/80')} />
-                          )}
-                        </button>
-                      )
-                    })}
-                  </div>
-                </div>
-              )
-            })}
-          </div>
+            return (
+              <div className="space-y-1.5 rounded-xl border border-border bg-[#071422] px-3 py-2.5">
+                {config.wings.map((wing) => {
+                  const wingBosses = config.bosses.filter((b) => b.wing === wing.id)
+                  const headerTextClass =
+                    wing.accentTone === 'amber'
+                      ? 'text-amber-300'
+                      : wing.accentTone === 'gold'
+                        ? 'text-gold'
+                        : wing.accentTone === 'emerald'
+                          ? 'text-emerald-300'
+                          : 'text-neon'
+
+                  return (
+                    <div
+                      key={wing.id}
+                      className="grid grid-cols-1 gap-1.5 md:grid-cols-[205px_minmax(0,1fr)] md:items-center"
+                    >
+                      <span className={cn('truncate text-[10px] font-bold tracking-wide uppercase', headerTextClass)}>
+                        {wing.title}
+                      </span>
+                      <div className={cn('grid grid-cols-2 gap-1.5', bossGridCols)}>
+                        {wingBosses.map((b) => {
+                          const hasVideo = Boolean(getNarratedGuide(b.id))
+                          const active = selectedBossId === b.id
+                          return (
+                            <button
+                              key={b.id}
+                              type="button"
+                              onClick={() => {
+                                setSelectedBossId(b.id)
+                                setHighlightedSlotId(null)
+                              }}
+                              title={b.name}
+                              className={cn(
+                                'flex w-full min-w-0 items-center justify-between gap-1.5 rounded-lg border px-2.5 py-1.5 text-left text-xs font-semibold transition',
+                                active
+                                  ? 'border-gold bg-gold/15 text-gold shadow-[0_0_12px_rgb(212_175_55/0.15)]'
+                                  : 'border-border/75 bg-[#0b1b2d]/70 text-silver hover:border-neon/40 hover:text-foreground',
+                              )}
+                            >
+                              <span className="flex min-w-0 items-center gap-1.5">
+                                <span className="shrink-0 font-mono text-[10px] opacity-70">
+                                  {config.raidId === 'onyxia' ? `P${b.order}` : `#${b.order}`}
+                                </span>
+                                <span className="truncate">{b.name}</span>
+                              </span>
+                              {hasVideo && (
+                                <PlayCircle className={cn('size-3.5 shrink-0', active ? 'text-gold' : 'text-neon/80')} />
+                              )}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            )
+          })()}
 
           {/* Compact Visual Boss Header Card */}
           <div className="rounded-xl border border-border bg-[#071422] px-3.5 py-3">

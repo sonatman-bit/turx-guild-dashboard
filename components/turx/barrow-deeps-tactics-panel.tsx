@@ -1306,13 +1306,13 @@ export function BarrowDeepsTacticsPanel() {
       ) : (
         /* VIEW 2: BOSS TAKTİKLERİ & KIRMIZI TAKIM YERLEŞİMİ */
         <div className="space-y-3">
-          {/* Unified Compact Wing & Boss Selector Bar */}
+          {/* Unified Compact Wing & Boss Selector Bar (Equal-Width Columns) */}
           <div className="space-y-1.5 rounded-xl border border-border bg-[#071422] px-3 py-2.5">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="w-44 shrink-0 text-[10px] font-bold tracking-wide text-neon uppercase">
+            <div className="grid grid-cols-1 gap-1.5 md:grid-cols-[205px_minmax(0,1fr)] md:items-center">
+              <span className="truncate text-[10px] font-bold tracking-wide text-neon uppercase">
                 1. Kanat (5 Boss)
               </span>
-              <div className="flex flex-1 flex-wrap items-center gap-1.5">
+              <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-5">
                 {week1Bosses.map((b) => {
                   const isPublished = Boolean(b.published)
                   return (
@@ -1325,8 +1325,9 @@ export function BarrowDeepsTacticsPanel() {
                         setSelectedBossId(b.id)
                         setHighlightedSlotId(null)
                       }}
+                      title={b.name}
                       className={cn(
-                        'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition',
+                        'flex w-full min-w-0 items-center justify-between gap-1.5 rounded-lg border px-2.5 py-1.5 text-left text-xs font-semibold transition',
                         !isPublished
                           ? 'cursor-not-allowed border-border/50 bg-[#071422]/60 text-muted-foreground/70 opacity-65'
                           : selectedBossId === b.id
@@ -1334,21 +1335,23 @@ export function BarrowDeepsTacticsPanel() {
                             : 'border-border/75 bg-[#0b1b2d]/70 text-silver hover:border-neon/40 hover:text-foreground',
                       )}
                     >
-                      <span className="font-mono text-[10px] opacity-70">#{b.order}</span>
-                      <span>{b.name}</span>
-                      {!isPublished && <span className="text-[9px] opacity-75">(Yakında)</span>}
+                      <span className="flex min-w-0 items-center gap-1.5">
+                        <span className="shrink-0 font-mono text-[10px] opacity-70">#{b.order}</span>
+                        <span className="truncate">{b.name}</span>
+                      </span>
+                      {!isPublished && <span className="shrink-0 text-[9px] opacity-75">Yakında</span>}
                     </button>
                   )
                 })}
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="inline-flex w-44 shrink-0 items-center gap-1 text-[10px] font-bold tracking-wide text-amber-300 uppercase">
-                <Lock className="size-3" />
+            <div className="grid grid-cols-1 gap-1.5 md:grid-cols-[205px_minmax(0,1fr)] md:items-center">
+              <span className="inline-flex items-center gap-1 truncate text-[10px] font-bold tracking-wide text-amber-300 uppercase">
+                <Lock className="size-3 shrink-0" />
                 2. Vord&apos;anaar Kapısı
               </span>
-              <div className="flex flex-1 flex-wrap items-center gap-1.5">
+              <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-5">
                 {vordanaarBosses.map((b) => {
                   const isPublished = Boolean(b.published)
                   return (
@@ -1361,8 +1364,9 @@ export function BarrowDeepsTacticsPanel() {
                         setSelectedBossId(b.id)
                         setHighlightedSlotId(null)
                       }}
+                      title={b.name}
                       className={cn(
-                        'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition',
+                        'flex w-full min-w-0 items-center justify-between gap-1.5 rounded-lg border px-2.5 py-1.5 text-left text-xs font-semibold transition',
                         !isPublished
                           ? 'cursor-not-allowed border-border/50 bg-[#071422]/60 text-muted-foreground/70 opacity-65'
                           : selectedBossId === b.id
@@ -1370,14 +1374,16 @@ export function BarrowDeepsTacticsPanel() {
                             : 'border-border/75 bg-[#0b1b2d]/70 text-silver hover:border-amber-400/50 hover:text-foreground',
                       )}
                     >
-                      <span className="font-mono text-[10px] opacity-70">#{b.order}</span>
-                      <span>{b.name}</span>
+                      <span className="flex min-w-0 items-center gap-1.5">
+                        <span className="shrink-0 font-mono text-[10px] opacity-70">#{b.order}</span>
+                        <span className="truncate">{b.name}</span>
+                      </span>
                       {isPublished ? (
-                        <span className="rounded bg-amber-500/20 px-1 py-0.5 font-mono text-[8px] font-bold text-amber-300">
+                        <span className="shrink-0 rounded bg-amber-500/20 px-1 py-0.5 font-mono text-[8px] font-bold text-amber-300">
                           KAPI
                         </span>
                       ) : (
-                        <span className="text-[9px] opacity-75">(Yakında)</span>
+                        <span className="shrink-0 text-[9px] opacity-75">Yakında</span>
                       )}
                     </button>
                   )

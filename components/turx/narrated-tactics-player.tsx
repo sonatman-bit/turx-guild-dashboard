@@ -7,6 +7,8 @@ import {
   ChevronDown,
   ChevronUp,
   ExternalLink,
+  Maximize2,
+  Minimize2,
   Pause,
   Play,
   RotateCcw,
@@ -223,6 +225,7 @@ function interpolateFrame(guide: NarratedGuideConfig, timeSec: number): Interpol
 }
 
 export function NarratedTacticsPlayer({ guide, rosterCount, rosterLabel }: NarratedTacticsPlayerProps) {
+  const playerRootRef = useRef<HTMLDivElement | null>(null)
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const timelineRef = useRef<HTMLDivElement | null>(null)
 
@@ -235,6 +238,9 @@ export function NarratedTacticsPlayer({ guide, rosterCount, rosterLabel }: Narra
   const [showCaptions, setShowCaptions] = useState(true)
   const [showTranscript, setShowTranscript] = useState(false)
   const [audioFailed, setAudioFailed] = useState(false)
+  const [nativeFullscreen, setNativeFullscreen] = useState(false)
+  const [fallbackFullscreen, setFallbackFullscreen] = useState(false)
+  const isFullscreen = nativeFullscreen || fallbackFullscreen
 
   // Keep refs updated for animation loop
   const isPlayingRef = useRef(isPlaying)
@@ -393,7 +399,50 @@ export function NarratedTacticsPlayer({ guide, rosterCount, rosterLabel }: Narra
     [activeStepIdx, guide.steps, seekTo],
   )
 
-  // Keyboard shortcuts (Space = play/pause, Left/Right = step nav)
+  // Sync native fullscreen state & Escape fallback
+  useEffect(() => {
+    const onFsChange = () => {
+      setNativeFullscreen(Boolean(playerRootRef.current && document.fullscreenElement === playerRootRef.current))
+    }
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && fallbackFullscreen) {
+        setFallbackFullscreen(false)
+      }
+    }
+    document.addEventListener('fullscreenchange', onFsChange)
+    window.addEventListener('keydown', onEsc)
+    return () => {
+      document.removeEventListener('fullscreenchange', onFsChange)
+      window.removeEventListener('keydown', onEsc)
+    }
+  }, [fallbackFullscreen])
+
+  const toggleFullscreen = useCallback(async () => {
+    if (nativeFullscreen) {
+      try {
+        await document.exitFullscreen()
+      } catch {
+        setNativeFullscreen(false)
+      }
+      return
+    }
+    if (fallbackFullscreen) {
+      setFallbackFullscreen(false)
+      return
+    }
+    const el = playerRootRef.current
+    if (el && typeof el.requestFullscreen === 'function') {
+      try {
+        await el.requestFullscreen()
+        return
+      } catch {
+        // Fallback CSS fullscreen if blocked by browser policy
+      }
+    }
+    setFallbackFullscreen(true)
+  }, [fallbackFullscreen, nativeFullscreen])
+
+  // Keyboard shortcuts (Space = play/pause, Left/Right = step nav, F = fullscreen)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName
@@ -407,11 +456,14 @@ export function NarratedTacticsPlayer({ guide, rosterCount, rosterLabel }: Narra
       } else if (e.code === 'ArrowRight' && hasStarted) {
         e.preventDefault()
         goStep(1)
+      } else if (e.code === 'KeyF' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault()
+        void toggleFullscreen()
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [hasStarted, togglePlay, goStep])
+  }, [hasStarted, togglePlay, goStep, toggleFullscreen])
 
   // Active caption line
   const activeCaption = useMemo(() => {
@@ -439,7 +491,14 @@ export function NarratedTacticsPlayer({ guide, rosterCount, rosterLabel }: Narra
   }
 
   return (
-    <div className="space-y-3">
+    <div
+      ref={playerRootRef}
+      className={cn(
+        'space-y-3',
+        fallbackFullscreen && 'fixed inset-0 z-[100] overflow-y-auto bg-[#040a12] p-3 sm:p-5',
+        nativeFullscreen && 'h-screen w-screen overflow-y-auto bg-[#040a12] p-4 sm:p-6',
+      )}
+    >
       <audio
         ref={audioRef}
         src={guide.audioUrl}
@@ -448,34 +507,62 @@ export function NarratedTacticsPlayer({ guide, rosterCount, rosterLabel }: Narra
         onEnded={() => setIsPlaying(false)}
       />
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.65fr)_minmax(310px,1fr)]">
-        {/* LEFT COLUMN: ANIMATED 2D STAGE + BOTTOM TRANSPORT BAR */}
+      <div
+        className={cn(
+          'grid grid-cols-1 gap-4',
+          isFullscreen
+            ? 'mx-auto max-w-[1720px] items-start lg:grid-cols-[minmax(0,2.1fr)_minmax(300px,0.9fr)]'
+            : 'lg:grid-cols-[minmax(0,1.65fr)_minmax(310px,1fr)]',
+        )}
+      >
+        {/* LEFT COLUMN: HEADER + 2D STAGE + DEDICATED SUBTITLE STRIP + TRANSPORT BAR */}
         <div className="overflow-hidden rounded-xl border border-gold/30 bg-[#050d17] shadow-[0_24px_70px_-28px_rgba(245,158,11,0.28)]">
-          {/* Header Metadata Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-[#071422]/90 px-3.5 py-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge className="border-gold/45 bg-gold/15 text-[10px] font-bold text-gold">
-                <Sparkles className="size-3" />
-                2D Sesli Anlatım (DEMO)
+          {/* Header Metadata + Active Step Bar (outside fight arena) */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-[#071422]/95 px-3 py-1.5">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <Badge className="border-gold/45 bg-gold/15 px-1.5 py-0.5 text-[10px] font-bold text-gold">
+                <Sparkles className="size-2.5" />
+                2D Sesli Demo
               </Badge>
-              <span className="text-xs font-semibold text-foreground">{guide.bossName}</span>
-              <span className="text-[11px] text-muted-foreground">· {guide.biomeLabel}</span>
-            </div>
-            {rosterCount ? (
-              <span className="text-[11px] text-neon/90">
-                Aktif Kadro: {rosterLabel || 'Kadro'} ({rosterCount} kişi)
+              <span className="text-[11px] font-bold text-gold">
+                Adım {frame.activeStep.index}/{guide.steps.length}
               </span>
-            ) : null}
+              <span className="truncate text-xs font-semibold text-foreground">{frame.activeStep.title}</span>
+              <span className="hidden truncate text-[11px] text-silver/80 sm:inline">
+                · {frame.activeStep.shortSubtitle}
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              {rosterCount ? (
+                <span className="text-[10px] text-neon/90">
+                  {rosterLabel || 'Kadro'} ({rosterCount})
+                </span>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => void toggleFullscreen()}
+                title={isFullscreen ? 'Tam Ekrandan Çık (Esc)' : 'Tam Ekran İzle (F)'}
+                className="inline-flex items-center gap-1 rounded-md border border-border/80 bg-[#0b1b2d] px-2 py-0.5 text-[10px] font-semibold text-silver transition hover:border-gold/50 hover:text-gold"
+              >
+                {isFullscreen ? <Minimize2 className="size-3" /> : <Maximize2 className="size-3" />}
+                {isFullscreen ? 'Küçült' : 'Tam Ekran'}
+              </button>
+            </div>
           </div>
 
           {/* 16:9 2D Arena Canvas */}
-          <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#040a11] select-none">
+          <div
+            className={cn(
+              'relative aspect-[16/9] w-full overflow-hidden bg-[#040a11] select-none',
+              isFullscreen && 'mx-auto max-h-[calc(100vh-210px)]',
+            )}
+          >
             <img
               src={guide.arenaImage}
               alt={`${guide.bossName} 2D Taktik Arenası`}
-              className="h-full w-full object-cover opacity-90"
+              className="h-full w-full object-cover opacity-95"
             />
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#03070d]/80 via-transparent to-[#03070d]/55" />
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#03070d]/25 via-transparent to-[#03070d]/20" />
 
             {/* SVG 160x90 True-Circle Choreography Layer */}
             <svg viewBox="0 0 160 90" className="pointer-events-none absolute inset-0 h-full w-full">
@@ -608,21 +695,52 @@ export function NarratedTacticsPlayer({ guide, rosterCount, rosterLabel }: Narra
                 const op = a.opacity ?? 1
 
                 if (a.role === 'boss') {
-                  const dir = polarPoint(0, 0, 5.1, a.facingDeg ?? 0)
+                  const angle = a.facingDeg ?? 0
+                  const dir = polarPoint(0, 0, 5.2, angle)
                   return (
                     <g key={a.id} transform={`translate(${cx.toFixed(2)}, ${cy.toFixed(2)}) scale(${sc.toFixed(3)})`} opacity={op}>
-                      {/* Outer facing indicator */}
-                      <circle r={4.4} fill="rgba(16, 185, 129, 0.16)" stroke="#fbbf24" strokeWidth={0.45} />
+                      {/* Subtle facing aura + directional chevron */}
+                      <circle r={4.3} fill="rgba(16, 185, 129, 0.1)" stroke="#fbbf24" strokeWidth={0.4} strokeDasharray="1.4 0.8" />
                       <polygon
-                        points={`${dir.x.toFixed(2)},${dir.y.toFixed(2)} ${(dir.x * 0.62 - dir.y * 0.25).toFixed(2)},${(dir.y * 0.62 + dir.x * 0.25).toFixed(2)} ${(dir.x * 0.62 + dir.y * 0.25).toFixed(2)},${(dir.y * 0.62 - dir.x * 0.25).toFixed(2)}`}
+                        points={`${dir.x.toFixed(2)},${dir.y.toFixed(2)} ${(dir.x * 0.68 - dir.y * 0.22).toFixed(2)},${(dir.y * 0.68 + dir.x * 0.22).toFixed(2)} ${(dir.x * 0.68 + dir.y * 0.22).toFixed(2)},${(dir.y * 0.68 - dir.x * 0.22).toFixed(2)}`}
                         fill="#fbbf24"
                       />
-                      <circle r={3.6} fill="#143326" stroke="#34d399" strokeWidth={0.55} />
-                      <circle r={1.4} fill="#34d399" opacity={0.85} />
+                      {a.bossVariant === 'keeper-stag' ? (
+                        <g transform={`rotate(${angle.toFixed(1)})`}>
+                          {/* Chestnut stag lower body & tail */}
+                          <ellipse cx={-0.95} cy={0} rx={2.55} ry={1.65} fill="#7c4620" stroke="#c07d4b" strokeWidth={0.34} />
+                          <ellipse cx={-1.25} cy={0} rx={1.3} ry={0.75} fill="#9c5d30" opacity={0.75} />
+                          <path d="M -3.4 0 L -4.15 -0.35 L -4.15 0.35 Z" fill="#a87042" />
+
+                          {/* Emerald mossy guardian mantle & shoulders */}
+                          <ellipse cx={0.95} cy={0} rx={1.55} ry={2.15} fill="#14532d" stroke="#34d399" strokeWidth={0.36} />
+                          <path d="M 0.2 -1.85 Q 1.4 -1.4 1.65 0 Q 1.4 1.4 0.2 1.85 Z" fill="#15803d" />
+
+                          {/* Diagonal wooden nature staff + glowing emerald tip */}
+                          <line x1={-0.8} y1={2.15} x2={3.75} y2={-2.2} stroke="#b47b38" strokeWidth={0.42} strokeLinecap="round" />
+                          <circle cx={3.85} cy={-2.3} r={0.62} fill="#4ade80" stroke="#dcfce7" strokeWidth={0.22} />
+
+                          {/* Branching golden-tan antlers & keeper head */}
+                          <path
+                            d="M 1.4 -0.75 C 1.85 -1.6 1.2 -2.45 1.85 -2.95 M 1.55 -1.9 L 2.45 -2.25 M 1.4 0.75 C 1.85 1.6 1.2 2.45 1.85 2.95 M 1.55 1.9 L 2.45 2.25"
+                            fill="none"
+                            stroke="#fde68a"
+                            strokeWidth={0.38}
+                            strokeLinecap="round"
+                          />
+                          <circle cx={1.65} cy={0} r={0.98} fill="#d6b88d" stroke="#451a03" strokeWidth={0.28} />
+                          <circle cx={1.85} cy={0} r={0.42} fill="#86efac" opacity={0.85} />
+                        </g>
+                      ) : (
+                        <>
+                          <circle r={3.5} fill="#143326" stroke="#34d399" strokeWidth={0.55} />
+                          <circle r={1.35} fill="#34d399" opacity={0.85} />
+                        </>
+                      )}
                       <text
-                        y={6.4}
+                        y={6.25}
                         fill="#fde68a"
-                        fontSize="2.2"
+                        fontSize="2.1"
                         fontWeight="800"
                         textAnchor="middle"
                         stroke="#040b14"
@@ -644,19 +762,17 @@ export function NarratedTacticsPlayer({ guide, rosterCount, rosterLabel }: Narra
                   )
                 }
 
-                // Player role discs
-                const roleColor =
-                  a.role === 'mt'
-                    ? { fill: '#1d4ed8', stroke: '#93c5fd' }
-                    : a.role === 'ot'
-                      ? { fill: '#0369a1', stroke: '#67e8f9' }
-                      : a.role === 'melee'
-                        ? { fill: '#b91c1c', stroke: '#fca5a5' }
-                        : a.role === 'healer'
-                          ? { fill: '#047857', stroke: '#6ee7b7' }
-                          : { fill: '#6d28d9', stroke: '#c4b5fd' }
+                const isTank = a.role === 'mt' || a.role === 'ot'
+                // Player role colors (tanks rendered as brown shield icons without numbers)
+                const roleColor = isTank
+                  ? { fill: '#8b4e1e', stroke: '#e7b980' }
+                  : a.role === 'melee'
+                    ? { fill: '#b91c1c', stroke: '#fca5a5' }
+                    : a.role === 'healer'
+                      ? { fill: '#047857', stroke: '#6ee7b7' }
+                      : { fill: '#6d28d9', stroke: '#c4b5fd' }
 
-                const r = a.role === 'mt' || a.role === 'ot' ? 2.15 : 1.75
+                const r = isTank ? 2.15 : 1.75
 
                 return (
                   <g key={a.id} transform={`translate(${cx.toFixed(2)}, ${cy.toFixed(2)}) scale(${sc.toFixed(3)})`} opacity={op}>
@@ -685,34 +801,40 @@ export function NarratedTacticsPlayer({ guide, rosterCount, rosterLabel }: Narra
                       />
                     )}
 
-                    {/* Role Puck */}
-                    <circle
-                      r={r}
-                      fill={a.glowing === 'blue' ? '#0284c7' : roleColor.fill}
-                      stroke={a.glowing === 'blue' ? '#bae6fd' : roleColor.stroke}
-                      strokeWidth={0.42}
-                    />
-
-                    {/* Iconic Glyph inside token */}
-                    {(a.role === 'mt' || a.role === 'ot') && (
-                      <text
-                        y={0.75}
-                        fill="#ffffff"
-                        fontSize="2.3"
-                        fontWeight="900"
-                        textAnchor="middle"
-                      >
-                        {a.role === 'mt' ? '1' : '2'}
-                      </text>
-                    )}
-                    {a.role === 'healer' && (
-                      <path d="M -0.85 0 L 0.85 0 M 0 -0.85 L 0 0.85" stroke="#ecfdf5" strokeWidth={0.45} strokeLinecap="round" />
-                    )}
-                    {a.role === 'melee' && (
-                      <path d="M -0.65 0.65 L 0.65 -0.65 M -0.25 0.25 L 0.25 0.7" stroke="#fef2f2" strokeWidth={0.4} strokeLinecap="round" />
-                    )}
-                    {a.role === 'ranged' && (
-                      <polygon points="0,-0.8 0.7,0 0,0.8 -0.7,0" fill="#f5f3ff" />
+                    {/* Role Token */}
+                    {isTank ? (
+                      <g>
+                        <path
+                          d="M 0 -2.15 L 1.75 -1.35 L 1.6 0.35 C 1.45 1.38 0.65 1.98 0 2.28 C -0.65 1.98 -1.45 1.38 -1.6 0.35 L -1.75 -1.35 Z"
+                          fill={a.glowing === 'blue' ? '#0284c7' : roleColor.fill}
+                          stroke={a.glowing === 'blue' ? '#bae6fd' : roleColor.stroke}
+                          strokeWidth={0.44}
+                        />
+                        <path
+                          d="M 0 -1.55 L 0 1.62 M -0.95 -0.45 L 0.95 -0.45"
+                          stroke={a.glowing === 'blue' ? '#e0f2fe' : '#f5d0a9'}
+                          strokeWidth={0.32}
+                          strokeLinecap="round"
+                        />
+                      </g>
+                    ) : (
+                      <>
+                        <circle
+                          r={r}
+                          fill={a.glowing === 'blue' ? '#0284c7' : roleColor.fill}
+                          stroke={a.glowing === 'blue' ? '#bae6fd' : roleColor.stroke}
+                          strokeWidth={0.42}
+                        />
+                        {a.role === 'healer' && (
+                          <path d="M -0.85 0 L 0.85 0 M 0 -0.85 L 0 0.85" stroke="#ecfdf5" strokeWidth={0.45} strokeLinecap="round" />
+                        )}
+                        {a.role === 'melee' && (
+                          <path d="M -0.65 0.65 L 0.65 -0.65 M -0.25 0.25 L 0.25 0.7" stroke="#fef2f2" strokeWidth={0.4} strokeLinecap="round" />
+                        )}
+                        {a.role === 'ranged' && (
+                          <polygon points="0,-0.8 0.7,0 0,0.8 -0.7,0" fill="#f5f3ff" />
+                        )}
+                      </>
                     )}
                   </g>
                 )
@@ -752,31 +874,22 @@ export function NarratedTacticsPlayer({ guide, rosterCount, rosterLabel }: Narra
               })}
             </svg>
 
-            {/* TOP-LEFT HUD: Step Badge */}
-            <div className="pointer-events-none absolute top-3 left-3 max-w-[55%] rounded-lg border border-border/75 bg-[#040c16]/85 px-3 py-1.5 backdrop-blur-sm">
-              <div className="text-[10px] font-bold tracking-wider text-gold uppercase">
-                Adım {frame.activeStep.index} / {guide.steps.length}
-              </div>
-              <div className="font-display text-sm font-bold text-foreground sm:text-base">{frame.activeStep.title}</div>
-              <div className="text-[11px] text-silver/90">{frame.activeStep.shortSubtitle}</div>
-            </div>
-
-            {/* TOP-RIGHT HUD: Fight Time & Cast Bar */}
-            <div className="pointer-events-none absolute top-3 right-3 flex flex-col items-end gap-2">
-              <div className="rounded-lg border border-border/75 bg-[#040c16]/85 px-3 py-1 text-right backdrop-blur-sm">
-                <div className="text-[9px] font-semibold tracking-wider text-muted-foreground uppercase">Savaş Süresi</div>
-                <div className="font-mono text-base font-bold text-foreground sm:text-lg">
+            {/* COMPACT CORNER HUD: Fight Time & Slim Cast Bar */}
+            <div className="pointer-events-none absolute top-1.5 right-1.5 flex flex-col items-end gap-1">
+              <div className="rounded-md border border-border/70 bg-[#040c16]/75 px-2 py-0.5 backdrop-blur-sm">
+                <span className="mr-1 text-[9px] font-semibold text-muted-foreground uppercase">Süre</span>
+                <span className="font-mono text-xs font-bold text-foreground">
                   {formatClock(frame.fightTimeSec)}
-                </div>
+                </span>
               </div>
 
               {activeCast && (
-                <div className="w-44 overflow-hidden rounded-lg border border-border/80 bg-[#040c16]/90 p-1.5 backdrop-blur-sm sm:w-52">
-                  <div className="mb-1 flex items-center justify-between text-[10px] font-bold text-foreground">
-                    <span>{activeCast.spellName}</span>
-                    <span className="font-mono text-amber-300">{activeCast.remaining.toFixed(1)}s</span>
+                <div className="w-36 overflow-hidden rounded-md border border-border/75 bg-[#040c16]/85 p-1 backdrop-blur-sm sm:w-44">
+                  <div className="mb-0.5 flex items-center justify-between text-[9px] font-bold text-foreground">
+                    <span className="truncate">{activeCast.spellName}</span>
+                    <span className="ml-1 font-mono text-amber-300">{activeCast.remaining.toFixed(1)}s</span>
                   </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-slate-900">
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-900">
                     <div
                       className={cn('h-full rounded-full bg-gradient-to-r transition-none', CAST_BAR_TONE[activeCast.tone])}
                       style={{
@@ -787,15 +900,6 @@ export function NarratedTacticsPlayer({ guide, rosterCount, rosterLabel }: Narra
                 </div>
               )}
             </div>
-
-            {/* DARK-BANDED TURKISH CAPTIONS */}
-            {showCaptions && activeCaption && (
-              <div className="pointer-events-none absolute inset-x-4 bottom-3 flex justify-center">
-                <div className="max-w-xl rounded-lg border border-white/10 bg-[#02060c]/88 px-4 py-1.5 text-center text-xs leading-snug font-medium text-white shadow-lg sm:text-sm">
-                  {activeCaption.text}
-                </div>
-              </div>
-            )}
 
             {/* INITIAL PLAY OVERLAY */}
             {!hasStarted && (
@@ -829,6 +933,21 @@ export function NarratedTacticsPlayer({ guide, rosterCount, rosterLabel }: Narra
               </div>
             )}
           </div>
+
+          {/* DEDICATED SUBTITLE STRIP BELOW ARENA (Never obscures fight area) */}
+          {showCaptions && (
+            <div className="flex min-h-[46px] items-center justify-center border-t border-border/70 bg-[#030811] px-4 py-2 text-center">
+              {activeCaption ? (
+                <p className="max-w-2xl text-xs leading-snug font-medium text-white sm:text-sm">
+                  {activeCaption.text}
+                </p>
+              ) : (
+                <p className="text-[11px] text-muted-foreground/75">
+                  {hasStarted ? '—' : 'Oynatıldığında Türkçe altyazı arena altında burada görünür'}
+                </p>
+              )}
+            </div>
+          )}
 
           {/* PLAYER CONTROLS BAR */}
           <div className="space-y-2 border-t border-border/80 bg-[#071422] px-3 py-2.5">
@@ -948,13 +1067,29 @@ export function NarratedTacticsPlayer({ guide, rosterCount, rosterLabel }: Narra
                   aria-label="Ses Seviyesi"
                   className="hidden h-1.5 w-16 accent-amber-400 sm:block"
                 />
+                <button
+                  type="button"
+                  onClick={() => void toggleFullscreen()}
+                  title={isFullscreen ? 'Tam Ekrandan Çık (Esc)' : 'Tam Ekran (F)'}
+                  className="rounded-lg border border-border bg-[#0b1b2d] p-1.5 text-silver transition hover:border-gold/40 hover:text-gold"
+                >
+                  {isFullscreen ? <Minimize2 className="size-3.5" /> : <Maximize2 className="size-3.5" />}
+                </button>
               </div>
             </div>
 
             {/* Compact Role Legend */}
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border/50 pt-1.5 text-[10px] text-silver/85">
               <span className="inline-flex items-center gap-1">
-                <span className="inline-block size-2.5 rounded-full bg-blue-600 ring-1 ring-blue-300" /> MT (1) / OT (2)
+                <svg viewBox="-2 -2.4 4 5" className="size-3 shrink-0">
+                  <path
+                    d="M 0 -2.1 L 1.7 -1.3 L 1.55 0.35 C 1.4 1.35 0.65 1.95 0 2.25 C -0.65 1.95 -1.4 1.35 -1.55 0.35 L -1.7 -1.3 Z"
+                    fill="#8b4e1e"
+                    stroke="#e7b980"
+                    strokeWidth="0.45"
+                  />
+                </svg>
+                Tank
               </span>
               <span className="inline-flex items-center gap-1">
                 <span className="inline-block size-2.5 rounded-full bg-red-600 ring-1 ring-red-300" /> Melee

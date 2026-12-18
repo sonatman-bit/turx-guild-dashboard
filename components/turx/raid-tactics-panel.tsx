@@ -769,11 +769,6 @@ export function RaidTacticsPanel({ config }: { config: RaidGuideConfig }) {
     [boss.slots, activePlayers],
   )
 
-  const utilityCallouts = useMemo(
-    () => config.buildUtilityCallouts(boss.id, activePlayers),
-    [config, boss.id, activePlayers],
-  )
-
   const roleCounts = useMemo(() => {
     const counts: Record<RaidRoleType, number> = { TANK: 0, HEALER: 0, MELEE: 0, RANGED: 0 }
     for (const p of activePlayers) counts[p.role] = (counts[p.role] || 0) + 1
@@ -1093,96 +1088,6 @@ export function RaidTacticsPanel({ config }: { config: RaidGuideConfig }) {
               {config.roadmapTabLabel}
             </button>
           </div>
-        </div>
-
-        {/* Live Team Strip */}
-        <div className="mt-4 rounded-xl border border-border/80 bg-[#071422]/90 p-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <Users className="size-4 text-neon" />
-              <span className="text-xs font-bold text-foreground">Aktif Raid Kadrosu:</span>
-              {rosterOptions.length > 0 ? (
-                <select
-                  value={selectedRosterKey}
-                  onChange={(e) => {
-                    setSelectedRosterKey(e.target.value)
-                    setHighlightedSlotId(null)
-                  }}
-                  aria-label="Raid takım seçimi"
-                  className="rounded-lg border border-neon/45 bg-neon/10 px-2.5 py-1 text-xs font-semibold text-neon focus:border-gold focus:outline-none"
-                >
-                  {rosterOptions.map((opt) => (
-                    <option key={opt.key} value={opt.key} className="bg-[#08121e] text-foreground">
-                      {opt.rosterName} ({opt.players.length} Oyuncu{opt.eventDate ? ` · ${opt.eventDate}` : ''})
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <Badge className="border-amber-500/40 bg-amber-500/10 text-amber-300">
-                  {rosterLoading
-                    ? 'Raid kadrosu yükleniyor...'
-                    : `Açık ${config.defaultRosterLabel} etkinliği eklenince kadro otomatik yerleşir`}
-                </Badge>
-              )}
-              {activeRoster?.leader && (
-                <span className="text-[11px] text-muted-foreground">
-                  Lider: <strong className="text-gold">{activeRoster.leader}</strong>
-                </span>
-              )}
-            </div>
-
-            {activePlayers.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                <Badge className="border-sky-500/40 bg-sky-500/10 text-sky-300">{roleCounts.TANK} Tank</Badge>
-                <Badge className="border-emerald-500/40 bg-emerald-500/10 text-emerald-300">
-                  {roleCounts.HEALER} Healer
-                </Badge>
-                <Badge className="border-amber-500/40 bg-amber-500/10 text-amber-300">
-                  {roleCounts.MELEE} Melee
-                </Badge>
-                <Badge className="border-purple-500/40 bg-purple-500/10 text-purple-300">
-                  {roleCounts.RANGED} Ranged
-                </Badge>
-              </div>
-            )}
-          </div>
-
-          {activePlayers.length > 0 && (
-            <div className="mt-2.5 flex flex-wrap gap-1.5">
-              {placedPlayers
-                .filter((entry) => entry.player)
-                .map(({ slot, player }) => {
-                  if (!player) return null
-                  const color = CLASS_COLORS[player.wowClass] || '#c0c8d4'
-                  const isHi = highlightedSlotId === slot.slotId
-                  return (
-                    <button
-                      key={player.id}
-                      type="button"
-                      onClick={() => {
-                        setSubView('tactics')
-                        setHighlightedSlotId(isHi ? null : slot.slotId)
-                      }}
-                      className={cn(
-                        'inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] transition',
-                        isHi
-                          ? 'border-neon bg-neon/15 shadow-[0_0_12px_rgb(0_242_254/0.25)]'
-                          : 'border-border/80 bg-[#0b1b2d] hover:border-gold/50',
-                      )}
-                      title={`${player.characterName} — ${player.wowClass} (${player.spec}) · Görev: ${slot.duty}`}
-                    >
-                      <span className="rounded bg-[#050d17] px-1 font-mono text-[9px] font-bold text-gold">
-                        {slot.shortLabel}
-                      </span>
-                      <span className="font-semibold" style={{ color }}>
-                        {player.characterName}
-                      </span>
-                      <span className="text-[10px] text-muted-foreground">{player.spec}</span>
-                    </button>
-                  )
-                })}
-            </div>
-          )}
         </div>
       </div>
 
@@ -1665,7 +1570,473 @@ export function RaidTacticsPanel({ config }: { config: RaidGuideConfig }) {
             )}
           </div>
 
-          {/* Boss Abilities & Counters (Placed right below Boss Summary so players learn English spell names + Turkish counters first) */}
+          {/* FULL-WIDTH TACTICAL ARENA VISUAL */}
+          <div className="space-y-4">
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h5 className="flex items-center gap-2 font-display text-xs font-bold tracking-wider text-neon uppercase">
+                  <Crosshair className="size-4" />
+                  Taktik Arena Görseli & {activeRoster?.rosterName || config.defaultRosterLabel} Dizilimi
+                </h5>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {narratedGuide && (
+                    <div className="mr-1 inline-flex rounded-lg border border-border bg-[#071422] p-0.5">
+                      <button
+                        type="button"
+                        onClick={() => setArenaViewMode('narrated')}
+                        className={cn(
+                          'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-bold transition',
+                          arenaViewMode === 'narrated'
+                            ? 'bg-gold/20 text-gold shadow-sm'
+                            : 'text-muted-foreground hover:text-foreground',
+                        )}
+                      >
+                        <PlayCircle className="size-3.5" />
+                        2D Sesli Anlatım (DEMO)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setArenaViewMode('board')}
+                        className={cn(
+                          'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-semibold transition',
+                          arenaViewMode === 'board'
+                            ? 'bg-neon/15 text-neon shadow-sm'
+                            : 'text-muted-foreground hover:text-foreground',
+                        )}
+                      >
+                        Sürükle-Bırak Kadro Panosu
+                      </button>
+                    </div>
+                  )}
+                  {(!narratedGuide || arenaViewMode === 'board') && (
+                    <>
+                      {saveState === 'saving' && (
+                        <Badge className="border-neon/40 bg-neon/10 text-[10px] text-neon">
+                          <Save className="size-3 animate-pulse" />
+                          Kaydediliyor...
+                        </Badge>
+                      )}
+                      {saveState === 'saved' && (
+                        <Badge className="border-emerald-500/50 bg-emerald-500/15 text-[10px] text-emerald-300">
+                          <Check className="size-3" />
+                          Kaydedildi
+                        </Badge>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setShowOverlays((v) => !v)}
+                        className="rounded-lg border border-border bg-[#071422] px-2.5 py-1 text-[11px] text-silver transition hover:border-neon/40 hover:text-neon"
+                      >
+                        {showOverlays ? 'Ok/Alan Gizle' : 'Ok/Alan Göster'}
+                      </button>
+                      {hasCustomPositions && allowDrag && (
+                        <button
+                          type="button"
+                          onClick={handleResetPositions}
+                          className="inline-flex items-center gap-1 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-1 text-[11px] text-amber-300 transition hover:bg-amber-500/20"
+                        >
+                          <RotateCcw className="size-3" />
+                          Sıfırla
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setFullscreenOpen(true)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-gold/40 bg-gold/10 px-2.5 py-1 text-[11px] font-semibold text-gold transition hover:bg-gold/20"
+                      >
+                        <Maximize2 className="size-3" />
+                        Tam Ekran
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              {narratedGuide && arenaViewMode === 'narrated' ? (
+                <NarratedTacticsPlayer
+                  guide={narratedGuide}
+                  rosterCount={activePlayers.length}
+                  rosterLabel={activeRoster?.rosterName}
+                />
+              ) : (
+                <>
+                  {allowDrag && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/80 bg-[#071422] px-3 py-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="mr-1 text-[11px] font-semibold text-gold">İkon Ekle:</span>
+                        {CUSTOM_MARKER_PRESETS.map((preset) => (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            onClick={() => handleAddMarker(preset.id)}
+                            title={`${preset.label} ekle (${preset.defaultNote})`}
+                            className="inline-flex items-center gap-1 rounded-lg border border-border/80 bg-[#0b1b2d] px-2 py-1 text-xs transition hover:border-gold/60 hover:bg-gold/10"
+                          >
+                            <span className="text-sm leading-none">{preset.symbol}</span>
+                            <span className="hidden text-[10px] text-silver sm:inline">{preset.label}</span>
+                          </button>
+                        ))}
+                      </div>
+                      <span className="text-[10px] text-muted-foreground">
+                        Tıkla → ekle, sürükle → köşede açıklama yaz
+                      </span>
+                    </div>
+                  )}
+
+                  <TacticalArenaBoard
+                    boss={boss}
+                    placedPlayers={placedPlayers}
+                    customPositions={customPositions}
+                    onMoveSlot={handleMoveSlot}
+                    onDragEnd={handleDragEnd}
+                    customMarkers={customMarkers}
+                    selectedMarkerId={selectedMarkerId}
+                    onSelectMarker={setSelectedMarkerId}
+                    onMoveMarker={handleMoveMarker}
+                    onMarkerDragEnd={handleMarkerDragEnd}
+                    highlightedSlotId={highlightedSlotId}
+                    onHighlightSlot={setHighlightedSlotId}
+                    showOverlays={showOverlays}
+                    interactiveDrag={allowDrag}
+                  />
+
+                  {selectedMarker && allowDrag && (
+                    <div className="flex flex-wrap items-center gap-2 rounded-xl border border-gold/45 bg-gold/10 px-3 py-2.5 text-xs">
+                      <span className="text-base leading-none">{getMarkerPreset(selectedMarker.icon).symbol}</span>
+                      <span className="font-semibold text-gold">{getMarkerPreset(selectedMarker.icon).label}:</span>
+                      <input
+                        type="text"
+                        value={markerNoteDraft}
+                        onChange={(e) => setMarkerNoteDraft(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') handleSaveMarkerNote()
+                        }}
+                        placeholder="Köşede görünecek ikon açıklamasını yazın..."
+                        maxLength={140}
+                        className={cn(inputClass, 'min-w-[200px] flex-1 py-1.5 text-xs')}
+                      />
+                      <button
+                        type="button"
+                        onClick={handleSaveMarkerNote}
+                        className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-b from-[#e8c65a] to-[#b8922a] px-3 py-1.5 text-xs font-semibold text-[#1a1305]"
+                      >
+                        <Save className="size-3.5" />
+                        Açıklamayı Kaydet
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteMarker(selectedMarker.id)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-rose-500/45 bg-rose-500/15 px-2.5 py-1.5 text-xs font-medium text-rose-300"
+                      >
+                        <Trash2 className="size-3.5" />
+                        Sil
+                      </button>
+                    </div>
+                  )}
+
+                  {highlightedEntry && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-neon/40 bg-neon/10 px-3 py-2 text-xs">
+                      <div>
+                        <span className="font-mono font-bold text-gold">[{highlightedEntry.slot.shortLabel}]</span>{' '}
+                        <strong
+                          style={{
+                            color: highlightedEntry.player
+                              ? CLASS_COLORS[highlightedEntry.player.wowClass]
+                              : '#e6edf5',
+                          }}
+                        >
+                          {highlightedEntry.player
+                            ? `${highlightedEntry.player.characterName} (${highlightedEntry.player.wowClass} · ${highlightedEntry.player.spec})`
+                            : `Boş ${roleLabel(highlightedEntry.slot.preferredRole)} Slotu`}
+                        </strong>
+                        <span className="text-silver"> — {highlightedEntry.slot.duty}</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setHighlightedSlotId(null)}
+                        className="text-[11px] text-neon underline"
+                      >
+                        Seçimi Kaldır
+                      </button>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+
+            {/* Numbered Fight / Wave Loop (Syncs 1-2-3-4 with arena arrows) */}
+            {boss.fightLoop && (
+              <div className="rounded-xl border border-gold/35 bg-gradient-to-br from-[#0c1f34] via-[#081626] to-[#071422] p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h5 className="flex items-center gap-2 font-display text-xs font-bold tracking-wider text-gold uppercase">
+                    <ListChecks className="size-4 text-neon" />
+                    {boss.fightLoop.title}
+                  </h5>
+                  {boss.fightLoop.footerNote && (
+                    <Badge className="border-neon/35 bg-neon/10 text-[10px] text-neon">
+                      {boss.fightLoop.footerNote}
+                    </Badge>
+                  )}
+                </div>
+                {boss.fightLoop.subtitle && (
+                  <p className="mt-1.5 text-xs text-muted-foreground">{boss.fightLoop.subtitle}</p>
+                )}
+                <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                  {boss.fightLoop.steps.map((st) => (
+                    <div
+                      key={st.step}
+                      className="flex flex-col rounded-xl border border-border/80 bg-[#0b1b2d]/75 p-3.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex size-6 items-center justify-center rounded-full border border-gold/60 bg-gold/15 font-mono text-xs font-bold text-gold">
+                          {st.step}
+                        </span>
+                        {st.badge && (
+                          <Badge className="border-neon/35 bg-neon/10 text-[10px] text-neon">{st.badge}</Badge>
+                        )}
+                      </div>
+                      <h6 className="mt-2 font-display text-sm font-bold text-foreground">{st.title}</h6>
+                      <p className="mt-1 text-xs leading-relaxed text-silver/90">{st.detail}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Below Arena: Active Roster Selector Strip + Stacked 1-per-row Position Duty List */}
+            <div className="space-y-3">
+              {/* Aktif Raid Kadrosu Selector Strip (Directly above Position Duty List) */}
+              <div className="rounded-xl border border-border/80 bg-[#071422] p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Users className="size-4 text-neon" />
+                    <span className="text-xs font-bold text-foreground">Aktif Raid Kadrosu:</span>
+                    {rosterOptions.length > 0 ? (
+                      <select
+                        value={selectedRosterKey}
+                        onChange={(e) => {
+                          setSelectedRosterKey(e.target.value)
+                          setHighlightedSlotId(null)
+                        }}
+                        aria-label="Raid takım seçimi"
+                        className="rounded-lg border border-neon/45 bg-neon/10 px-2.5 py-1 text-xs font-semibold text-neon focus:border-gold focus:outline-none"
+                      >
+                        {rosterOptions.map((opt) => (
+                          <option key={opt.key} value={opt.key} className="bg-[#08121e] text-foreground">
+                            {opt.rosterName} ({opt.players.length} Oyuncu{opt.eventDate ? ` · ${opt.eventDate}` : ''})
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <Badge className="border-amber-500/40 bg-amber-500/10 text-amber-300">
+                        {rosterLoading
+                          ? 'Raid kadrosu yükleniyor...'
+                          : `Açık ${config.defaultRosterLabel} etkinliği eklenince kadro otomatik yerleşir`}
+                      </Badge>
+                    )}
+                    {activeRoster?.leader && (
+                      <span className="text-[11px] text-muted-foreground">
+                        Lider: <strong className="text-gold">{activeRoster.leader}</strong>
+                      </span>
+                    )}
+                  </div>
+
+                  {activePlayers.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                      <Badge className="border-sky-500/40 bg-sky-500/10 text-sky-300">{roleCounts.TANK} Tank</Badge>
+                      <Badge className="border-emerald-500/40 bg-emerald-500/10 text-emerald-300">
+                        {roleCounts.HEALER} Healer
+                      </Badge>
+                      <Badge className="border-amber-500/40 bg-amber-500/10 text-amber-300">
+                        {roleCounts.MELEE} Melee
+                      </Badge>
+                      <Badge className="border-purple-500/40 bg-purple-500/10 text-purple-300">
+                        {roleCounts.RANGED} Ranged
+                      </Badge>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Pozisyon Görev Listesi (Full-Width, 1 Player Per Row) */}
+              <div className="rounded-xl border border-border bg-[#071422] p-4">
+                <h5 className="mb-3 flex items-center justify-between font-display text-xs font-bold tracking-wider text-gold uppercase">
+                  <span>Pozisyon Görev Listesi ({activeRoster?.rosterName || config.defaultRosterLabel})</span>
+                  <span className="font-mono text-[10px] text-muted-foreground">
+                    {activePlayers.length > 0 ? `${activePlayers.length} Oyuncu` : config.teamSizeLabel}
+                  </span>
+                </h5>
+                <ul className="space-y-1.5">
+                  {placedPlayers.map(({ slot, player }) => {
+                    const color = player ? CLASS_COLORS[player.wowClass] || '#c0c8d4' : '#64748b'
+                    const isHi = highlightedSlotId === slot.slotId
+                    return (
+                      <li key={slot.slotId}>
+                        <button
+                          type="button"
+                          onClick={() => setHighlightedSlotId(isHi ? null : slot.slotId)}
+                          className={cn(
+                            'flex w-full items-center justify-between gap-3 rounded-lg border px-3 py-2 text-left text-xs transition',
+                            isHi
+                              ? 'border-neon bg-neon/10'
+                              : 'border-border/60 bg-[#0b1b2d]/60 hover:border-gold/40',
+                          )}
+                        >
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <span className="w-8 shrink-0 rounded bg-[#050d17] py-0.5 text-center font-mono text-[10px] font-bold text-gold">
+                              {slot.shortLabel}
+                            </span>
+                            <span className="truncate font-semibold" style={{ color }}>
+                              {player ? player.characterName : `Boş (${roleLabel(slot.preferredRole)})`}
+                            </span>
+                            {player?.spec && (
+                              <span className="hidden text-[10px] text-muted-foreground sm:inline">· {player.spec}</span>
+                            )}
+                          </div>
+                          <span className="shrink-0 text-[11px] text-silver/85">{slot.duty}</span>
+                        </button>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          {/* Role Directives (4 Cards) */}
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {(
+              [
+                { key: 'tank', label: 'Tanklar', icon: Shield, tone: 'text-sky-300 border-sky-500/30' },
+                { key: 'healer', label: 'Healerlar', icon: Heart, tone: 'text-emerald-300 border-emerald-500/30' },
+                { key: 'melee', label: 'Melee DPS', icon: Swords, tone: 'text-amber-300 border-amber-500/30' },
+                { key: 'ranged', label: 'Ranged DPS', icon: Crosshair, tone: 'text-purple-300 border-purple-500/30' },
+              ] as const
+            ).map((r) => {
+              const Icon = r.icon
+              const lines = effectiveRoleDirectives[r.key]
+              const isEditingRole = editingSection === `role:${r.key}`
+              const hasRoleOverride = Boolean(bossOverride?.roleDirectives?.[r.key] !== undefined)
+
+              return (
+                <div key={r.key} className={cn('rounded-xl border bg-[#071422] p-3.5', r.tone.split(' ')[1])}>
+                  <div className="flex items-center justify-between gap-2">
+                    <h6 className={cn('flex items-center gap-1.5 font-display text-xs font-bold uppercase', r.tone.split(' ')[0])}>
+                      <Icon className="size-3.5" />
+                      {r.label}
+                    </h6>
+                    <div className="flex items-center gap-1">
+                      {hasRoleOverride && !isEditingRole && (
+                        <span className="rounded bg-neon/15 px-1.5 py-0.5 text-[9px] font-bold text-neon">Özel</span>
+                      )}
+                      {allowDrag && !isEditingRole && (
+                        <button
+                          type="button"
+                          onClick={() => openRoleEditor(r.key)}
+                          className="inline-flex items-center gap-1 rounded-md border border-gold/35 bg-gold/10 px-1.5 py-0.5 text-[10px] font-semibold text-gold transition hover:bg-gold/20"
+                        >
+                          <Pencil className="size-2.5" />
+                          Düzenle
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {isEditingRole ? (
+                    <div className="mt-2.5 space-y-2">
+                      {roleLinesDraft.map((line, idx) => (
+                        <div key={idx} className="flex items-start gap-1.5">
+                          <textarea
+                            rows={2}
+                            value={line}
+                            onChange={(e) =>
+                              setRoleLinesDraft((prev) =>
+                                prev.map((item, i) => (i === idx ? e.target.value : item)),
+                              )
+                            }
+                            maxLength={400}
+                            className={cn(inputClass, 'min-w-0 flex-1 resize-y px-2 py-1 text-[11px] leading-snug')}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setRoleLinesDraft((prev) => prev.filter((_, i) => i !== idx))}
+                            className="mt-0.5 rounded-md border border-rose-500/40 bg-rose-500/15 p-1 text-rose-300"
+                          >
+                            <Trash2 className="size-3" />
+                          </button>
+                        </div>
+                      ))}
+                      <button
+                        type="button"
+                        disabled={roleLinesDraft.length >= 16}
+                        onClick={() => setRoleLinesDraft((prev) => [...prev, ''])}
+                        className="inline-flex w-full items-center justify-center gap-1 rounded-lg border border-dashed border-neon/45 bg-neon/5 py-1 text-[11px] font-semibold text-neon"
+                      >
+                        <Plus className="size-3" />
+                        Madde Ekle
+                      </button>
+                      <div className="flex flex-wrap items-center gap-1.5 border-t border-border/60 pt-2">
+                        <button
+                          type="button"
+                          disabled={tacticSaving}
+                          onClick={() =>
+                            void persistBossTacticPatch(
+                              boss.id,
+                              {
+                                roleDirectives: {
+                                  [r.key]: roleLinesDraft.map((s) => s.trim()).filter(Boolean),
+                                },
+                              },
+                              `${r.label} notları güncellendi.`,
+                            )
+                          }
+                          className="inline-flex items-center gap-1 rounded-md bg-gradient-to-b from-[#e8c65a] to-[#b8922a] px-2.5 py-1 text-[11px] font-semibold text-[#1a1305]"
+                        >
+                          <Save className="size-3" />
+                          Kaydet
+                        </button>
+                        <button
+                          type="button"
+                          disabled={tacticSaving}
+                          onClick={() => setEditingSection(null)}
+                          className="inline-flex items-center gap-1 rounded-md border border-border bg-[#0b1b2d] px-2 py-1 text-[11px] text-silver"
+                        >
+                          İptal
+                        </button>
+                        {hasRoleOverride && (
+                          <button
+                            type="button"
+                            disabled={tacticSaving}
+                            onClick={() =>
+                              void persistBossTacticPatch(
+                                boss.id,
+                                { roleDirectives: { [r.key]: null } },
+                                `${r.label} notları varsayılana döndürüldü.`,
+                              )
+                            }
+                            className="ml-auto inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-[10px] text-amber-300"
+                          >
+                            <RotateCcw className="size-2.5" />
+                            Sıfırla
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ) : (
+                    <ul className="mt-2 space-y-2">
+                      {lines.map((line, idx) => (
+                        <li key={`${idx}-${line}`} className="text-xs leading-relaxed text-silver/90">
+                          • {line}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+
+          {/* Boss Abilities & Counters (Placed directly above FAQ summary at bottom) */}
           <div className="rounded-xl border border-border bg-[#071422] p-4">
             <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
               <h5 className="flex items-center gap-2 font-display text-xs font-bold tracking-wider text-rose-300 uppercase">
@@ -2023,435 +2394,6 @@ export function RaidTacticsPanel({ config }: { config: RaidGuideConfig }) {
                 ))}
               </div>
             )}
-          </div>
-
-          {/* FULL-WIDTH TACTICAL ARENA VISUAL */}
-          <div className="space-y-4">
-            <div className="space-y-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h5 className="flex items-center gap-2 font-display text-xs font-bold tracking-wider text-neon uppercase">
-                  <Crosshair className="size-4" />
-                  Taktik Arena Görseli & {activeRoster?.rosterName || config.defaultRosterLabel} Dizilimi
-                </h5>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {narratedGuide && (
-                    <div className="mr-1 inline-flex rounded-lg border border-border bg-[#071422] p-0.5">
-                      <button
-                        type="button"
-                        onClick={() => setArenaViewMode('narrated')}
-                        className={cn(
-                          'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-bold transition',
-                          arenaViewMode === 'narrated'
-                            ? 'bg-gold/20 text-gold shadow-sm'
-                            : 'text-muted-foreground hover:text-foreground',
-                        )}
-                      >
-                        <PlayCircle className="size-3.5" />
-                        2D Sesli Anlatım (DEMO)
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setArenaViewMode('board')}
-                        className={cn(
-                          'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-semibold transition',
-                          arenaViewMode === 'board'
-                            ? 'bg-neon/15 text-neon shadow-sm'
-                            : 'text-muted-foreground hover:text-foreground',
-                        )}
-                      >
-                        Sürükle-Bırak Kadro Panosu
-                      </button>
-                    </div>
-                  )}
-                  {(!narratedGuide || arenaViewMode === 'board') && (
-                    <>
-                      {saveState === 'saving' && (
-                        <Badge className="border-neon/40 bg-neon/10 text-[10px] text-neon">
-                          <Save className="size-3 animate-pulse" />
-                          Kaydediliyor...
-                        </Badge>
-                      )}
-                      {saveState === 'saved' && (
-                        <Badge className="border-emerald-500/50 bg-emerald-500/15 text-[10px] text-emerald-300">
-                          <Check className="size-3" />
-                          Kaydedildi
-                        </Badge>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => setShowOverlays((v) => !v)}
-                        className="rounded-lg border border-border bg-[#071422] px-2.5 py-1 text-[11px] text-silver transition hover:border-neon/40 hover:text-neon"
-                      >
-                        {showOverlays ? 'Ok/Alan Gizle' : 'Ok/Alan Göster'}
-                      </button>
-                      {hasCustomPositions && allowDrag && (
-                        <button
-                          type="button"
-                          onClick={handleResetPositions}
-                          className="inline-flex items-center gap-1 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-1 text-[11px] text-amber-300 transition hover:bg-amber-500/20"
-                        >
-                          <RotateCcw className="size-3" />
-                          Sıfırla
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => setFullscreenOpen(true)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-gold/40 bg-gold/10 px-2.5 py-1 text-[11px] font-semibold text-gold transition hover:bg-gold/20"
-                      >
-                        <Maximize2 className="size-3" />
-                        Tam Ekran
-                      </button>
-                    </>
-                  )}
-                </div>
-              </div>
-
-              {narratedGuide && arenaViewMode === 'narrated' ? (
-                <NarratedTacticsPlayer
-                  guide={narratedGuide}
-                  rosterCount={activePlayers.length}
-                  rosterLabel={activeRoster?.rosterName}
-                />
-              ) : (
-                <>
-                  {allowDrag && (
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/80 bg-[#071422] px-3 py-2">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="mr-1 text-[11px] font-semibold text-gold">İkon Ekle:</span>
-                        {CUSTOM_MARKER_PRESETS.map((preset) => (
-                          <button
-                            key={preset.id}
-                            type="button"
-                            onClick={() => handleAddMarker(preset.id)}
-                            title={`${preset.label} ekle (${preset.defaultNote})`}
-                            className="inline-flex items-center gap-1 rounded-lg border border-border/80 bg-[#0b1b2d] px-2 py-1 text-xs transition hover:border-gold/60 hover:bg-gold/10"
-                          >
-                            <span className="text-sm leading-none">{preset.symbol}</span>
-                            <span className="hidden text-[10px] text-silver sm:inline">{preset.label}</span>
-                          </button>
-                        ))}
-                      </div>
-                      <span className="text-[10px] text-muted-foreground">
-                        Tıkla → ekle, sürükle → köşede açıklama yaz
-                      </span>
-                    </div>
-                  )}
-
-                  <TacticalArenaBoard
-                    boss={boss}
-                    placedPlayers={placedPlayers}
-                    customPositions={customPositions}
-                    onMoveSlot={handleMoveSlot}
-                    onDragEnd={handleDragEnd}
-                    customMarkers={customMarkers}
-                    selectedMarkerId={selectedMarkerId}
-                    onSelectMarker={setSelectedMarkerId}
-                    onMoveMarker={handleMoveMarker}
-                    onMarkerDragEnd={handleMarkerDragEnd}
-                    highlightedSlotId={highlightedSlotId}
-                    onHighlightSlot={setHighlightedSlotId}
-                    showOverlays={showOverlays}
-                    interactiveDrag={allowDrag}
-                  />
-
-                  {selectedMarker && allowDrag && (
-                    <div className="flex flex-wrap items-center gap-2 rounded-xl border border-gold/45 bg-gold/10 px-3 py-2.5 text-xs">
-                      <span className="text-base leading-none">{getMarkerPreset(selectedMarker.icon).symbol}</span>
-                      <span className="font-semibold text-gold">{getMarkerPreset(selectedMarker.icon).label}:</span>
-                      <input
-                        type="text"
-                        value={markerNoteDraft}
-                        onChange={(e) => setMarkerNoteDraft(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') handleSaveMarkerNote()
-                        }}
-                        placeholder="Köşede görünecek ikon açıklamasını yazın..."
-                        maxLength={140}
-                        className={cn(inputClass, 'min-w-[200px] flex-1 py-1.5 text-xs')}
-                      />
-                      <button
-                        type="button"
-                        onClick={handleSaveMarkerNote}
-                        className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-b from-[#e8c65a] to-[#b8922a] px-3 py-1.5 text-xs font-semibold text-[#1a1305]"
-                      >
-                        <Save className="size-3.5" />
-                        Açıklamayı Kaydet
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteMarker(selectedMarker.id)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-rose-500/45 bg-rose-500/15 px-2.5 py-1.5 text-xs font-medium text-rose-300"
-                      >
-                        <Trash2 className="size-3.5" />
-                        Sil
-                      </button>
-                    </div>
-                  )}
-
-                  {highlightedEntry && (
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-neon/40 bg-neon/10 px-3 py-2 text-xs">
-                      <div>
-                        <span className="font-mono font-bold text-gold">[{highlightedEntry.slot.shortLabel}]</span>{' '}
-                        <strong
-                          style={{
-                            color: highlightedEntry.player
-                              ? CLASS_COLORS[highlightedEntry.player.wowClass]
-                              : '#e6edf5',
-                          }}
-                        >
-                          {highlightedEntry.player
-                            ? `${highlightedEntry.player.characterName} (${highlightedEntry.player.wowClass} · ${highlightedEntry.player.spec})`
-                            : `Boş ${roleLabel(highlightedEntry.slot.preferredRole)} Slotu`}
-                        </strong>
-                        <span className="text-silver"> — {highlightedEntry.slot.duty}</span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setHighlightedSlotId(null)}
-                        className="text-[11px] text-neon underline"
-                      >
-                        Seçimi Kaldır
-                      </button>
-                    </div>
-                  )}
-                </>
-              )}
-            </div>
-
-            {/* Numbered Fight / Wave Loop (Syncs 1-2-3-4 with arena arrows) */}
-            {boss.fightLoop && (
-              <div className="rounded-xl border border-gold/35 bg-gradient-to-br from-[#0c1f34] via-[#081626] to-[#071422] p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h5 className="flex items-center gap-2 font-display text-xs font-bold tracking-wider text-gold uppercase">
-                    <ListChecks className="size-4 text-neon" />
-                    {boss.fightLoop.title}
-                  </h5>
-                  {boss.fightLoop.footerNote && (
-                    <Badge className="border-neon/35 bg-neon/10 text-[10px] text-neon">
-                      {boss.fightLoop.footerNote}
-                    </Badge>
-                  )}
-                </div>
-                {boss.fightLoop.subtitle && (
-                  <p className="mt-1.5 text-xs text-muted-foreground">{boss.fightLoop.subtitle}</p>
-                )}
-                <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                  {boss.fightLoop.steps.map((st) => (
-                    <div
-                      key={st.step}
-                      className="flex flex-col rounded-xl border border-border/80 bg-[#0b1b2d]/75 p-3.5"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex size-6 items-center justify-center rounded-full border border-gold/60 bg-gold/15 font-mono text-xs font-bold text-gold">
-                          {st.step}
-                        </span>
-                        {st.badge && (
-                          <Badge className="border-neon/35 bg-neon/10 text-[10px] text-neon">{st.badge}</Badge>
-                        )}
-                      </div>
-                      <h6 className="mt-2 font-display text-sm font-bold text-foreground">{st.title}</h6>
-                      <p className="mt-1 text-xs leading-relaxed text-silver/90">{st.detail}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Below Arena: Position Duty List & Utility Callouts */}
-            <div className="grid gap-4 lg:grid-cols-[1.2fr_1fr]">
-              <div className="rounded-xl border border-border bg-[#071422] p-4">
-                <h5 className="mb-3 flex items-center justify-between font-display text-xs font-bold tracking-wider text-gold uppercase">
-                  <span>Pozisyon Görev Listesi ({activeRoster?.rosterName || config.defaultRosterLabel})</span>
-                  <span className="font-mono text-[10px] text-muted-foreground">
-                    {activePlayers.length > 0 ? `${activePlayers.length} Oyuncu` : config.teamSizeLabel}
-                  </span>
-                </h5>
-                <ul className={cn('grid gap-1.5', placedPlayers.length > 12 ? 'sm:grid-cols-2 xl:grid-cols-3' : 'sm:grid-cols-2')}>
-                  {placedPlayers.map(({ slot, player }) => {
-                    const color = player ? CLASS_COLORS[player.wowClass] || '#c0c8d4' : '#64748b'
-                    const isHi = highlightedSlotId === slot.slotId
-                    return (
-                      <li key={slot.slotId}>
-                        <button
-                          type="button"
-                          onClick={() => setHighlightedSlotId(isHi ? null : slot.slotId)}
-                          className={cn(
-                            'flex w-full items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-left text-xs transition',
-                            isHi
-                              ? 'border-neon bg-neon/10'
-                              : 'border-border/60 bg-[#0b1b2d]/60 hover:border-gold/40',
-                          )}
-                        >
-                          <div className="flex min-w-0 items-center gap-2">
-                            <span className="w-7 shrink-0 rounded bg-[#050d17] py-0.5 text-center font-mono text-[10px] font-bold text-gold">
-                              {slot.shortLabel}
-                            </span>
-                            <span className="truncate font-semibold" style={{ color }}>
-                              {player ? player.characterName : `Boş (${roleLabel(slot.preferredRole)})`}
-                            </span>
-                          </div>
-                          <span className="shrink-0 text-[10px] text-muted-foreground">{slot.duty}</span>
-                        </button>
-                      </li>
-                    )
-                  })}
-                </ul>
-              </div>
-
-              {utilityCallouts.length > 0 && (
-                <div className="rounded-xl border border-neon/30 bg-[#071422] p-3.5">
-                  <h5 className="mb-2 flex items-center gap-1.5 font-display text-xs font-bold tracking-wider text-neon uppercase">
-                    <Sparkles className="size-3.5" />
-                    Takım Sınıf Görev Dağılımı
-                  </h5>
-                  <ul className="space-y-2">
-                    {utilityCallouts.map((c) => (
-                      <li key={c.roleTag} className="rounded-lg border border-border/70 bg-[#0b1b2d]/70 p-2.5 text-xs">
-                        <div className="font-bold text-gold">{c.roleTag}</div>
-                        <div className="mt-0.5 text-[11px] font-semibold text-foreground">
-                          {c.players.join(', ')}
-                        </div>
-                        <p className="mt-1 text-[11px] text-muted-foreground">{c.note}</p>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Role Directives (4 Cards) */}
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {(
-              [
-                { key: 'tank', label: 'Tanklar', icon: Shield, tone: 'text-sky-300 border-sky-500/30' },
-                { key: 'healer', label: 'Healerlar', icon: Heart, tone: 'text-emerald-300 border-emerald-500/30' },
-                { key: 'melee', label: 'Melee DPS', icon: Swords, tone: 'text-amber-300 border-amber-500/30' },
-                { key: 'ranged', label: 'Ranged DPS', icon: Crosshair, tone: 'text-purple-300 border-purple-500/30' },
-              ] as const
-            ).map((r) => {
-              const Icon = r.icon
-              const lines = effectiveRoleDirectives[r.key]
-              const isEditingRole = editingSection === `role:${r.key}`
-              const hasRoleOverride = Boolean(bossOverride?.roleDirectives?.[r.key] !== undefined)
-
-              return (
-                <div key={r.key} className={cn('rounded-xl border bg-[#071422] p-3.5', r.tone.split(' ')[1])}>
-                  <div className="flex items-center justify-between gap-2">
-                    <h6 className={cn('flex items-center gap-1.5 font-display text-xs font-bold uppercase', r.tone.split(' ')[0])}>
-                      <Icon className="size-3.5" />
-                      {r.label}
-                    </h6>
-                    <div className="flex items-center gap-1">
-                      {hasRoleOverride && !isEditingRole && (
-                        <span className="rounded bg-neon/15 px-1.5 py-0.5 text-[9px] font-bold text-neon">Özel</span>
-                      )}
-                      {allowDrag && !isEditingRole && (
-                        <button
-                          type="button"
-                          onClick={() => openRoleEditor(r.key)}
-                          className="inline-flex items-center gap-1 rounded-md border border-gold/35 bg-gold/10 px-1.5 py-0.5 text-[10px] font-semibold text-gold transition hover:bg-gold/20"
-                        >
-                          <Pencil className="size-2.5" />
-                          Düzenle
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  {isEditingRole ? (
-                    <div className="mt-2.5 space-y-2">
-                      {roleLinesDraft.map((line, idx) => (
-                        <div key={idx} className="flex items-start gap-1.5">
-                          <textarea
-                            rows={2}
-                            value={line}
-                            onChange={(e) =>
-                              setRoleLinesDraft((prev) =>
-                                prev.map((item, i) => (i === idx ? e.target.value : item)),
-                              )
-                            }
-                            maxLength={400}
-                            className={cn(inputClass, 'min-w-0 flex-1 resize-y px-2 py-1 text-[11px] leading-snug')}
-                          />
-                          <button
-                            type="button"
-                            onClick={() => setRoleLinesDraft((prev) => prev.filter((_, i) => i !== idx))}
-                            className="mt-0.5 rounded-md border border-rose-500/40 bg-rose-500/15 p-1 text-rose-300"
-                          >
-                            <Trash2 className="size-3" />
-                          </button>
-                        </div>
-                      ))}
-                      <button
-                        type="button"
-                        disabled={roleLinesDraft.length >= 16}
-                        onClick={() => setRoleLinesDraft((prev) => [...prev, ''])}
-                        className="inline-flex w-full items-center justify-center gap-1 rounded-lg border border-dashed border-neon/45 bg-neon/5 py-1 text-[11px] font-semibold text-neon"
-                      >
-                        <Plus className="size-3" />
-                        Madde Ekle
-                      </button>
-                      <div className="flex flex-wrap items-center gap-1.5 border-t border-border/60 pt-2">
-                        <button
-                          type="button"
-                          disabled={tacticSaving}
-                          onClick={() =>
-                            void persistBossTacticPatch(
-                              boss.id,
-                              {
-                                roleDirectives: {
-                                  [r.key]: roleLinesDraft.map((s) => s.trim()).filter(Boolean),
-                                },
-                              },
-                              `${r.label} notları güncellendi.`,
-                            )
-                          }
-                          className="inline-flex items-center gap-1 rounded-md bg-gradient-to-b from-[#e8c65a] to-[#b8922a] px-2.5 py-1 text-[11px] font-semibold text-[#1a1305]"
-                        >
-                          <Save className="size-3" />
-                          Kaydet
-                        </button>
-                        <button
-                          type="button"
-                          disabled={tacticSaving}
-                          onClick={() => setEditingSection(null)}
-                          className="inline-flex items-center gap-1 rounded-md border border-border bg-[#0b1b2d] px-2 py-1 text-[11px] text-silver"
-                        >
-                          İptal
-                        </button>
-                        {hasRoleOverride && (
-                          <button
-                            type="button"
-                            disabled={tacticSaving}
-                            onClick={() =>
-                              void persistBossTacticPatch(
-                                boss.id,
-                                { roleDirectives: { [r.key]: null } },
-                                `${r.label} notları varsayılana döndürüldü.`,
-                              )
-                            }
-                            className="ml-auto inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-[10px] text-amber-300"
-                          >
-                            <RotateCcw className="size-2.5" />
-                            Sıfırla
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  ) : (
-                    <ul className="mt-2 space-y-2">
-                      {lines.map((line, idx) => (
-                        <li key={`${idx}-${line}`} className="text-xs leading-relaxed text-silver/90">
-                          • {line}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              )
-            })}
           </div>
 
           {/* Collapsible FAQ / Wipe Traps */}

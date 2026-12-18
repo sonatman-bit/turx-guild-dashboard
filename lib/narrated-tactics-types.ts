@@ -5,6 +5,7 @@ export type NarratedTone = 'danger' | 'blue' | 'emerald' | 'gold'
 export interface NarratedActorState {
   id: string
   role: NarratedActorRole
+  bossVariant?: 'keeper-stag' | 'default'
   label?: string
   /** Normalized 0..100 horizontal coordinate (mapped to x * 1.6 in 160x90 SVG space) */
   x: number

@@ -146,6 +146,41 @@ function shortPlayerTag(name: string): string {
   return Array.from(clean).slice(0, 3).join('')
 }
 
+function splitCardLines(raw: string): string[] {
+  const out: string[] = []
+  for (const rawLine of raw.split(/\r?\n/)) {
+    const trimmed = rawLine.trim()
+    if (!trimmed) continue
+    const parenMatch = trimmed.match(/^(.+?)\s*\(([^()]+)\)$/)
+    if (parenMatch && parenMatch[2].includes('·')) {
+      const head = parenMatch[1].trim()
+      if (head) out.push(head)
+      for (const sub of parenMatch[2].split(/\s*·\s*/)) {
+        const cleanSub = sub.trim()
+        if (cleanSub) out.push(cleanSub)
+      }
+      continue
+    }
+    let depth = 0
+    let buf = ''
+    for (let i = 0; i < trimmed.length; i++) {
+      const ch = trimmed[i]
+      if (ch === '(') depth++
+      else if (ch === ')' && depth > 0) depth--
+      if (ch === '·' && depth === 0) {
+        const part = buf.trim()
+        if (part) out.push(part)
+        buf = ''
+      } else {
+        buf += ch
+      }
+    }
+    const last = buf.trim()
+    if (last) out.push(last)
+  }
+  return out
+}
+
 function buildConePath(x: number, y: number, angleDeg: number, spreadDeg: number, length: number): string {
   const half = spreadDeg / 2
   const a1 = ((angleDeg - half) * Math.PI) / 180
@@ -604,7 +639,8 @@ export function RaidTacticsPanel({ config }: { config: RaidGuideConfig }) {
   >(null)
   const [tacticSaving, setTacticSaving] = useState(false)
 
-  const [summaryDraft, setSummaryDraft] = useState('')
+  const [quickMetaDraft, setQuickMetaDraft] = useState<Array<{ label: string; value: string }>>([])
+  const [wipeConditionDraft, setWipeConditionDraft] = useState('')
   const [ptrNoteDraft, setPtrNoteDraft] = useState('')
   const [potionsDraft, setPotionsDraft] = useState<string[]>([])
   const [newPotionInput, setNewPotionInput] = useState('')
@@ -934,7 +970,15 @@ export function RaidTacticsPanel({ config }: { config: RaidGuideConfig }) {
   }, [boss.id])
 
   const bossOverride: StoredBossTacticOverride | undefined = tacticsByBossId[boss.id]
-  const effectiveSummary = bossOverride?.summary ?? boss.summary
+  const defaultQuickMeta = useMemo(() => {
+    const baseMeta = (boss.quickMeta || []).filter(
+      (m) => !['raid', 'hasar tipi'].includes(m.label.toLowerCase()),
+    )
+    return (baseMeta.length > 4 ? baseMeta.filter((m) => m.label.toLowerCase() !== 'kadro') : baseMeta).slice(0, 4)
+  }, [boss.quickMeta])
+  const effectiveQuickMeta = bossOverride?.quickMeta ?? defaultQuickMeta
+  const effectiveWipeCondition =
+    bossOverride && 'wipeCondition' in bossOverride ? bossOverride.wipeCondition : boss.wipeCondition
   const effectivePtrNote =
     bossOverride && 'ptrNote' in bossOverride ? bossOverride.ptrNote : boss.ptrNote
   const effectivePotions = bossOverride?.recommendedPotions ?? boss.recommendedPotions
@@ -955,6 +999,8 @@ export function RaidTacticsPanel({ config }: { config: RaidGuideConfig }) {
       patch: {
         summary?: string | null
         ptrNote?: string | null
+        wipeCondition?: string | null
+        quickMeta?: Array<{ label: string; value: string }> | null
         recommendedPotions?: string[] | null
         totemBreakdown?: StoredBossTotemBreakdownOverride | null
         abilities?: StoredBossAbilityOverride[] | null
@@ -1005,7 +1051,15 @@ export function RaidTacticsPanel({ config }: { config: RaidGuideConfig }) {
   )
 
   const openSummaryEditor = () => {
-    setSummaryDraft(effectiveSummary)
+    const padded = Array.from({ length: 4 }, (_, idx) => {
+      const existing = effectiveQuickMeta[idx]
+      return {
+        label: existing?.label || `Kutu ${idx + 1}`,
+        value: existing ? splitCardLines(existing.value).join('\n') : '',
+      }
+    })
+    setQuickMetaDraft(padded)
+    setWipeConditionDraft(effectiveWipeCondition || '')
     setPtrNoteDraft(effectivePtrNote || '')
     setPotionsDraft([...effectivePotions])
     setNewPotionInput('')
@@ -1024,9 +1078,11 @@ export function RaidTacticsPanel({ config }: { config: RaidGuideConfig }) {
 
   const hasSummaryOverride = Boolean(
     bossOverride &&
-      (bossOverride.summary !== undefined ||
+      (bossOverride.quickMeta !== undefined ||
+        bossOverride.wipeCondition !== undefined ||
         bossOverride.ptrNote !== undefined ||
-        bossOverride.recommendedPotions !== undefined),
+        bossOverride.recommendedPotions !== undefined ||
+        bossOverride.summary !== undefined),
   )
   const hasAbilitiesOverride = Boolean(bossOverride?.abilities !== undefined)
 
@@ -1386,32 +1442,44 @@ export function RaidTacticsPanel({ config }: { config: RaidGuideConfig }) {
             {editingSection === 'summary' ? (
               <div className="mt-3 space-y-3 rounded-xl border border-gold/35 bg-[#0b1b2d]/85 p-3.5">
                 <div>
-                  <label className="mb-1 block text-[11px] font-semibold text-gold uppercase">
-                    Boss Özeti / Genel Taktik
+                  <label className="mb-1.5 block text-[11px] font-semibold text-emerald-400 uppercase">
+                    Özet Bilgi Kutucukları (Her satıra bir bilgi yazın)
                   </label>
-                  <textarea
-                    rows={3}
-                    value={summaryDraft}
-                    onChange={(e) => setSummaryDraft(e.target.value)}
-                    maxLength={1200}
-                    className={cn(inputClass, 'w-full resize-y text-xs leading-relaxed')}
-                  />
+                  <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+                    {quickMetaDraft.map((box, idx) => (
+                      <div key={idx} className="space-y-1.5 rounded-lg border border-border/80 bg-[#071422]/85 p-2.5">
+                        <input
+                          type="text"
+                          value={box.label}
+                          onChange={(e) =>
+                            setQuickMetaDraft((prev) =>
+                              prev.map((item, i) => (i === idx ? { ...item, label: e.target.value } : item)),
+                            )
+                          }
+                          placeholder={`Kutu ${idx + 1} Başlığı`}
+                          maxLength={48}
+                          className={cn(inputClass, 'w-full py-1 text-[11px] font-bold text-emerald-300 uppercase')}
+                        />
+                        <textarea
+                          rows={3}
+                          value={box.value}
+                          onChange={(e) =>
+                            setQuickMetaDraft((prev) =>
+                              prev.map((item, i) => (i === idx ? { ...item, value: e.target.value } : item)),
+                            )
+                          }
+                          placeholder="Her satıra bir bilgi..."
+                          maxLength={280}
+                          className={cn(inputClass, 'w-full resize-y text-xs leading-snug')}
+                        />
+                      </div>
+                    ))}
+                  </div>
                 </div>
+
                 <div>
-                  <label className="mb-1 block text-[11px] font-semibold text-amber-300 uppercase">
-                    Önemli / Raid Lideri Uyarı Notu
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={ptrNoteDraft}
-                    onChange={(e) => setPtrNoteDraft(e.target.value)}
-                    maxLength={800}
-                    className={cn(inputClass, 'w-full resize-y text-xs leading-relaxed')}
-                  />
-                </div>
-                <div>
-                  <label className="mb-1.5 block text-[11px] font-semibold text-emerald-300 uppercase">
-                    Önerilen İksirler & Consumable Listesi
+                  <label className="mb-1.5 block text-[11px] font-semibold text-emerald-400 uppercase">
+                    5. Kutu — Önerilen İksirler (Her öğe ayrı satırda listelenir)
                   </label>
                   <div className="flex flex-wrap gap-1.5">
                     {potionsDraft.map((pot, idx) => (
@@ -1465,22 +1533,56 @@ export function RaidTacticsPanel({ config }: { config: RaidGuideConfig }) {
                     </button>
                   </div>
                 </div>
+
+                <div className="grid gap-2.5 md:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold text-rose-300 uppercase">
+                      Wipe Sebebi (Tek Satır Uyarı)
+                    </label>
+                    <input
+                      type="text"
+                      value={wipeConditionDraft}
+                      onChange={(e) => setWipeConditionDraft(e.target.value)}
+                      maxLength={500}
+                      placeholder="Örn: Treant birikmesi ve mavi bombaların çakışması..."
+                      className={cn(inputClass, 'w-full py-1.5 text-xs')}
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold text-amber-300 uppercase">
+                      Raid Lideri / Ek Uyarı Notu (Opsiyonel)
+                    </label>
+                    <input
+                      type="text"
+                      value={ptrNoteDraft}
+                      onChange={(e) => setPtrNoteDraft(e.target.value)}
+                      maxLength={800}
+                      placeholder="Boş bırakılırsa gizlenir..."
+                      className={cn(inputClass, 'w-full py-1.5 text-xs')}
+                    />
+                  </div>
+                </div>
+
                 <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-2.5">
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
                       disabled={tacticSaving}
-                      onClick={() =>
+                      onClick={() => {
+                        const cleanMeta = quickMetaDraft
+                          .map((m) => ({ label: m.label.trim(), value: m.value.trim() }))
+                          .filter((m) => m.label && m.value)
                         void persistBossTacticPatch(
                           boss.id,
                           {
-                            summary: summaryDraft.trim() || boss.summary,
+                            quickMeta: cleanMeta,
+                            wipeCondition: wipeConditionDraft.trim(),
                             ptrNote: ptrNoteDraft.trim(),
                             recommendedPotions: potionsDraft,
                           },
-                          'Boss özeti ve iksir listesi güncellendi.',
+                          'Boss özet kutucukları güncellendi.',
                         )
-                      }
+                      }}
                       className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-b from-[#e8c65a] to-[#b8922a] px-3 py-1.5 text-xs font-semibold text-[#1a1305] hover:brightness-110 disabled:opacity-60"
                     >
                       <Save className="size-3.5" />
@@ -1503,8 +1605,14 @@ export function RaidTacticsPanel({ config }: { config: RaidGuideConfig }) {
                       onClick={() =>
                         void persistBossTacticPatch(
                           boss.id,
-                          { summary: null, ptrNote: null, recommendedPotions: null },
-                          'Boss özeti varsayılana döndürüldü.',
+                          {
+                            quickMeta: null,
+                            wipeCondition: null,
+                            ptrNote: null,
+                            recommendedPotions: null,
+                            summary: null,
+                          },
+                          'Boss özet kutucukları varsayılana döndürüldü.',
                         )
                       }
                       className="inline-flex items-center gap-1 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-xs text-amber-300"
@@ -1518,45 +1626,46 @@ export function RaidTacticsPanel({ config }: { config: RaidGuideConfig }) {
             ) : (
               <>
                 {/* Uniform 5-Column Equal-Width Summary Boxes */}
-                {(() => {
-                  const baseMeta = (boss.quickMeta || []).filter(
-                    (m) => !['raid', 'hasar tipi'].includes(m.label.toLowerCase()),
-                  )
-                  const fourMeta = (
-                    baseMeta.length > 4 ? baseMeta.filter((m) => m.label.toLowerCase() !== 'kadro') : baseMeta
-                  ).slice(0, 4)
-                  return (
-                    <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
-                      {fourMeta.map((m) => (
-                        <div
-                          key={m.label}
-                          className="flex flex-col justify-center rounded-lg border border-border/75 bg-[#0b1b2d]/75 px-2.5 py-2"
-                        >
-                          <div className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
-                            {m.label}
-                          </div>
-                          <div className="mt-0.5 text-xs font-bold leading-snug text-foreground">{m.value}</div>
+                <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+                  {effectiveQuickMeta.slice(0, 4).map((m) => {
+                    const lines = splitCardLines(m.value)
+                    return (
+                      <div
+                        key={m.label}
+                        className="flex flex-col justify-start rounded-lg border border-border/80 bg-[#0b1b2d]/75 px-3 py-2.5"
+                      >
+                        <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-extrabold tracking-wider text-emerald-400 uppercase">
+                          <span className="inline-block size-1.5 shrink-0 rounded-full bg-emerald-400" />
+                          <span className="truncate">{m.label}</span>
                         </div>
-                      ))}
-                      <div className="flex flex-col justify-center rounded-lg border border-emerald-500/35 bg-emerald-950/20 px-2.5 py-2">
-                        <div className="text-[10px] font-semibold tracking-wider text-emerald-300/90 uppercase">
-                          İksirler
-                        </div>
-                        <div className="mt-0.5 text-xs font-semibold leading-snug text-emerald-200">
-                          {effectivePotions.length > 0 ? effectivePotions.join(' · ') : 'Standart Raid İksirleri'}
-                        </div>
+                        <ul className="space-y-0.5 text-xs leading-snug font-medium text-foreground/95">
+                          {lines.map((line, idx) => (
+                            <li key={`${idx}-${line}`}>{line}</li>
+                          ))}
+                        </ul>
                       </div>
+                    )
+                  })}
+                  <div className="flex flex-col justify-start rounded-lg border border-border/80 bg-[#0b1b2d]/75 px-3 py-2.5">
+                    <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-extrabold tracking-wider text-emerald-400 uppercase">
+                      <span className="inline-block size-1.5 shrink-0 rounded-full bg-emerald-400" />
+                      <span>İksirler</span>
                     </div>
-                  )
-                })()}
+                    <ul className="space-y-0.5 text-xs leading-snug font-medium text-foreground/95">
+                      {(effectivePotions.length > 0 ? effectivePotions : ['Standart Raid İksirleri']).map((pot) => (
+                        <li key={pot}>{pot}</li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
 
                 {/* Slim 1-line Wipe Condition */}
-                {boss.wipeCondition && (
+                {effectiveWipeCondition && (
                   <div className="mt-2 flex items-center gap-2 rounded-lg border border-rose-500/40 bg-rose-950/25 px-2.5 py-1.5 text-[11px] leading-snug text-rose-200">
                     <AlertTriangle className="size-3.5 shrink-0 text-rose-400" />
                     <div>
                       <strong className="font-bold text-rose-300 uppercase">Wipe Sebebi: </strong>
-                      <span>{boss.wipeCondition}</span>
+                      <span>{effectiveWipeCondition}</span>
                     </div>
                   </div>
                 )}

@@ -65,6 +65,8 @@ export async function POST(request: Request) {
       patch?: {
         summary?: string | null
         ptrNote?: string | null
+        wipeCondition?: string | null
+        quickMeta?: StoredBossTacticOverride['quickMeta'] | null
         recommendedPotions?: string[] | null
         totemBreakdown?: StoredBossTacticOverride['totemBreakdown'] | null
         abilities?: StoredBossTacticOverride['abilities'] | null
@@ -110,6 +112,14 @@ export async function POST(request: Request) {
       if ('ptrNote' in patch) {
         if (patch.ptrNote === null) delete current.ptrNote
         else current.ptrNote = patch.ptrNote
+      }
+      if ('wipeCondition' in patch) {
+        if (patch.wipeCondition === null) delete current.wipeCondition
+        else current.wipeCondition = patch.wipeCondition
+      }
+      if ('quickMeta' in patch) {
+        if (patch.quickMeta === null) delete current.quickMeta
+        else current.quickMeta = patch.quickMeta
       }
       if ('recommendedPotions' in patch) {
         if (patch.recommendedPotions === null) delete current.recommendedPotions

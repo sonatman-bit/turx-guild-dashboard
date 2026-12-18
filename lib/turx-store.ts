@@ -279,9 +279,16 @@ export type StoredBossTotemBreakdownOverride = {
   totems: StoredBossTotemItemOverride[]
 }
 
+export type StoredBossQuickMetaItem = {
+  label: string
+  value: string
+}
+
 export type StoredBossTacticOverride = {
   summary?: string
   ptrNote?: string
+  wipeCondition?: string
+  quickMeta?: StoredBossQuickMetaItem[]
   recommendedPotions?: string[]
   totemBreakdown?: StoredBossTotemBreakdownOverride
   abilities?: StoredBossAbilityOverride[]
@@ -329,6 +336,22 @@ export function normalizeBossTacticOverride(raw: unknown): StoredBossTacticOverr
   }
   if (typeof o.ptrNote === 'string') {
     out.ptrNote = o.ptrNote.trim().slice(0, 800)
+  }
+  if (typeof o.wipeCondition === 'string') {
+    out.wipeCondition = o.wipeCondition.trim().slice(0, 500)
+  }
+  if (Array.isArray(o.quickMeta)) {
+    const cleanMeta: StoredBossQuickMetaItem[] = []
+    for (const item of o.quickMeta.slice(0, 6)) {
+      if (!item || typeof item !== 'object') continue
+      const m = item as Record<string, unknown>
+      const label = typeof m.label === 'string' ? m.label.trim().slice(0, 48) : ''
+      const value = typeof m.value === 'string' ? m.value.trim().slice(0, 280) : ''
+      if (label || value) {
+        cleanMeta.push({ label: label || 'Bilgi', value })
+      }
+    }
+    out.quickMeta = cleanMeta
   }
   if (Array.isArray(o.recommendedPotions)) {
     const pots = normalizeStringList(o.recommendedPotions, 16, 100)
@@ -414,6 +437,8 @@ export function normalizeBossTacticOverride(raw: unknown): StoredBossTacticOverr
   const hasContent =
     out.summary !== undefined ||
     out.ptrNote !== undefined ||
+    out.wipeCondition !== undefined ||
+    out.quickMeta !== undefined ||
     out.recommendedPotions !== undefined ||
     out.totemBreakdown !== undefined ||
     out.abilities !== undefined ||

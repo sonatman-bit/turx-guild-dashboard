@@ -1,47 +1,65 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900">
   <defs>
-    <linearGradient id="canyonRock" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#090b10"/>
-      <stop offset="22%" stop-color="#141822"/>
-      <stop offset="50%" stop-color="#191e2a"/>
-      <stop offset="78%" stop-color="#141822"/>
-      <stop offset="100%" stop-color="#090b10"/>
-    </linearGradient>
-    <radialGradient id="courtyardFloor" cx="50%" cy="50%" r="55%">
-      <stop offset="0%" stop-color="#252934"/>
-      <stop offset="70%" stop-color="#1b1f29"/>
-      <stop offset="100%" stop-color="#12151d"/>
+    <radialGradient id="battalionGrass" cx="50%" cy="50%" r="65%">
+      <stop offset="0%" stop-color="#3c4d28" />
+      <stop offset="60%" stop-color="#2b381c" />
+      <stop offset="88%" stop-color="#192211" />
+      <stop offset="100%" stop-color="#0b1008" />
     </radialGradient>
-    <filter id="glowAmber" x="-20%" y="-20%" width="140%" height="140%">
-      <feGaussianBlur stdDeviation="6"/>
-    </filter>
+    <radialGradient id="pineTop" cx="45%" cy="42%" r="55%">
+      <stop offset="0%" stop-color="#2d4c21" />
+      <stop offset="65%" stop-color="#182911" />
+      <stop offset="100%" stop-color="#0c1408" />
+    </radialGradient>
   </defs>
-  <rect width="1600" height="900" fill="url(#canyonRock)"/>
-  <!-- Towering canyon walls left and right -->
-  <path d="M 0 0 L 345 0 L 295 210 L 330 450 L 285 695 L 350 900 L 0 900 Z" fill="#0d1017" stroke="#242b38" stroke-width="4"/>
-  <path d="M 1600 0 L 1255 0 L 1305 210 L 1270 450 L 1315 695 L 1250 900 L 1600 900 Z" fill="#0d1017" stroke="#242b38" stroke-width="4"/>
-  <!-- North ridge barricade (Commander spawns) -->
-  <path d="M 345 0 L 1255 0 L 1210 105 L 980 120 L 945 75 L 655 75 L 620 120 L 390 105 Z" fill="#12151f" stroke="#2f3749" stroke-width="3"/>
-  <!-- Main fortified stone courtyard -->
-  <rect x="335" y="125" width="930" height="635" rx="34" fill="url(#courtyardFloor)" stroke="#333c4d" stroke-width="5"/>
-  <!-- Stone paving grid lines (subtle) -->
-  <g stroke="#29303f" stroke-width="2" opacity="0.65">
-    <line x1="335" y1="335" x2="1265" y2="335"/>
-    <line x1="335" y1="545" x2="1265" y2="545"/>
-    <line x1="640" y1="125" x2="640" y2="760"/>
-    <line x1="960" y1="125" x2="960" y2="760"/>
+
+  <rect width="1600" height="900" fill="url(#battalionGrass)" />
+
+  <!-- Oval Looping Cobblestone/Dirt Road surrounding Central Grassy Island -->
+  <ellipse cx="835" cy="465" rx="345" ry="260" fill="none" stroke="#6f6348" stroke-width="76" opacity="0.72" />
+  <ellipse cx="835" cy="465" rx="345" ry="260" fill="none" stroke="#857758" stroke-width="3" stroke-dasharray="22 14" opacity="0.45" />
+  <!-- West Entry Path through the West Gap -->
+  <path d="M 180 430 L 510 435 L 510 505 L 180 515 Z" fill="#6f6348" opacity="0.72" />
+
+  <!-- Pale Stone Ruin Wall along Western Perimeter with Arched "Batı Geçidi" Gap -->
+  <g fill="#9e998b" stroke="#454238" stroke-width="3">
+    <path d="M 415 215 C 375 280 355 340 350 400 L 405 405 C 412 350 432 295 468 242 Z" />
+    <path d="M 350 530 C 358 600 385 668 430 725 L 482 688 C 442 638 418 580 410 525 Z" />
+    <!-- Gap Flanking Stone Pillars -->
+    <rect x="344" y="390" width="66" height="32" rx="4" fill="#b3ae9e" />
+    <rect x="344" y="510" width="66" height="32" rx="4" fill="#b3ae9e" />
   </g>
-  <!-- North-West, North-Center, North-East commander platforms -->
-  <circle cx="485" cy="240" r="68" fill="#1d222e" stroke="#475569" stroke-width="2" opacity="0.8"/>
-  <circle cx="800" cy="220" r="76" fill="#1d222e" stroke="#f59e0b" stroke-width="2" opacity="0.45"/>
-  <circle cx="1115" cy="240" r="68" fill="#1d222e" stroke="#475569" stroke-width="2" opacity="0.8"/>
-  <!-- South Bastion Entry Road -->
-  <path d="M 695 760 L 675 900 L 925 900 L 905 760 Z" fill="#1a1f29" stroke="#364152" stroke-width="4"/>
-  <line x1="688" y1="815" x2="912" y2="815" stroke="#2b3444" stroke-width="3"/>
-  <line x1="680" y1="860" x2="920" y2="860" stroke="#2b3444" stroke-width="3"/>
-  <!-- Torch braziers along bastion pillars -->
-  <g fill="#f59e0b" opacity="0.7" filter="url(#glowAmber)">
-    <circle cx="375" cy="180" r="8"/><circle cx="1225" cy="180" r="8"/>
-    <circle cx="695" cy="772" r="8"/><circle cx="905" cy="772" r="8"/>
+  <text x="378" y="472" fill="#fde68a" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="800" text-anchor="middle" stroke="#0b1008" stroke-width="4" paint-order="stroke">
+    Batı Geçidi
+  </text>
+
+  <!-- Central Grassy Island with East-Center Stone Pedestal & Statue -->
+  <ellipse cx="835" cy="465" rx="235" ry="155" fill="#3a4c26" stroke="#4c6134" stroke-width="3" />
+  <g transform="translate(880 465)">
+    <circle r="54" fill="#777266" stroke="#3c3a32" stroke-width="3.5" />
+    <circle r="40" fill="#928c7d" stroke="#4e4b41" stroke-width="2" />
+    <!-- Top-down robed statue silhouette on pedestal -->
+    <circle r="19" fill="#b5afa0" stroke="#534f44" stroke-width="2.5" />
+    <circle cx="3" cy="-2" r="9" fill="#d0cab9" />
+  </g>
+
+  <!-- Dense North Pine Tree Cluster (North Fire-Drop Margin) -->
+  <g>
+    <circle cx="545" cy="115" r="78" fill="url(#pineTop)" />
+    <circle cx="675" cy="95" r="88" fill="url(#pineTop)" />
+    <circle cx="810" cy="108" r="82" fill="url(#pineTop)" />
+    <circle cx="945" cy="120" r="74" fill="url(#pineTop)" />
+    <text x="645" y="185" fill="#fb923c" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="800" text-anchor="middle" stroke="#0b1008" stroke-width="3.5" paint-order="stroke">
+      Kuzey (Fel Fire Alanı)
+    </text>
+  </g>
+
+  <!-- Outer Forest Perimeter -->
+  <g opacity="0.9">
+    <circle cx="105" cy="110" r="145" fill="url(#pineTop)" />
+    <circle cx="1495" cy="105" r="150" fill="url(#pineTop)" />
+    <circle cx="105" cy="800" r="145" fill="url(#pineTop)" />
+    <circle cx="1505" cy="805" r="150" fill="url(#pineTop)" />
+    <circle cx="1555" cy="465" r="120" fill="url(#pineTop)" />
   </g>
 </svg>

@@ -1,43 +1,76 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900">
   <defs>
-    <radialGradient id="groveAbyss" cx="50%" cy="48%" r="72%">
-      <stop offset="0%" stop-color="#0d1e18"/>
-      <stop offset="65%" stop-color="#07120e"/>
-      <stop offset="100%" stop-color="#030806"/>
+    <radialGradient id="voidSky" cx="50%" cy="50%" r="65%">
+      <stop offset="0%" stop-color="#0d1725" />
+      <stop offset="70%" stop-color="#060b12" />
+      <stop offset="100%" stop-color="#020407" />
     </radialGradient>
-    <radialGradient id="groveStone" cx="50%" cy="48%" r="52%">
-      <stop offset="0%" stop-color="#1d2b24"/>
-      <stop offset="68%" stop-color="#14201a"/>
-      <stop offset="100%" stop-color="#0d1612"/>
+    <!-- Lower East Tan/Gray Cobblestone Courtyard -->
+    <linearGradient id="courtyardStone" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#4e4b40" />
+      <stop offset="55%" stop-color="#686151" />
+      <stop offset="100%" stop-color="#7c735f" />
+    </linearGradient>
+    <!-- West Raised Circular Pale Elven Star-Medallion Platform -->
+    <radialGradient id="westMedallion" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#908e81" />
+      <stop offset="74%" stop-color="#737265" />
+      <stop offset="100%" stop-color="#4d523c" />
     </radialGradient>
-    <filter id="druidGlow" x="-20%" y="-20%" width="140%" height="140%">
-      <feGaussianBlur stdDeviation="6"/>
-    </filter>
   </defs>
-  <rect width="1600" height="900" fill="url(#groveAbyss)"/>
-  <!-- Lush dark emerald forest perimeter -->
-  <g opacity="0.68" fill="#0d261c">
-    <circle cx="145" cy="130" r="150"/><circle cx="120" cy="410" r="145"/><circle cx="170" cy="705" r="145"/>
-    <circle cx="1455" cy="130" r="150"/><circle cx="1480" cy="410" r="145"/><circle cx="1430" cy="705" r="145"/>
+
+  <rect width="1600" height="900" fill="url(#voidSky)" />
+
+  <!-- Subtle Void Cliff Drop Rim & Rubble Boulders below East Rim -->
+  <ellipse cx="920" cy="468" rx="465" ry="305" fill="#231f19" opacity="0.85" />
+  <circle cx="1370" cy="365" r="24" fill="#5e594c" />
+  <circle cx="1395" cy="545" r="20" fill="#5e594c" />
+
+  <!-- Lower Center & East Courtyard Floor -->
+  <path
+    d="M 540 190 C 760 155 1120 155 1335 245 C 1410 355 1410 545 1335 655 C 1120 745 760 745 540 710 Z"
+    fill="url(#courtyardStone)"
+    stroke="#3e3a31"
+    stroke-width="5"
+  />
+
+  <!-- Low Broken Curb Walls framing North & South + Fallen Fluted Column N-Center -->
+  <g fill="#7d786a" stroke="#3c3930" stroke-width="2.5">
+    <rect x="640" y="165" width="380" height="26" rx="4" />
+    <rect x="660" y="708" width="360" height="26" rx="4" />
+    <!-- Fallen fluted column N-center -->
+    <rect x="780" y="215" width="125" height="28" rx="6" transform="rotate(-14 840 229)" fill="#969182" />
   </g>
-  <!-- Grand Symmetrical Druidic Grove Clearing -->
-  <ellipse cx="800" cy="445" rx="490" ry="350" fill="url(#groveStone)" stroke="#2f4a3c" stroke-width="5"/>
-  <!-- 4 Outer Quadrant Stone Alcoves (20+ yd separation pads for the 4 Council Druids!) -->
-  <g fill="#182720" stroke="#3c614e" stroke-width="3">
-    <circle cx="490" cy="245" r="78"/><circle cx="1110" cy="245" r="78"/>
-    <circle cx="490" cy="645" r="78"/><circle cx="1110" cy="645" r="78"/>
+
+  <!-- West Raised Circular Pale Stone/Mossy Elven Star-Medallion Platform (Sendariel + Treant Kite) -->
+  <g transform="translate(415 450)">
+    <circle cx="8" cy="12" r="278" fill="#05080b" opacity="0.7" />
+    <circle r="270" fill="url(#westMedallion)" stroke="#3c3b33" stroke-width="6" />
+    <circle r="240" fill="none" stroke="#475c35" stroke-width="10" opacity="0.52" />
+    <circle r="218" fill="none" stroke="#a6a395" stroke-width="2.5" opacity="0.65" />
+    <!-- 8-Pointed Carved Elven Star Medallion -->
+    <g stroke="#545348" stroke-width="3" fill="none" opacity="0.55">
+      <polygon points="0,-165 42,-42 165,0 42,42 0,165 -42,42 -165,0 -42,-42" />
+      <polygon points="-116,-116 0,-60 116,-116 60,0 116,116 0,60 -116,116 -60,0" />
+      <circle r="68" />
+    </g>
+    <text x="0" y="8" fill="#d9f99d" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="800" text-anchor="middle" opacity="0.75" stroke="#182010" stroke-width="3.5" paint-order="stroke">
+      Batı Platform (Sendariel Kite Halkası)
+    </text>
   </g>
-  <!-- Glowing Emerald Quadrant Nodes -->
-  <g fill="#34d399" opacity="0.55" filter="url(#druidGlow)">
-    <circle cx="490" cy="245" r="9"/><circle cx="1110" cy="245" r="9"/>
-    <circle cx="490" cy="645" r="9"/><circle cx="1110" cy="645" r="9"/>
+
+  <!-- NE & SE Hollow Octagonal Stone Pillars on East Rim (Starsong LOS Pillar at SE!) -->
+  <g transform="translate(1195 275)">
+    <circle r="38" fill="#3a372f" stroke="#221f1a" stroke-width="3" />
+    <circle r="30" fill="#9a9586" stroke="#49453b" stroke-width="3" />
+    <circle r="15" fill="#23201b" />
   </g>
-  <!-- Center Grove Divider Lines & Sacred Healer Hub Ring -->
-  <g stroke="#294235" stroke-width="2" stroke-dasharray="10 10" opacity="0.6">
-    <line x1="800" y1="110" x2="800" y2="780"/>
-    <line x1="330" y1="445" x2="1270" y2="445"/>
+  <g transform="translate(1195 625)">
+    <circle r="40" fill="#3a372f" stroke="#221f1a" stroke-width="3" />
+    <circle r="32" fill="#a8a393" stroke="#fbbf24" stroke-width="3" />
+    <circle r="16" fill="#23201b" />
+    <text x="0" y="58" fill="#fde68a" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="800" text-anchor="middle" stroke="#060b12" stroke-width="4" paint-order="stroke">
+      GD Sütunu (Starsurge LOS)
+    </text>
   </g>
-  <circle cx="800" cy="445" r="135" fill="#17241d" stroke="#47735c" stroke-width="3" opacity="0.8"/>
-  <!-- South Vine-Stone Arch Entry -->
-  <path d="M 705 785 L 685 900 L 915 900 L 895 785 Z" fill="#14201a" stroke="#2f4a3c" stroke-width="4"/>
 </svg>

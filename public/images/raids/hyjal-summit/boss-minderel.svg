@@ -1,44 +1,64 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900">
   <defs>
-    <radialGradient id="frostAbyss" cx="50%" cy="48%" r="72%">
-      <stop offset="0%" stop-color="#0f202c"/>
-      <stop offset="65%" stop-color="#08131b"/>
-      <stop offset="100%" stop-color="#04090e"/>
+    <!-- Deep Dark Arctic Coastal Water -->
+    <radialGradient id="arcticSea" cx="56%" cy="38%" r="72%">
+      <stop offset="0%" stop-color="#0f293d" />
+      <stop offset="55%" stop-color="#091b2b" />
+      <stop offset="100%" stop-color="#040c14" />
     </radialGradient>
-    <radialGradient id="glacialFloor" cx="50%" cy="48%" r="54%">
-      <stop offset="0%" stop-color="#1f2e3a"/>
-      <stop offset="68%" stop-color="#15212b"/>
-      <stop offset="100%" stop-color="#0e1720"/>
+    <!-- Snowy Dark-Earth Clearing Ground -->
+    <radialGradient id="snowClearing" cx="44%" cy="62%" r="54%">
+      <stop offset="0%" stop-color="#3a454f" />
+      <stop offset="68%" stop-color="#29323a" />
+      <stop offset="100%" stop-color="#192028" />
     </radialGradient>
-    <filter id="iceGlow" x="-20%" y="-20%" width="140%" height="140%">
-      <feGaussianBlur stdDeviation="8"/>
-    </filter>
   </defs>
-  <rect width="1600" height="900" fill="url(#frostAbyss)"/>
-  <!-- Snow-dusted Alpine Pine Clusters around perimeter -->
-  <g opacity="0.7">
-    <circle cx="145" cy="120" r="145" fill="#0d2229"/><circle cx="120" cy="365" r="140" fill="#0f2830"/>
-    <circle cx="165" cy="635" r="145" fill="#0d2229"/><circle cx="315" cy="825" r="130" fill="#10272f"/>
-    <circle cx="1455" cy="120" r="145" fill="#0d2229"/><circle cx="1480" cy="365" r="140" fill="#0f2830"/>
-    <circle cx="1435" cy="635" r="145" fill="#0d2229"/><circle cx="1285" cy="825" r="130" fill="#10272f"/>
+
+  <rect width="1600" height="900" fill="url(#arcticSea)" />
+
+  <!-- Snowy Dark-Earth Coastal Platform (SW-Center-S; Open Arctic Water spans NW-N-NE-SE) -->
+  <path
+    d="M 280 560 C 270 430 345 340 485 320 C 660 295 855 320 995 415 C 1105 495 1130 650 1045 775 C 940 875 680 880 490 830 C 345 785 288 680 280 560 Z"
+    fill="url(#snowClearing)"
+    stroke="#64748b"
+    stroke-width="4"
+  />
+
+  <!-- East Sentinel Entry Path -->
+  <path d="M 1030 465 L 1360 445 L 1370 535 L 1065 550 Z" fill="#3a4248" stroke="#64748b" stroke-width="2" opacity="0.82" />
+  <text x="1220" y="502" fill="#fde68a" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="800" text-anchor="middle" stroke="#040c14" stroke-width="4" paint-order="stroke">
+    Sentinel Girişi (Doğu)
+  </text>
+
+  <!-- Jagged Pale-Blue/White Off-Platform Icebergs NW & NE (Talons!) + Ice Floes along North/East -->
+  <g fill="#bae6fd" stroke="#38bdf8" stroke-width="2.5">
+    <!-- NW Iceberg (Talon #1) -->
+    <g transform="translate(505 190)">
+      <polygon points="-75,-24 -25,-48 55,-34 82,12 36,42 -48,36 -82,4" opacity="0.88" />
+      <polygon points="-45,-12 22,-22 48,10 -22,22" fill="#e0f2fe" stroke="none" />
+      <text x="0" y="64" fill="#7dd3fc" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="800" text-anchor="middle" stroke="#040c14" stroke-width="3.5" paint-order="stroke">
+        KB Buzdağı (Talon)
+      </text>
+    </g>
+    <!-- NE Iceberg (Talon #2) -->
+    <g transform="translate(1085 205)">
+      <polygon points="-72,-28 18,-46 78,-12 64,36 -18,44 -76,12" opacity="0.88" />
+      <polygon points="-38,-14 36,-18 44,16 -24,20" fill="#e0f2fe" stroke="none" />
+      <text x="0" y="66" fill="#7dd3fc" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="800" text-anchor="middle" stroke="#040c14" stroke-width="3.5" paint-order="stroke">
+        KD Buzdağı (Talon)
+      </text>
+    </g>
+    <!-- Smaller Ice Floes along N & E Water Channel -->
+    <polygon points="755,145 815,132 842,168 785,182" opacity="0.72" />
+    <polygon points="1220,305 1278,292 1295,335 1235,342" opacity="0.72" />
+    <polygon points="1255,610 1315,595 1335,640 1272,652" opacity="0.68" />
   </g>
-  <!-- Frosted Amphitheater Clearing -->
-  <ellipse cx="800" cy="445" rx="480" ry="345" fill="url(#glacialFloor)" stroke="#3b566b" stroke-width="5"/>
-  <!-- Icy crystal veins & snowdrift pockets along edges -->
-  <g fill="#bae6fd" opacity="0.08" filter="url(#iceGlow)">
-    <ellipse cx="385" cy="360" rx="55" ry="95"/>
-    <ellipse cx="1215" cy="360" rx="55" ry="95"/>
-    <ellipse cx="800" cy="135" rx="145" ry="45"/>
+
+  <!-- South Ala'ro Friendly Bear Ground Spot -->
+  <g transform="translate(705 745)">
+    <circle r="38" fill="rgba(52, 211, 153, 0.14)" stroke="#34d399" stroke-width="2" stroke-dasharray="6 4" />
+    <text x="0" y="54" fill="#6ee7b7" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="800" text-anchor="middle" stroke="#040c14" stroke-width="3.5" paint-order="stroke">
+      Ala&apos;ro (%100&apos;e İyileştir)
+    </text>
   </g>
-  <!-- Inner frost druidic circle -->
-  <circle cx="800" cy="445" r="225" fill="none" stroke="#365369" stroke-width="2.5" stroke-dasharray="10 8" opacity="0.7"/>
-  <!-- Glacial Monoliths along upper rim -->
-  <g fill="#1c3445" stroke="#67e8f9" stroke-width="2" opacity="0.65">
-    <polygon points="480,175 510,195 495,228 465,215"/>
-    <polygon points="1120,175 1135,215 1105,228 1090,195"/>
-  </g>
-  <!-- South Snow-Packed Stone Entry -->
-  <path d="M 705 780 L 685 900 L 915 900 L 895 780 Z" fill="#17242e" stroke="#3b566b" stroke-width="4"/>
-  <circle cx="712" cy="792" r="7" fill="#67e8f9" opacity="0.75" filter="url(#iceGlow)"/>
-  <circle cx="888" cy="792" r="7" fill="#67e8f9" opacity="0.75" filter="url(#iceGlow)"/>
 </svg>

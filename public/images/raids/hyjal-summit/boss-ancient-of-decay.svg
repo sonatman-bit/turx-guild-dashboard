@@ -1,59 +1,96 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900">
   <defs>
-    <radialGradient id="decayAbyss" cx="50%" cy="48%" r="72%">
-      <stop offset="0%" stop-color="#141e13"/>
-      <stop offset="60%" stop-color="#0b120b"/>
-      <stop offset="100%" stop-color="#050806"/>
+    <radialGradient id="decayClearing" cx="50%" cy="50%" r="64%">
+      <stop offset="0%" stop-color="#3f5129" />
+      <stop offset="58%" stop-color="#2c3a1d" />
+      <stop offset="86%" stop-color="#192312" />
+      <stop offset="100%" stop-color="#0b1008" />
     </radialGradient>
-    <radialGradient id="decayGlade" cx="50%" cy="48%" r="52%">
-      <stop offset="0%" stop-color="#222a1e"/>
-      <stop offset="65%" stop-color="#192117"/>
-      <stop offset="100%" stop-color="#10160f"/>
+    <radialGradient id="mossTint" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#536834" stop-opacity="0.55" />
+      <stop offset="100%" stop-color="#2c3a1d" stop-opacity="0" />
     </radialGradient>
-    <radialGradient id="sporeRim" cx="50%" cy="48%" r="52%">
-      <stop offset="76%" stop-color="#84cc16" stop-opacity="0"/>
-      <stop offset="91%" stop-color="#84cc16" stop-opacity="0.16"/>
-      <stop offset="100%" stop-color="#65a30d" stop-opacity="0.03"/>
+    <radialGradient id="canopy" cx="45%" cy="42%" r="55%">
+      <stop offset="0%" stop-color="#2c441e" />
+      <stop offset="65%" stop-color="#16230f" />
+      <stop offset="100%" stop-color="#0b1107" />
     </radialGradient>
-    <filter id="blurDecay" x="-20%" y="-20%" width="140%" height="140%">
-      <feGaussianBlur stdDeviation="8"/>
-    </filter>
   </defs>
-  <rect width="1600" height="900" fill="url(#decayAbyss)"/>
-  <!-- Outer blighted forest canopy -->
-  <g opacity="0.72">
-    <circle cx="140" cy="120" r="155" fill="#0f1b0e"/><circle cx="310" cy="70" r="120" fill="#152313"/>
-    <circle cx="110" cy="340" r="150" fill="#0d180c"/><circle cx="130" cy="570" r="155" fill="#132111"/>
-    <circle cx="240" cy="805" r="145" fill="#0e190d"/><circle cx="1455" cy="125" r="155" fill="#0f1b0e"/>
-    <circle cx="1290" cy="75" r="125" fill="#152313"/><circle cx="1490" cy="345" r="150" fill="#0d180c"/>
-    <circle cx="1465" cy="575" r="150" fill="#132111"/><circle cx="1360" cy="810" r="145" fill="#0e190d"/>
+
+  <rect width="1600" height="900" fill="url(#decayClearing)" />
+
+  <!-- Natural mossy ground variations -->
+  <ellipse cx="540" cy="360" rx="220" ry="150" fill="url(#mossTint)" />
+  <ellipse cx="1020" cy="520" rx="240" ry="170" fill="url(#mossTint)" />
+  <ellipse cx="780" cy="240" rx="210" ry="120" fill="url(#mossTint)" />
+  <ellipse cx="740" cy="680" rx="260" ry="120" fill="url(#mossTint)" />
+
+  <!-- Subtle outer arena boundary ring (edge rotation track) -->
+  <circle cx="800" cy="450" r="355" fill="none" stroke="#5c4f3b" stroke-width="22" opacity="0.24" />
+  <circle cx="800" cy="450" r="365" fill="none" stroke="#857558" stroke-width="2.5" stroke-dasharray="18 14" opacity="0.38" />
+
+  <!-- Patchy cobblestone road segments curving NE (~1:00-2:00) & S (~5:30-6:30) matching real terrain -->
+  <g fill="#7d725b" stroke="#473f31" stroke-width="2" opacity="0.72">
+    <!-- NE road segment -->
+    <path d="M 885 110 C 965 125 1035 160 1095 215 L 1035 280 C 985 230 925 205 860 190 Z" fill="#6b5e46" stroke="none" opacity="0.55" />
+    <polygon points="895,128 935,124 942,155 902,162" />
+    <polygon points="948,136 992,150 978,184 940,168" />
+    <polygon points="996,162 1038,185 1020,218 982,194" />
+    <polygon points="1038,198 1076,225 1052,258 1018,228" />
+    <!-- S road segment -->
+    <path d="M 650 740 C 735 765 825 765 910 735 L 885 660 C 815 685 740 685 670 665 Z" fill="#6b5e46" stroke="none" opacity="0.52" />
+    <polygon points="690,692 738,698 730,734 682,725" />
+    <polygon points="750,700 802,698 796,736 745,735" />
+    <polygon points="814,696 862,684 854,724 808,732" />
   </g>
-  <!-- South corrupted root path entry -->
-  <path d="M 705 745 L 685 900 L 915 900 L 895 745 Z" fill="#161d14" stroke="#2c3a27" stroke-width="4"/>
-  <path d="M 720 820 L 880 820 M 712 865 L 888 865" stroke="#243020" stroke-width="3"/>
-  <!-- Main blighted stone-earth clearing -->
-  <ellipse cx="800" cy="445" rx="490" ry="345" fill="url(#decayGlade)" stroke="#33412b" stroke-width="5"/>
-  <ellipse cx="800" cy="445" rx="490" ry="345" fill="url(#sporeRim)"/>
-  <!-- Outer fungal ring pockets (visual cue for Mycosis outer drop rim) -->
-  <g fill="#4d7c0f" opacity="0.24" filter="url(#blurDecay)">
-    <ellipse cx="365" cy="435" rx="58" ry="85"/>
-    <ellipse cx="1235" cy="435" rx="58" ry="85"/>
-    <ellipse cx="445" cy="210" rx="75" ry="44"/>
-    <ellipse cx="1155" cy="210" rx="75" ry="44"/>
-    <ellipse cx="465" cy="680" rx="70" ry="40"/>
-    <ellipse cx="1135" cy="680" rx="70" ry="40"/>
+
+  <!-- Broken Pale Stone Pillars NNW (~11:30) and ENE (~2:00) -->
+  <g transform="translate(885 118) rotate(22)" fill="#9e998c" stroke="#47443c" stroke-width="2">
+    <rect x="-14" y="-26" width="28" height="52" rx="4" />
+    <line x1="-14" y1="-8" x2="14" y2="-8" stroke="#625d52" stroke-width="2" />
   </g>
-  <!-- Twisted dead tree roots creeping onto terrace rim -->
-  <g stroke="#2c241b" stroke-width="10" stroke-linecap="round" fill="none" opacity="0.65">
-    <path d="M 320 265 Q 405 305 445 275"/><path d="M 1280 265 Q 1195 305 1155 275"/>
-    <path d="M 340 620 Q 415 580 455 600"/><path d="M 1260 620 Q 1185 580 1145 600"/>
+  <g transform="translate(1152 215) rotate(48)" fill="#a39e90" stroke="#4a463d" stroke-width="2">
+    <rect x="-13" y="-24" width="26" height="48" rx="4" />
+    <rect x="-8" y="-18" width="16" height="36" fill="#bab4a6" opacity="0.55" />
   </g>
-  <!-- Mossy inner cracks & subtle ancient glade circle -->
-  <circle cx="800" cy="445" r="245" fill="none" stroke="#2f3e27" stroke-width="2" stroke-dasharray="10 8" opacity="0.7"/>
-  <circle cx="800" cy="445" r="115" fill="none" stroke="#365314" stroke-width="2" opacity="0.45"/>
-  <!-- North boss root altar -->
-  <ellipse cx="800" cy="225" rx="95" ry="52" fill="#1e291a" stroke="#3f6212" stroke-width="2" opacity="0.75"/>
-  <!-- Torchlights at south entry -->
-  <circle cx="705" cy="775" r="7" fill="#a3e635" opacity="0.7" filter="url(#blurDecay)"/>
-  <circle cx="895" cy="775" r="7" fill="#a3e635" opacity="0.7" filter="url(#blurDecay)"/>
+
+  <!-- Large Ruined Mossy Stone Archway/Walls ESE (~3:30-4:00) & S (~5:45) -->
+  <g transform="translate(1170 495) rotate(-18)">
+    <ellipse cx="0" cy="10" rx="88" ry="56" fill="#090d06" opacity="0.55" />
+    <polygon points="-58,-48 36,-56 78,10 38,64 -52,48 -72,-8" fill="#8b8779" stroke="#3f3c33" stroke-width="3" />
+    <polygon points="-38,-32 22,-36 52,8 22,42 -36,30" fill="#a7a393" />
+    <rect x="-78" y="-14" width="70" height="22" rx="3" transform="rotate(-35)" fill="#b3ae9e" stroke="#47443b" stroke-width="2.5" />
+    <path d="M -22,-35 Q 15,-12 28,28" fill="none" stroke="#475b28" stroke-width="9" opacity="0.7" />
+  </g>
+  <g transform="translate(760 808) rotate(-26)">
+    <polygon points="-92,-16 86,-30 72,34 -78,42" fill="#8d887b" stroke="#413e35" stroke-width="3" />
+    <polygon points="-64,-6 62,-16 52,18 -56,22" fill="#aba696" />
+    <line x1="-18" y1="-22" x2="-12" y2="38" stroke="#495732" stroke-width="5" opacity="0.65" />
+  </g>
+
+  <!-- Dense Leafy Tree Canopy NNW (~11:00) + Outer Forest Perimeter -->
+  <g transform="translate(595 148)">
+    <ellipse cx="8" cy="12" rx="85" ry="76" fill="#090e06" opacity="0.6" />
+    <circle cx="-25" cy="-18" r="56" fill="#2d4c1e" stroke="#182a0f" stroke-width="3" />
+    <circle cx="28" cy="-10" r="50" fill="#375c24" stroke="#182a0f" stroke-width="3" />
+    <circle cx="0" cy="24" r="48" fill="#28441a" stroke="#182a0f" stroke-width="3" />
+    <circle cx="-4" cy="-6" r="34" fill="#46732d" opacity="0.8" />
+  </g>
+  <g opacity="0.9">
+    <circle cx="95" cy="95" r="140" fill="url(#canopy)" />
+    <circle cx="245" cy="45" r="105" fill="url(#canopy)" />
+    <circle cx="1510" cy="95" r="145" fill="url(#canopy)" />
+    <circle cx="105" cy="805" r="135" fill="url(#canopy)" />
+    <circle cx="1495" cy="805" r="145" fill="url(#canopy)" />
+    <circle cx="55" cy="445" r="110" fill="url(#canopy)" />
+    <circle cx="1555" cy="435" r="110" fill="url(#canopy)" />
+  </g>
+
+  <!-- Subtle Clockwise Edge Landmarks -->
+  <g font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="700" fill="#d9f99d" opacity="0.55" text-anchor="middle">
+    <text x="1035" y="138">1. Nokta (KD)</text>
+    <text x="1195" y="450">2. Nokta (D)</text>
+    <text x="955" y="795">3. Nokta (GD)</text>
+    <text x="415" y="615">4. Nokta (GB)</text>
+  </g>
 </svg>

@@ -725,38 +725,127 @@ export function NarratedTacticsPlayer({ guide, rosterCount, rosterLabel }: Narra
                         points={`${dir.x.toFixed(2)},${dir.y.toFixed(2)} ${(dir.x * 0.68 - dir.y * 0.22).toFixed(2)},${(dir.y * 0.68 + dir.x * 0.22).toFixed(2)} ${(dir.x * 0.68 + dir.y * 0.22).toFixed(2)},${(dir.y * 0.68 - dir.x * 0.22).toFixed(2)}`}
                         fill="#fbbf24"
                       />
-                      {a.bossVariant === 'keeper-stag' ? (
-                        <g transform={`rotate(${angle.toFixed(1)})`}>
-                          {/* Chestnut stag lower body & tail */}
-                          <ellipse cx={-0.95} cy={0} rx={2.55} ry={1.65} fill="#7c4620" stroke="#c07d4b" strokeWidth={0.34} />
-                          <ellipse cx={-1.25} cy={0} rx={1.3} ry={0.75} fill="#9c5d30" opacity={0.75} />
-                          <path d="M -3.4 0 L -4.15 -0.35 L -4.15 0.35 Z" fill="#a87042" />
-
-                          {/* Emerald mossy guardian mantle & shoulders */}
-                          <ellipse cx={0.95} cy={0} rx={1.55} ry={2.15} fill="#14532d" stroke="#34d399" strokeWidth={0.36} />
-                          <path d="M 0.2 -1.85 Q 1.4 -1.4 1.65 0 Q 1.4 1.4 0.2 1.85 Z" fill="#15803d" />
-
-                          {/* Diagonal wooden nature staff + glowing emerald tip */}
-                          <line x1={-0.8} y1={2.15} x2={3.75} y2={-2.2} stroke="#b47b38" strokeWidth={0.42} strokeLinecap="round" />
-                          <circle cx={3.85} cy={-2.3} r={0.62} fill="#4ade80" stroke="#dcfce7" strokeWidth={0.22} />
-
-                          {/* Branching golden-tan antlers & keeper head */}
-                          <path
-                            d="M 1.4 -0.75 C 1.85 -1.6 1.2 -2.45 1.85 -2.95 M 1.55 -1.9 L 2.45 -2.25 M 1.4 0.75 C 1.85 1.6 1.2 2.45 1.85 2.95 M 1.55 1.9 L 2.45 2.25"
-                            fill="none"
-                            stroke="#fde68a"
-                            strokeWidth={0.38}
-                            strokeLinecap="round"
-                          />
-                          <circle cx={1.65} cy={0} r={0.98} fill="#d6b88d" stroke="#451a03" strokeWidth={0.28} />
-                          <circle cx={1.85} cy={0} r={0.42} fill="#86efac" opacity={0.85} />
-                        </g>
-                      ) : (
-                        <>
-                          <circle r={3.5} fill="#143326" stroke="#34d399" strokeWidth={0.55} />
-                          <circle r={1.35} fill="#34d399" opacity={0.85} />
-                        </>
-                      )}
+                      <g transform={`rotate(${angle.toFixed(1)})`}>
+                        {a.bossVariant === 'keeper-stag' ? (
+                          <>
+                            <ellipse cx={-0.95} cy={0} rx={2.55} ry={1.65} fill="#7c4620" stroke="#c07d4b" strokeWidth={0.34} />
+                            <ellipse cx={-1.25} cy={0} rx={1.3} ry={0.75} fill="#9c5d30" opacity={0.75} />
+                            <path d="M -3.4 0 L -4.15 -0.35 L -4.15 0.35 Z" fill="#a87042" />
+                            <ellipse cx={0.95} cy={0} rx={1.55} ry={2.15} fill="#14532d" stroke="#34d399" strokeWidth={0.36} />
+                            <path d="M 0.2 -1.85 Q 1.4 -1.4 1.65 0 Q 1.4 1.4 0.2 1.85 Z" fill="#15803d" />
+                            <line x1={-0.8} y1={2.15} x2={3.75} y2={-2.2} stroke="#b47b38" strokeWidth={0.42} strokeLinecap="round" />
+                            <circle cx={3.85} cy={-2.3} r={0.62} fill="#4ade80" stroke="#dcfce7" strokeWidth={0.22} />
+                            <path
+                              d="M 1.4 -0.75 C 1.85 -1.6 1.2 -2.45 1.85 -2.95 M 1.55 -1.9 L 2.45 -2.25 M 1.4 0.75 C 1.85 1.6 1.2 2.45 1.85 2.95 M 1.55 1.9 L 2.45 2.25"
+                              fill="none"
+                              stroke="#fde68a"
+                              strokeWidth={0.38}
+                              strokeLinecap="round"
+                            />
+                            <circle cx={1.65} cy={0} r={0.98} fill="#d6b88d" stroke="#451a03" strokeWidth={0.28} />
+                            <circle cx={1.85} cy={0} r={0.42} fill="#86efac" opacity={0.85} />
+                          </>
+                        ) : a.bossVariant === 'ancient-treant' ? (
+                          <>
+                            <ellipse cx={0} cy={0} rx={2.45} ry={3.25} fill="#4a3b2a" stroke="#84cc16" strokeWidth={0.36} />
+                            <rect x={-1.8} y={-3.5} width={1.8} height={1.4} rx={0.4} fill="#5c6b3c" stroke="#a3e635" strokeWidth={0.28} />
+                            <rect x={-1.8} y={2.1} width={1.8} height={1.4} rx={0.4} fill="#5c6b3c" stroke="#a3e635" strokeWidth={0.28} />
+                            <ellipse cx={1.7} cy={-2.55} rx={1.3} ry={0.75} fill="#6b563c" stroke="#d9f99d" strokeWidth={0.24} />
+                            <ellipse cx={1.7} cy={2.55} rx={1.3} ry={0.75} fill="#6b563c" stroke="#d9f99d" strokeWidth={0.24} />
+                            <circle cx={0.8} cy={0} r={1.25} fill="#365314" stroke="#a3e635" strokeWidth={0.3} />
+                            <circle cx={1.55} cy={-0.45} r={0.28} fill="#bef264" />
+                            <circle cx={1.55} cy={0.45} r={0.28} fill="#bef264" />
+                          </>
+                        ) : a.bossVariant === 'bog-giant' ? (
+                          <>
+                            <ellipse cx={0} cy={0} rx={2.5} ry={3.1} fill="#1f3a29" stroke="#4ade80" strokeWidth={0.36} />
+                            <path d="M -1.5 -2.2 L 0.6 -0.8 L -0.9 1.6 L 1.2 2.1" fill="none" stroke="#4ade80" strokeWidth={0.36} />
+                            <circle cx={-0.8} cy={-2.4} r={0.95} fill="#2f523a" stroke="#86efac" strokeWidth={0.25} />
+                            <circle cx={-0.8} cy={2.4} r={0.95} fill="#2f523a" stroke="#86efac" strokeWidth={0.25} />
+                            <circle cx={1.1} cy={0} r={1.15} fill="#14532d" stroke="#86efac" strokeWidth={0.28} />
+                            <circle cx={1.75} cy={0} r={0.36} fill="#bbf7d0" />
+                          </>
+                        ) : a.bossVariant === 'sea-serpent' ? (
+                          <>
+                            <path d="M -3.8 -0.6 Q -2.2 1.6 -0.8 -0.8 Q 0.6 -2.2 1.9 0.2" fill="none" stroke="#1e5f58" strokeWidth={2.0} strokeLinecap="round" />
+                            <path d="M -3.6 -0.5 Q -2.0 1.4 -0.7 -0.7 Q 0.6 -1.9 1.8 0.2" fill="none" stroke="#5eead4" strokeWidth={0.35} strokeLinecap="round" />
+                            <path d="M -2.5 0.2 L -1.2 -0.6 L 0.2 -0.8 L 1.2 -0.2" fill="none" stroke="#b91c1c" strokeWidth={0.55} strokeLinecap="round" />
+                            <polygon points="1.4,-1.25 3.6,0 1.4,1.25" fill="#134e4a" stroke="#5eead4" strokeWidth={0.34} />
+                            <circle cx={2.45} cy={-0.45} r={0.26} fill="#38bdf8" />
+                            <circle cx={2.45} cy={0.45} r={0.26} fill="#38bdf8" />
+                          </>
+                        ) : a.bossVariant === 'banshee' ? (
+                          <>
+                            <path d="M -3.4 -1.6 Q -0.6 -2.5 1.8 -1.4 L 2.2 1.4 Q -0.6 2.5 -3.4 1.6 Q -2.1 0 -3.4 -1.6 Z" fill="#164e63" stroke="#67e8f9" strokeWidth={0.36} />
+                            <line x1={0.8} y1={-1.5} x2={2.7} y2={-2.3} stroke="#a5f3fc" strokeWidth={0.42} strokeLinecap="round" />
+                            <line x1={0.8} y1={1.5} x2={2.7} y2={2.3} stroke="#a5f3fc" strokeWidth={0.42} strokeLinecap="round" />
+                            <circle cx={1.1} cy={0} r={1.05} fill="#cffafe" stroke="#22d3ee" strokeWidth={0.32} />
+                            <circle cx={1.55} cy={-0.35} r={0.24} fill="#06b6d4" />
+                            <circle cx={1.55} cy={0.35} r={0.24} fill="#06b6d4" />
+                          </>
+                        ) : a.bossVariant === 'demon-elf' ? (
+                          <>
+                            <ellipse cx={0} cy={0} rx={1.6} ry={2.4} fill="#3b0764" stroke="#c084fc" strokeWidth={0.36} />
+                            <path d="M 1.2 -2.6 Q 3.1 -1.5 2.4 0.3" fill="none" stroke="#a3e635" strokeWidth={0.46} strokeLinecap="round" />
+                            <path d="M 1.2 2.6 Q 3.1 1.5 2.4 -0.3" fill="none" stroke="#a3e635" strokeWidth={0.46} strokeLinecap="round" />
+                            <circle cx={0.65} cy={0} r={1.0} fill="#581c87" stroke="#e9d5ff" strokeWidth={0.3} />
+                            <circle cx={1.1} cy={-0.35} r={0.24} fill="#bef264" />
+                            <circle cx={1.1} cy={0.35} r={0.24} fill="#bef264" />
+                          </>
+                        ) : a.bossVariant === 'archer-elf' ? (
+                          <>
+                            <ellipse cx={0} cy={0} rx={1.45} ry={2.15} fill="#1e1b4b" stroke="#818cf8" strokeWidth={0.34} />
+                            <path d="M 1.35 -2.4 Q 2.9 0 1.35 2.4" fill="none" stroke="#fbbf24" strokeWidth={0.42} strokeLinecap="round" />
+                            <line x1={0.9} y1={0} x2={3.2} y2={0} stroke="#e0e7ff" strokeWidth={0.34} />
+                            <circle cx={0.45} cy={0} r={0.95} fill="#312e81" stroke="#c7d2fe" strokeWidth={0.3} />
+                          </>
+                        ) : a.bossVariant === 'hippogryph' ? (
+                          <>
+                            <path d="M -0.5 -0.8 Q -2.2 -3.7 1.4 -3.2 Q 1.6 -1.5 0.9 -0.5 Z" fill="#4338ca" stroke="#a5b4fc" strokeWidth={0.32} />
+                            <path d="M -0.5 0.8 Q -2.2 3.7 1.4 3.2 Q 1.6 1.5 0.9 0.5 Z" fill="#4338ca" stroke="#a5b4fc" strokeWidth={0.32} />
+                            <ellipse cx={-0.5} cy={0} rx={2.5} ry={1.15} fill="#312e81" stroke="#818cf8" strokeWidth={0.34} />
+                            <polygon points="1.8,-0.65 3.4,0 1.8,0.65" fill="#fde047" />
+                          </>
+                        ) : a.bossVariant === 'moon-priestess' ? (
+                          <>
+                            <ellipse cx={0} cy={0} rx={1.55} ry={2.2} fill="#1e3a8a" stroke="#93c5fd" strokeWidth={0.36} />
+                            <circle cx={0} cy={0} r={2.85} fill="none" stroke="#c084fc" strokeWidth={0.28} strokeDasharray="1.1 0.9" />
+                            <line x1={-0.5} y1={2.0} x2={3.4} y2={-2.0} stroke="#e2e8f0" strokeWidth={0.38} strokeLinecap="round" />
+                            <circle cx={3.5} cy={-2.1} r={0.55} fill="#60a5fa" stroke="#eff6ff" strokeWidth={0.2} />
+                            <circle cx={0.6} cy={0} r={0.98} fill="#e2e8f0" stroke="#38bdf8" strokeWidth={0.3} />
+                          </>
+                        ) : a.bossVariant === 'elder-druid' ? (
+                          <>
+                            <ellipse cx={0} cy={0} rx={1.6} ry={2.2} fill="#3b0764" stroke="#34d399" strokeWidth={0.36} />
+                            <line x1={-0.4} y1={2.1} x2={3.3} y2={-1.9} stroke="#92400e" strokeWidth={0.4} strokeLinecap="round" />
+                            <circle cx={3.4} cy={-2.0} r={0.55} fill="#38bdf8" stroke="#bae6fd" strokeWidth={0.2} />
+                            <path d="M 1.0 -0.8 C 1.5 -1.6 1.0 -2.4 1.6 -2.6 M 1.0 0.8 C 1.5 1.6 1.0 2.4 1.6 2.6" fill="none" stroke="#e2e8f0" strokeWidth={0.32} />
+                            <circle cx={0.7} cy={0} r={0.98} fill="#7e22ce" stroke="#d8b4fe" strokeWidth={0.3} />
+                          </>
+                        ) : a.bossVariant === 'dragon' ? (
+                          <>
+                            <path d="M -0.4 -1.0 L -2.9 -4.5 L 1.4 -2.9 L 1.6 -0.8 Z" fill="#065f46" stroke="#34d399" strokeWidth={0.34} />
+                            <path d="M -0.4 1.0 L -2.9 4.5 L 1.4 2.9 L 1.6 0.8 Z" fill="#065f46" stroke="#34d399" strokeWidth={0.34} />
+                            <path d="M -4.2 0 L -1.5 0" stroke="#047857" strokeWidth={1.1} strokeLinecap="round" />
+                            <ellipse cx={0.3} cy={0} rx={2.4} ry={1.25} fill="#064e3b" stroke="#6ee7b7" strokeWidth={0.34} />
+                            <polygon points="2.2,-1.0 4.3,0 2.2,1.0" fill="#10b981" stroke="#d1fae5" strokeWidth={0.28} />
+                          </>
+                        ) : a.bossVariant === 'wild-king' ? (
+                          <>
+                            <ellipse cx={0} cy={0} rx={2.15} ry={2.75} fill="#14532d" stroke="#a855f7" strokeWidth={0.4} />
+                            <polygon points="1.3,-2.1 2.7,-2.9 2.0,-1.1" fill="#c084fc" />
+                            <polygon points="1.3,2.1 2.7,2.9 2.0,1.1" fill="#c084fc" />
+                            <circle cx={0.85} cy={0} r={1.18} fill="#e2e8f0" stroke="#4ade80" strokeWidth={0.32} />
+                            <circle cx={1.35} cy={-0.35} r={0.25} fill="#34d399" />
+                            <circle cx={1.35} cy={0.35} r={0.25} fill="#34d399" />
+                          </>
+                        ) : (
+                          <>
+                            <circle r={3.5} fill="#143326" stroke="#34d399" strokeWidth={0.55} />
+                            <circle r={1.35} fill="#34d399" opacity={0.85} />
+                          </>
+                        )}
+                      </g>
                       <text
                         y={6.25}
                         fill="#fde68a"
@@ -767,7 +856,7 @@ export function NarratedTacticsPlayer({ guide, rosterCount, rosterLabel }: Narra
                         strokeWidth="0.4"
                         paintOrder="stroke"
                       >
-                        {a.label || 'Bandalar'}
+                        {a.label || 'Boss'}
                       </text>
                     </g>
                   )
@@ -778,6 +867,20 @@ export function NarratedTacticsPlayer({ guide, rosterCount, rosterLabel }: Narra
                     <g key={a.id} transform={`translate(${cx.toFixed(2)}, ${cy.toFixed(2)}) scale(${sc.toFixed(3)})`} opacity={op}>
                       <circle r={1.9} fill="#1a2e1a" stroke="#a3e635" strokeWidth={0.42} />
                       <circle r={0.7} fill="#bef264" />
+                      {a.label && (
+                        <text
+                          y={3.8}
+                          fill="#d9f99d"
+                          fontSize="1.75"
+                          fontWeight="700"
+                          textAnchor="middle"
+                          stroke="#040b14"
+                          strokeWidth="0.35"
+                          paintOrder="stroke"
+                        >
+                          {a.label}
+                        </text>
+                      )}
                     </g>
                   )
                 }
@@ -929,7 +1032,7 @@ export function NarratedTacticsPlayer({ guide, rosterCount, rosterLabel }: Narra
                 </div>
                 <h4 className="font-display text-lg font-bold text-foreground sm:text-2xl">{guide.bossName}</h4>
                 <p className="max-w-md text-xs text-silver/90 sm:text-sm">
-                  8 adımlı zaman çizelgesi, Türkçe seslendirme, alt yazılı anlatım ve otomatik rol hareketleriyle
+                  {guide.steps.length} adımlı zaman çizelgesi, Türkçe seslendirme, alt yazılı anlatım ve otomatik rol hareketleriyle
                   karşılaşmayı baştan sona izleyin.
                 </p>
                 <div className="mt-1 flex flex-wrap items-center justify-center gap-2.5">

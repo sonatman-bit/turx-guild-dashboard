@@ -2,10 +2,25 @@ export type NarratedActorRole = 'boss' | 'mt' | 'ot' | 'melee' | 'healer' | 'ran
 
 export type NarratedTone = 'danger' | 'blue' | 'emerald' | 'gold'
 
+export type NarratedBossVariant =
+  | 'keeper-stag'
+  | 'ancient-treant'
+  | 'bog-giant'
+  | 'sea-serpent'
+  | 'banshee'
+  | 'demon-elf'
+  | 'archer-elf'
+  | 'hippogryph'
+  | 'moon-priestess'
+  | 'elder-druid'
+  | 'dragon'
+  | 'wild-king'
+  | 'default'
+
 export interface NarratedActorState {
   id: string
   role: NarratedActorRole
-  bossVariant?: 'keeper-stag' | 'default'
+  bossVariant?: NarratedBossVariant
   label?: string
   /** Normalized 0..100 horizontal coordinate (mapped to x * 1.6 in 160x90 SVG space) */
   x: number

@@ -1,40 +1,73 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900">
   <defs>
-    <radialGradient id="bogAbyss" cx="50%" cy="48%" r="72%">
-      <stop offset="0%" stop-color="#0f1d20"/>
-      <stop offset="65%" stop-color="#081114"/>
-      <stop offset="100%" stop-color="#04080a"/>
+    <radialGradient id="gloomGrass" cx="50%" cy="54%" r="65%">
+      <stop offset="0%" stop-color="#354424" />
+      <stop offset="56%" stop-color="#253118" />
+      <stop offset="85%" stop-color="#172010" />
+      <stop offset="100%" stop-color="#0b1008" />
     </radialGradient>
-    <radialGradient id="mudGlade" cx="50%" cy="48%" r="54%">
-      <stop offset="0%" stop-color="#1e2a2e"/>
-      <stop offset="68%" stop-color="#151f23"/>
-      <stop offset="100%" stop-color="#0c1317"/>
+    <radialGradient id="mistVeil" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#a7f3d0" stop-opacity="0.16" />
+      <stop offset="65%" stop-color="#6ee7b7" stop-opacity="0.06" />
+      <stop offset="100%" stop-color="#172010" stop-opacity="0" />
     </radialGradient>
-    <filter id="mistBlur" x="-30%" y="-30%" width="160%" height="160%">
-      <feGaussianBlur stdDeviation="24"/>
-    </filter>
+    <linearGradient id="mountainWall" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3b362a" />
+      <stop offset="55%" stop-color="#524a38" />
+      <stop offset="100%" stop-color="#2b331d" />
+    </linearGradient>
+    <radialGradient id="pineDark" cx="45%" cy="45%" r="55%">
+      <stop offset="0%" stop-color="#213118" />
+      <stop offset="100%" stop-color="#0a1007" />
+    </radialGradient>
   </defs>
-  <rect width="1600" height="900" fill="url(#bogAbyss)"/>
-  <!-- Shallow drowned marsh water rim -->
-  <ellipse cx="800" cy="445" rx="640" ry="405" fill="#0b171b"/>
-  <!-- Firm central bog islet -->
-  <path d="M 380 445 C 380 215, 560 120, 800 120 C 1040 120, 1220 215, 1220 445 C 1220 675, 1040 765, 800 765 C 560 765, 380 675, 380 445 Z" fill="url(#mudGlade)" stroke="#2c3e44" stroke-width="5"/>
-  <!-- South wooden plank / stepping-stone marsh entrance -->
-  <path d="M 715 760 L 700 900 L 900 900 L 885 760 Z" fill="#172226" stroke="#2c3e44" stroke-width="3"/>
-  <rect x="720" y="795" width="160" height="14" rx="4" fill="#233036"/>
-  <rect x="716" y="832" width="168" height="14" rx="4" fill="#233036"/>
-  <rect x="712" y="868" width="176" height="14" rx="4" fill="#233036"/>
-  <!-- Dead bog stumps & boulders (landmarks without clutter) -->
-  <g fill="#233238" stroke="#364a52" stroke-width="2" opacity="0.85">
-    <circle cx="485" cy="270" r="28"/><circle cx="1115" cy="270" r="28"/>
-    <circle cx="465" cy="610" r="24"/><circle cx="1135" cy="610" r="24"/>
+
+  <rect width="1600" height="900" fill="url(#gloomGrass)" />
+
+  <!-- Ambient Undergrove Mist Swirls -->
+  <ellipse cx="480" cy="490" rx="280" ry="170" fill="url(#mistVeil)" />
+  <ellipse cx="1090" cy="410" rx="300" ry="190" fill="url(#mistVeil)" />
+  <ellipse cx="830" cy="700" rx="340" ry="150" fill="url(#mistVeil)" />
+
+  <!-- Dark Olive Mountainside Cliff Ridge along NW-N Arc (10:00-12:30 — MT Back Wall) -->
+  <g>
+    <path
+      d="M 380 285 C 455 155 615 80 815 82 C 950 84 1065 118 1135 178 L 1045 238 C 940 185 785 162 635 198 C 540 222 470 278 430 342 Z"
+      fill="url(#mountainWall)"
+      stroke="#231f17"
+      stroke-width="4"
+    />
+    <!-- Jagged rock facet striations along cliff wall -->
+    <polygon points="505,195 620,132 675,180 565,230" fill="#5e5540" opacity="0.72" />
+    <polygon points="650,122 795,95 835,162 695,172" fill="#463f30" opacity="0.78" />
+    <polygon points="835,105 975,132 955,192 842,165" fill="#635943" opacity="0.68" />
+    <path d="M 455 292 C 555 202 720 158 925 186" fill="none" stroke="#8b7d5e" stroke-width="3" stroke-dasharray="14 8" opacity="0.55" />
+    <text x="755" y="138" fill="#fde68a" font-family="ui-sans-serif, system-ui, sans-serif" font-size="18" font-weight="800" text-anchor="middle" stroke="#0b1008" stroke-width="4" paint-order="stroke">
+      DAĞ DUVARI (MT SIRTI · KNOCKBACK KORUMASI)
+    </text>
   </g>
-  <!-- Unnerving Mist perimeter fog banks -->
-  <g fill="#5eead4" opacity="0.09" filter="url(#mistBlur)">
-    <ellipse cx="330" cy="445" rx="190" ry="260"/>
-    <ellipse cx="1270" cy="445" rx="190" ry="260"/>
-    <ellipse cx="800" cy="145" rx="340" ry="110"/>
+
+  <!-- Tree stumps & mossy boulders along WNW and NNE rim -->
+  <g fill="#4c4333" stroke="#231e16" stroke-width="2.5">
+    <circle cx="430" cy="365" r="22" />
+    <circle cx="430" cy="365" r="11" fill="#6c5d46" />
+    <ellipse cx="385" cy="445" rx="28" ry="18" fill="#585447" />
+    <circle cx="1095" cy="215" r="20" />
+    <circle cx="1095" cy="215" r="10" fill="#6e5e47" />
+    <ellipse cx="1170" cy="275" rx="30" ry="20" fill="#575345" />
   </g>
-  <!-- Subtle inner stone circle -->
-  <circle cx="800" cy="445" r="215" fill="none" stroke="#2c3d42" stroke-width="2" stroke-dasharray="9 9" opacity="0.6"/>
+
+  <!-- Outer Forest Rim Trees -->
+  <g opacity="0.92">
+    <circle cx="110" cy="110" r="150" fill="url(#pineDark)" />
+    <circle cx="280" cy="55" r="110" fill="url(#pineDark)" />
+    <circle cx="1495" cy="105" r="145" fill="url(#pineDark)" />
+    <circle cx="105" cy="800" r="145" fill="url(#pineDark)" />
+    <circle cx="1505" cy="795" r="150" fill="url(#pineDark)" />
+    <circle cx="65" cy="500" r="115" fill="url(#pineDark)" />
+    <circle cx="1540" cy="480" r="115" fill="url(#pineDark)" />
+  </g>
+
+  <!-- Subtle 30yd Mist Clearing Reference Circle -->
+  <circle cx="800" cy="485" r="275" fill="none" stroke="#6ee7b7" stroke-width="1.5" stroke-dasharray="10 10" opacity="0.22" />
 </svg>

@@ -18,6 +18,7 @@ import {
   Maximize2,
   Package,
   Pencil,
+  PlayCircle,
   Plus,
   RotateCcw,
   Save,
@@ -37,6 +38,7 @@ import {
   type PlacedPlayer,
   type TacticalZone,
 } from '@/lib/barrow-deeps-guide'
+import { getNarratedGuide } from '@/lib/narrated-guides'
 import type { RaidBossGuide, RaidGuideConfig } from '@/lib/raid-tactics-types'
 import { authHeaders } from '@/lib/client-session'
 import { CLASS_COLORS } from '@/lib/guild-data'
@@ -49,6 +51,7 @@ import type {
 } from '@/lib/turx-store'
 import { useRaidSystem } from '@/lib/use-raid-system'
 import { cn } from '@/lib/utils'
+import { NarratedTacticsPlayer } from './narrated-tactics-player'
 import { useToast } from './toast'
 import { Badge, Modal, inputClass } from './ui'
 
@@ -751,6 +754,15 @@ export function RaidTacticsPanel({ config }: { config: RaidGuideConfig }) {
     () => config.bosses.find((b) => b.id === selectedBossId) || config.bosses[0],
     [config.bosses, selectedBossId],
   )
+
+  const narratedGuide = useMemo(() => getNarratedGuide(boss.id), [boss.id])
+  const [arenaViewMode, setArenaViewMode] = useState<'narrated' | 'board'>(() =>
+    getNarratedGuide(config.bosses[0].id) ? 'narrated' : 'board',
+  )
+
+  useEffect(() => {
+    setArenaViewMode(narratedGuide ? 'narrated' : 'board')
+  }, [boss.id, narratedGuide])
 
   const placedPlayers = useMemo(
     () => placeRosterOnBoss(boss.slots, activePlayers),
@@ -2022,145 +2034,188 @@ export function RaidTacticsPanel({ config }: { config: RaidGuideConfig }) {
                   Taktik Arena Görseli & {activeRoster?.rosterName || config.defaultRosterLabel} Dizilimi
                 </h5>
                 <div className="flex flex-wrap items-center gap-1.5">
-                  {saveState === 'saving' && (
-                    <Badge className="border-neon/40 bg-neon/10 text-[10px] text-neon">
-                      <Save className="size-3 animate-pulse" />
-                      Kaydediliyor...
-                    </Badge>
+                  {narratedGuide && (
+                    <div className="mr-1 inline-flex rounded-lg border border-border bg-[#071422] p-0.5">
+                      <button
+                        type="button"
+                        onClick={() => setArenaViewMode('narrated')}
+                        className={cn(
+                          'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-bold transition',
+                          arenaViewMode === 'narrated'
+                            ? 'bg-gold/20 text-gold shadow-sm'
+                            : 'text-muted-foreground hover:text-foreground',
+                        )}
+                      >
+                        <PlayCircle className="size-3.5" />
+                        2D Sesli Anlatım (DEMO)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setArenaViewMode('board')}
+                        className={cn(
+                          'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-semibold transition',
+                          arenaViewMode === 'board'
+                            ? 'bg-neon/15 text-neon shadow-sm'
+                            : 'text-muted-foreground hover:text-foreground',
+                        )}
+                      >
+                        Sürükle-Bırak Kadro Panosu
+                      </button>
+                    </div>
                   )}
-                  {saveState === 'saved' && (
-                    <Badge className="border-emerald-500/50 bg-emerald-500/15 text-[10px] text-emerald-300">
-                      <Check className="size-3" />
-                      Kaydedildi
-                    </Badge>
+                  {(!narratedGuide || arenaViewMode === 'board') && (
+                    <>
+                      {saveState === 'saving' && (
+                        <Badge className="border-neon/40 bg-neon/10 text-[10px] text-neon">
+                          <Save className="size-3 animate-pulse" />
+                          Kaydediliyor...
+                        </Badge>
+                      )}
+                      {saveState === 'saved' && (
+                        <Badge className="border-emerald-500/50 bg-emerald-500/15 text-[10px] text-emerald-300">
+                          <Check className="size-3" />
+                          Kaydedildi
+                        </Badge>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setShowOverlays((v) => !v)}
+                        className="rounded-lg border border-border bg-[#071422] px-2.5 py-1 text-[11px] text-silver transition hover:border-neon/40 hover:text-neon"
+                      >
+                        {showOverlays ? 'Ok/Alan Gizle' : 'Ok/Alan Göster'}
+                      </button>
+                      {hasCustomPositions && allowDrag && (
+                        <button
+                          type="button"
+                          onClick={handleResetPositions}
+                          className="inline-flex items-center gap-1 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-1 text-[11px] text-amber-300 transition hover:bg-amber-500/20"
+                        >
+                          <RotateCcw className="size-3" />
+                          Sıfırla
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setFullscreenOpen(true)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-gold/40 bg-gold/10 px-2.5 py-1 text-[11px] font-semibold text-gold transition hover:bg-gold/20"
+                      >
+                        <Maximize2 className="size-3" />
+                        Tam Ekran
+                      </button>
+                    </>
                   )}
-                  <button
-                    type="button"
-                    onClick={() => setShowOverlays((v) => !v)}
-                    className="rounded-lg border border-border bg-[#071422] px-2.5 py-1 text-[11px] text-silver transition hover:border-neon/40 hover:text-neon"
-                  >
-                    {showOverlays ? 'Ok/Alan Gizle' : 'Ok/Alan Göster'}
-                  </button>
-                  {hasCustomPositions && allowDrag && (
-                    <button
-                      type="button"
-                      onClick={handleResetPositions}
-                      className="inline-flex items-center gap-1 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-1 text-[11px] text-amber-300 transition hover:bg-amber-500/20"
-                    >
-                      <RotateCcw className="size-3" />
-                      Sıfırla
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setFullscreenOpen(true)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-gold/40 bg-gold/10 px-2.5 py-1 text-[11px] font-semibold text-gold transition hover:bg-gold/20"
-                  >
-                    <Maximize2 className="size-3" />
-                    Tam Ekran
-                  </button>
                 </div>
               </div>
 
-              {allowDrag && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/80 bg-[#071422] px-3 py-2">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="mr-1 text-[11px] font-semibold text-gold">İkon Ekle:</span>
-                    {CUSTOM_MARKER_PRESETS.map((preset) => (
-                      <button
-                        key={preset.id}
-                        type="button"
-                        onClick={() => handleAddMarker(preset.id)}
-                        title={`${preset.label} ekle (${preset.defaultNote})`}
-                        className="inline-flex items-center gap-1 rounded-lg border border-border/80 bg-[#0b1b2d] px-2 py-1 text-xs transition hover:border-gold/60 hover:bg-gold/10"
-                      >
-                        <span className="text-sm leading-none">{preset.symbol}</span>
-                        <span className="hidden text-[10px] text-silver sm:inline">{preset.label}</span>
-                      </button>
-                    ))}
-                  </div>
-                  <span className="text-[10px] text-muted-foreground">
-                    Tıkla → ekle, sürükle → köşede açıklama yaz
-                  </span>
-                </div>
-              )}
+              {narratedGuide && arenaViewMode === 'narrated' ? (
+                <NarratedTacticsPlayer
+                  guide={narratedGuide}
+                  rosterCount={activePlayers.length}
+                  rosterLabel={activeRoster?.rosterName}
+                />
+              ) : (
+                <>
+                  {allowDrag && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/80 bg-[#071422] px-3 py-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="mr-1 text-[11px] font-semibold text-gold">İkon Ekle:</span>
+                        {CUSTOM_MARKER_PRESETS.map((preset) => (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            onClick={() => handleAddMarker(preset.id)}
+                            title={`${preset.label} ekle (${preset.defaultNote})`}
+                            className="inline-flex items-center gap-1 rounded-lg border border-border/80 bg-[#0b1b2d] px-2 py-1 text-xs transition hover:border-gold/60 hover:bg-gold/10"
+                          >
+                            <span className="text-sm leading-none">{preset.symbol}</span>
+                            <span className="hidden text-[10px] text-silver sm:inline">{preset.label}</span>
+                          </button>
+                        ))}
+                      </div>
+                      <span className="text-[10px] text-muted-foreground">
+                        Tıkla → ekle, sürükle → köşede açıklama yaz
+                      </span>
+                    </div>
+                  )}
 
-              <TacticalArenaBoard
-                boss={boss}
-                placedPlayers={placedPlayers}
-                customPositions={customPositions}
-                onMoveSlot={handleMoveSlot}
-                onDragEnd={handleDragEnd}
-                customMarkers={customMarkers}
-                selectedMarkerId={selectedMarkerId}
-                onSelectMarker={setSelectedMarkerId}
-                onMoveMarker={handleMoveMarker}
-                onMarkerDragEnd={handleMarkerDragEnd}
-                highlightedSlotId={highlightedSlotId}
-                onHighlightSlot={setHighlightedSlotId}
-                showOverlays={showOverlays}
-                interactiveDrag={allowDrag}
-              />
-
-              {selectedMarker && allowDrag && (
-                <div className="flex flex-wrap items-center gap-2 rounded-xl border border-gold/45 bg-gold/10 px-3 py-2.5 text-xs">
-                  <span className="text-base leading-none">{getMarkerPreset(selectedMarker.icon).symbol}</span>
-                  <span className="font-semibold text-gold">{getMarkerPreset(selectedMarker.icon).label}:</span>
-                  <input
-                    type="text"
-                    value={markerNoteDraft}
-                    onChange={(e) => setMarkerNoteDraft(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') handleSaveMarkerNote()
-                    }}
-                    placeholder="Köşede görünecek ikon açıklamasını yazın..."
-                    maxLength={140}
-                    className={cn(inputClass, 'min-w-[200px] flex-1 py-1.5 text-xs')}
+                  <TacticalArenaBoard
+                    boss={boss}
+                    placedPlayers={placedPlayers}
+                    customPositions={customPositions}
+                    onMoveSlot={handleMoveSlot}
+                    onDragEnd={handleDragEnd}
+                    customMarkers={customMarkers}
+                    selectedMarkerId={selectedMarkerId}
+                    onSelectMarker={setSelectedMarkerId}
+                    onMoveMarker={handleMoveMarker}
+                    onMarkerDragEnd={handleMarkerDragEnd}
+                    highlightedSlotId={highlightedSlotId}
+                    onHighlightSlot={setHighlightedSlotId}
+                    showOverlays={showOverlays}
+                    interactiveDrag={allowDrag}
                   />
-                  <button
-                    type="button"
-                    onClick={handleSaveMarkerNote}
-                    className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-b from-[#e8c65a] to-[#b8922a] px-3 py-1.5 text-xs font-semibold text-[#1a1305]"
-                  >
-                    <Save className="size-3.5" />
-                    Açıklamayı Kaydet
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteMarker(selectedMarker.id)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-rose-500/45 bg-rose-500/15 px-2.5 py-1.5 text-xs font-medium text-rose-300"
-                  >
-                    <Trash2 className="size-3.5" />
-                    Sil
-                  </button>
-                </div>
-              )}
 
-              {highlightedEntry && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-neon/40 bg-neon/10 px-3 py-2 text-xs">
-                  <div>
-                    <span className="font-mono font-bold text-gold">[{highlightedEntry.slot.shortLabel}]</span>{' '}
-                    <strong
-                      style={{
-                        color: highlightedEntry.player
-                          ? CLASS_COLORS[highlightedEntry.player.wowClass]
-                          : '#e6edf5',
-                      }}
-                    >
-                      {highlightedEntry.player
-                        ? `${highlightedEntry.player.characterName} (${highlightedEntry.player.wowClass} · ${highlightedEntry.player.spec})`
-                        : `Boş ${roleLabel(highlightedEntry.slot.preferredRole)} Slotu`}
-                    </strong>
-                    <span className="text-silver"> — {highlightedEntry.slot.duty}</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setHighlightedSlotId(null)}
-                    className="text-[11px] text-neon underline"
-                  >
-                    Seçimi Kaldır
-                  </button>
-                </div>
+                  {selectedMarker && allowDrag && (
+                    <div className="flex flex-wrap items-center gap-2 rounded-xl border border-gold/45 bg-gold/10 px-3 py-2.5 text-xs">
+                      <span className="text-base leading-none">{getMarkerPreset(selectedMarker.icon).symbol}</span>
+                      <span className="font-semibold text-gold">{getMarkerPreset(selectedMarker.icon).label}:</span>
+                      <input
+                        type="text"
+                        value={markerNoteDraft}
+                        onChange={(e) => setMarkerNoteDraft(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') handleSaveMarkerNote()
+                        }}
+                        placeholder="Köşede görünecek ikon açıklamasını yazın..."
+                        maxLength={140}
+                        className={cn(inputClass, 'min-w-[200px] flex-1 py-1.5 text-xs')}
+                      />
+                      <button
+                        type="button"
+                        onClick={handleSaveMarkerNote}
+                        className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-b from-[#e8c65a] to-[#b8922a] px-3 py-1.5 text-xs font-semibold text-[#1a1305]"
+                      >
+                        <Save className="size-3.5" />
+                        Açıklamayı Kaydet
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteMarker(selectedMarker.id)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-rose-500/45 bg-rose-500/15 px-2.5 py-1.5 text-xs font-medium text-rose-300"
+                      >
+                        <Trash2 className="size-3.5" />
+                        Sil
+                      </button>
+                    </div>
+                  )}
+
+                  {highlightedEntry && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-neon/40 bg-neon/10 px-3 py-2 text-xs">
+                      <div>
+                        <span className="font-mono font-bold text-gold">[{highlightedEntry.slot.shortLabel}]</span>{' '}
+                        <strong
+                          style={{
+                            color: highlightedEntry.player
+                              ? CLASS_COLORS[highlightedEntry.player.wowClass]
+                              : '#e6edf5',
+                          }}
+                        >
+                          {highlightedEntry.player
+                            ? `${highlightedEntry.player.characterName} (${highlightedEntry.player.wowClass} · ${highlightedEntry.player.spec})`
+                            : `Boş ${roleLabel(highlightedEntry.slot.preferredRole)} Slotu`}
+                        </strong>
+                        <span className="text-silver"> — {highlightedEntry.slot.duty}</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setHighlightedSlotId(null)}
+                        className="text-[11px] text-neon underline"
+                      >
+                        Seçimi Kaldır
+                      </button>
+                    </div>
+                  )}
+                </>
               )}
             </div>
 

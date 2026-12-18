@@ -759,7 +759,6 @@ export function RaidTacticsPanel({ config }: { config: RaidGuideConfig }) {
   const [arenaViewMode, setArenaViewMode] = useState<'narrated' | 'board'>(() =>
     getNarratedGuide(config.bosses[0].id) ? 'narrated' : 'board',
   )
-  const [showSummaryText, setShowSummaryText] = useState(false)
 
   useEffect(() => {
     setArenaViewMode(narratedGuide ? 'narrated' : 'board')
@@ -932,7 +931,6 @@ export function RaidTacticsPanel({ config }: { config: RaidGuideConfig }) {
 
   useEffect(() => {
     setEditingSection(null)
-    setShowSummaryText(false)
   }, [boss.id])
 
   const bossOverride: StoredBossTacticOverride | undefined = tacticsByBossId[boss.id]
@@ -1036,56 +1034,59 @@ export function RaidTacticsPanel({ config }: { config: RaidGuideConfig }) {
 
   return (
     <div className="space-y-3">
-      {/* Compact Raid Overview & Subview Switcher */}
-      <div className="rounded-xl border border-gold/25 bg-gradient-to-br from-[#0b1f35] via-[#081626] to-[#071422] px-3.5 py-2.5">
-        <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex flex-wrap items-center gap-2">
+      {/* Standardized Raid Overview & Segmented Tab Switcher */}
+      <div className="rounded-xl border border-gold/25 bg-gradient-to-br from-[#0b1f35] via-[#081626] to-[#071422] px-4 py-3">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="min-w-0">
             <h3 className="font-display text-sm font-bold text-foreground sm:text-base">{config.overview.title}</h3>
-            {config.badges.map((b) => (
-              <Badge
-                key={b.label}
-                className={cn(
-                  'px-1.5 py-0.5 text-[10px]',
-                  b.tone === 'gold'
-                    ? 'border-gold/50 bg-gold/15 text-gold'
-                    : b.tone === 'rose'
-                      ? 'border-rose-500/45 bg-rose-500/15 text-rose-300'
-                      : b.tone === 'emerald'
-                        ? 'border-emerald-500/45 bg-emerald-500/10 text-emerald-300'
-                        : 'border-neon/45 bg-neon/10 text-neon',
-                )}
-              >
-                {b.label}
-              </Badge>
-            ))}
+            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-medium">
+              {config.badges.map((b, idx) => (
+                <span key={b.label} className="inline-flex items-center gap-2">
+                  {idx > 0 && <span className="text-border">·</span>}
+                  <span
+                    className={
+                      b.tone === 'gold'
+                        ? 'text-gold'
+                        : b.tone === 'rose'
+                          ? 'text-rose-300'
+                          : b.tone === 'emerald'
+                            ? 'text-emerald-300'
+                            : 'text-neon'
+                    }
+                  >
+                    {b.label}
+                  </span>
+                </span>
+              ))}
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="grid shrink-0 grid-cols-2 gap-1 rounded-lg border border-border/80 bg-[#050d17] p-1 sm:w-[368px]">
             <button
               type="button"
               onClick={() => setSubView('tactics')}
               className={cn(
-                'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition',
+                'inline-flex w-full items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition',
                 subView === 'tactics'
-                  ? 'border-gold bg-gold/15 text-gold'
-                  : 'border-border bg-[#071422] text-silver hover:border-neon/40',
+                  ? 'bg-gold/15 text-gold ring-1 ring-gold/50'
+                  : 'text-silver hover:text-foreground',
               )}
             >
-              <Swords className="size-3.5" />
-              {config.tacticsTabLabel}
+              <Swords className="size-3.5 shrink-0" />
+              Boss Taktikleri
             </button>
             <button
               type="button"
               onClick={() => setSubView('roadmap')}
               className={cn(
-                'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition',
+                'inline-flex w-full items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition',
                 subView === 'roadmap'
-                  ? 'border-neon bg-neon/15 text-neon'
-                  : 'border-border bg-[#071422] text-silver hover:border-neon/40',
+                  ? 'bg-neon/15 text-neon ring-1 ring-neon/50'
+                  : 'text-silver hover:text-foreground',
               )}
             >
-              <MapIcon className="size-3.5" />
-              {config.roadmapTabLabel}
+              <MapIcon className="size-3.5 shrink-0" />
+              Yol Haritası & Hazırlık
             </button>
           </div>
         </div>
@@ -1366,19 +1367,9 @@ export function RaidTacticsPanel({ config }: { config: RaidGuideConfig }) {
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setShowSummaryText((v) => !v)}
-                  className={cn(
-                    'inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold transition',
-                    showSummaryText
-                      ? 'border-neon/50 bg-neon/10 text-neon'
-                      : 'border-border bg-[#0b1b2d] text-silver hover:border-neon/40',
-                  )}
-                >
-                  <span>Yazılı Özet</span>
-                  <ChevronDown className={cn('size-3 transition-transform', showSummaryText && 'rotate-180')} />
-                </button>
+                {hasSummaryOverride && (
+                  <Badge className="border-neon/35 bg-neon/10 px-1.5 py-0.5 text-[10px] text-neon">Özel Not</Badge>
+                )}
                 {allowDrag && editingSection !== 'summary' && (
                   <button
                     type="button"
@@ -1526,31 +1517,38 @@ export function RaidTacticsPanel({ config }: { config: RaidGuideConfig }) {
               </div>
             ) : (
               <>
-                {/* Compact Inline Visual Meta Chips + Potions */}
-                <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                  {boss.quickMeta
-                    ?.filter((m) => m.label.toLowerCase() !== 'raid')
-                    .map((m) => (
-                      <span
-                        key={m.label}
-                        className="inline-flex items-center gap-1 rounded-md border border-border/70 bg-[#0b1b2d]/75 px-2 py-0.5 text-[11px]"
-                      >
-                        <span className="text-muted-foreground">{m.label}:</span>
-                        <strong className="font-semibold text-foreground">{m.value}</strong>
-                      </span>
-                    ))}
-                  {effectivePotions.map((pot) => (
-                    <Badge
-                      key={pot}
-                      className="border-emerald-500/35 bg-emerald-500/10 px-2 py-0.5 text-[10px] text-emerald-300"
-                    >
-                      {pot}
-                    </Badge>
-                  ))}
-                  {hasSummaryOverride && (
-                    <Badge className="ml-auto border-neon/35 bg-neon/10 text-[10px] text-neon">Özel Not</Badge>
-                  )}
-                </div>
+                {/* Uniform 5-Column Equal-Width Summary Boxes */}
+                {(() => {
+                  const baseMeta = (boss.quickMeta || []).filter(
+                    (m) => !['raid', 'hasar tipi'].includes(m.label.toLowerCase()),
+                  )
+                  const fourMeta = (
+                    baseMeta.length > 4 ? baseMeta.filter((m) => m.label.toLowerCase() !== 'kadro') : baseMeta
+                  ).slice(0, 4)
+                  return (
+                    <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+                      {fourMeta.map((m) => (
+                        <div
+                          key={m.label}
+                          className="flex flex-col justify-center rounded-lg border border-border/75 bg-[#0b1b2d]/75 px-2.5 py-2"
+                        >
+                          <div className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
+                            {m.label}
+                          </div>
+                          <div className="mt-0.5 text-xs font-bold leading-snug text-foreground">{m.value}</div>
+                        </div>
+                      ))}
+                      <div className="flex flex-col justify-center rounded-lg border border-emerald-500/35 bg-emerald-950/20 px-2.5 py-2">
+                        <div className="text-[10px] font-semibold tracking-wider text-emerald-300/90 uppercase">
+                          İksirler
+                        </div>
+                        <div className="mt-0.5 text-xs font-semibold leading-snug text-emerald-200">
+                          {effectivePotions.length > 0 ? effectivePotions.join(' · ') : 'Standart Raid İksirleri'}
+                        </div>
+                      </div>
+                    </div>
+                  )
+                })()}
 
                 {/* Slim 1-line Wipe Condition */}
                 {boss.wipeCondition && (
@@ -1563,23 +1561,11 @@ export function RaidTacticsPanel({ config }: { config: RaidGuideConfig }) {
                   </div>
                 )}
 
-                {/* Collapsible Full Summary Drawer */}
-                {showSummaryText && (
-                  <div className="mt-2.5 space-y-2 border-t border-border/60 pt-2.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
-                      <span>
-                        {boss.subtitle} · Konum: {boss.locationLabel}
-                      </span>
-                      {boss.updatedDate && <span className="text-emerald-300/90">Güncel: {boss.updatedDate}</span>}
-                    </div>
-                    <p className="text-xs leading-relaxed text-silver">{effectiveSummary}</p>
-                    {effectivePtrNote && (
-                      <p className="flex items-start gap-2 rounded-lg border border-amber-500/35 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-200">
-                        <Info className="mt-0.5 size-3.5 shrink-0 text-amber-400" />
-                        <span>{effectivePtrNote}</span>
-                      </p>
-                    )}
-                  </div>
+                {effectivePtrNote && (
+                  <p className="mt-2 flex items-center gap-2 rounded-lg border border-amber-500/35 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-200">
+                    <Info className="size-3.5 shrink-0 text-amber-400" />
+                    <span>{effectivePtrNote}</span>
+                  </p>
                 )}
               </>
             )}

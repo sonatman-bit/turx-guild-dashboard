@@ -494,9 +494,10 @@ export function NarratedTacticsPlayer({ guide, rosterCount, rosterLabel }: Narra
     <div
       ref={playerRootRef}
       className={cn(
-        'space-y-3',
-        fallbackFullscreen && 'fixed inset-0 z-[100] overflow-y-auto bg-[#040a12] p-3 sm:p-5',
-        nativeFullscreen && 'h-screen w-screen overflow-y-auto bg-[#040a12] p-4 sm:p-6',
+        isFullscreen
+          ? 'flex h-screen w-screen flex-col overflow-hidden bg-[#040a12] p-3 sm:p-4'
+          : 'space-y-3',
+        fallbackFullscreen && 'fixed inset-0 z-[100]',
       )}
     >
       <audio
@@ -509,16 +510,21 @@ export function NarratedTacticsPlayer({ guide, rosterCount, rosterLabel }: Narra
 
       <div
         className={cn(
-          'grid grid-cols-1 gap-4',
+          'grid grid-cols-1 gap-4 lg:items-stretch',
           isFullscreen
-            ? 'mx-auto max-w-[1720px] items-start lg:grid-cols-[minmax(0,2.1fr)_minmax(300px,0.9fr)]'
+            ? 'min-h-0 w-full flex-1 lg:grid-cols-[minmax(0,1fr)_minmax(340px,min(26vw,540px))]'
             : 'lg:grid-cols-[minmax(0,1.65fr)_minmax(310px,1fr)]',
         )}
       >
         {/* LEFT COLUMN: HEADER + 2D STAGE + DEDICATED SUBTITLE STRIP + TRANSPORT BAR */}
-        <div className="overflow-hidden rounded-xl border border-gold/30 bg-[#050d17] shadow-[0_24px_70px_-28px_rgba(245,158,11,0.28)]">
+        <div
+          className={cn(
+            'flex flex-col overflow-hidden rounded-xl border border-gold/30 bg-[#050d17] shadow-[0_24px_70px_-28px_rgba(245,158,11,0.28)]',
+            isFullscreen && 'h-full min-h-0',
+          )}
+        >
           {/* Header Metadata + Active Step Bar (outside fight arena) */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-[#071422]/95 px-3 py-1.5">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-[#071422]/95 px-3 py-1.5">
             <div className="flex min-w-0 flex-wrap items-center gap-2">
               <Badge className="border-gold/45 bg-gold/15 px-1.5 py-0.5 text-[10px] font-bold text-gold">
                 <Sparkles className="size-2.5" />
@@ -550,13 +556,27 @@ export function NarratedTacticsPlayer({ guide, rosterCount, rosterLabel }: Narra
             </div>
           </div>
 
-          {/* 16:9 2D Arena Canvas */}
+          {/* 16:9 2D Arena Canvas (fills available viewport seamlessly in 4K/Fullscreen) */}
           <div
             className={cn(
-              'relative aspect-[16/9] w-full overflow-hidden bg-[#040a11] select-none',
-              isFullscreen && 'mx-auto max-h-[calc(100vh-210px)]',
+              isFullscreen ? 'flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[#040a11]' : 'w-full',
             )}
+            style={isFullscreen ? { containerType: 'size' } : undefined}
           >
+            <div
+              className={cn(
+                'relative overflow-hidden bg-[#040a11] select-none',
+                !isFullscreen && 'aspect-[16/9] w-full',
+              )}
+              style={
+                isFullscreen
+                  ? {
+                      width: 'min(100cqw, calc(100cqh * 16 / 9))',
+                      height: 'min(100cqh, calc(100cqw * 9 / 16))',
+                    }
+                  : undefined
+              }
+            >
             <img
               src={guide.arenaImage}
               alt={`${guide.bossName} 2D Taktik Arenası`}
@@ -932,13 +952,19 @@ export function NarratedTacticsPlayer({ guide, rosterCount, rosterLabel }: Narra
                 </div>
               </div>
             )}
+            </div>
           </div>
 
           {/* DEDICATED SUBTITLE STRIP BELOW ARENA (Never obscures fight area) */}
           {showCaptions && (
-            <div className="flex min-h-[46px] items-center justify-center border-t border-border/70 bg-[#030811] px-4 py-2 text-center">
+            <div className="flex min-h-[46px] shrink-0 items-center justify-center border-t border-border/70 bg-[#030811] px-4 py-2 text-center">
               {activeCaption ? (
-                <p className="max-w-2xl text-xs leading-snug font-medium text-white sm:text-sm">
+                <p
+                  className={cn(
+                    'leading-snug font-medium text-white',
+                    isFullscreen ? 'max-w-4xl text-sm sm:text-base lg:text-lg' : 'max-w-2xl text-xs sm:text-sm',
+                  )}
+                >
                   {activeCaption.text}
                 </p>
               ) : (
@@ -950,7 +976,7 @@ export function NarratedTacticsPlayer({ guide, rosterCount, rosterLabel }: Narra
           )}
 
           {/* PLAYER CONTROLS BAR */}
-          <div className="space-y-2 border-t border-border/80 bg-[#071422] px-3 py-2.5">
+          <div className="shrink-0 space-y-2 border-t border-border/80 bg-[#071422] px-3 py-2.5">
             {/* Segmented Chapter Scrubber */}
             <div
               ref={timelineRef}
@@ -1110,16 +1136,24 @@ export function NarratedTacticsPlayer({ guide, rosterCount, rosterLabel }: Narra
           </div>
         </div>
 
-        {/* RIGHT COLUMN: STEPS ACCORDION & FULL SCRIPT */}
-        <div className="flex flex-col gap-3 rounded-xl border border-border bg-[#071422] p-3.5">
-          <div>
-            <h5 className="font-display text-xs font-bold tracking-wider text-gold uppercase">Adımlar ({guide.steps.length})</h5>
-            <p className="mt-0.5 text-[11px] text-muted-foreground">
-              Adıma tıklayarak atlayın · Ok tuşları ve Boşluk ile kontrol edin.
-            </p>
-          </div>
+        {/* RIGHT COLUMN: STEPS ACCORDION & FULL SCRIPT (Always matches left player height) */}
+        <div className={cn('relative', isFullscreen ? 'h-full min-h-0' : 'min-h-[460px] lg:min-h-0')}>
+          <div
+            className={cn(
+              'flex flex-col gap-3 rounded-xl border border-border bg-[#071422] p-3.5',
+              isFullscreen ? 'h-full min-h-0' : 'h-full lg:absolute lg:inset-0',
+            )}
+          >
+            <div className="shrink-0">
+              <h5 className="font-display text-xs font-bold tracking-wider text-gold uppercase">
+                Adımlar ({guide.steps.length})
+              </h5>
+              <p className="mt-0.5 text-[11px] text-muted-foreground">
+                Adıma tıklayarak atlayın · Ok tuşları ve Boşluk ile kontrol edin.
+              </p>
+            </div>
 
-          <div className="max-h-[420px] space-y-1.5 overflow-y-auto pr-1">
+            <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto pr-1">
             {guide.steps.map((s) => {
               const active = s.id === frame.activeStep.id
               return (
@@ -1171,7 +1205,7 @@ export function NarratedTacticsPlayer({ guide, rosterCount, rosterLabel }: Narra
           </div>
 
           {/* Collapsible Full Script */}
-          <div className="rounded-xl border border-border/80 bg-[#091829]">
+          <div className="shrink-0 rounded-xl border border-border/80 bg-[#091829]">
             <button
               type="button"
               onClick={() => setShowTranscript((v) => !v)}
@@ -1203,12 +1237,13 @@ export function NarratedTacticsPlayer({ guide, rosterCount, rosterLabel }: Narra
               href={guide.externalWowfUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center justify-between rounded-lg border border-border/70 bg-[#0b1b2d]/60 px-3 py-1.5 text-[11px] text-muted-foreground transition hover:border-neon/40 hover:text-neon"
+              className="inline-flex shrink-0 items-center justify-between rounded-lg border border-border/70 bg-[#0b1b2d]/60 px-3 py-1.5 text-[11px] text-muted-foreground transition hover:border-neon/40 hover:text-neon"
             >
               <span>Orijinal 3D Referans · WoWF Guides (EN)</span>
               <ExternalLink className="size-3" />
             </a>
           )}
+          </div>
         </div>
       </div>
     </div>

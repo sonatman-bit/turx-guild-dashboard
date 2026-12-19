@@ -290,9 +290,10 @@ export function NarratedTacticsPlayer({ guide, rosterCount, rosterLabel }: Narra
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const timelineRef = useRef<HTMLDivElement | null>(null)
 
+  const initialSec = guide.steps[guide.initialStepIndex ?? 0]?.startSec ?? 0
   const [hasStarted, setHasStarted] = useState(false)
   const [isPlaying, setIsPlaying] = useState(false)
-  const [currentSec, setCurrentSec] = useState(0)
+  const [currentSec, setCurrentSec] = useState(initialSec)
   const [playbackRate, setPlaybackRate] = useState<1 | 1.5 | 2>(1)
   const [isMuted, setIsMuted] = useState(false)
   const [volume, setVolume] = useState(0.85)
@@ -313,17 +314,23 @@ export function NarratedTacticsPlayer({ guide, rosterCount, rosterLabel }: Narra
   isMutedRef.current = isMuted
   currentSecRef.current = currentSec
 
-  // Reset when boss guide changes
+  // Reset when boss guide or initial phase changes
   useEffect(() => {
+    const startAt = guide.steps[guide.initialStepIndex ?? 0]?.startSec ?? 0
     setHasStarted(false)
     setIsPlaying(false)
-    setCurrentSec(0)
+    setCurrentSec(startAt)
+    currentSecRef.current = startAt
     setAudioFailed(false)
     if (audioRef.current) {
       audioRef.current.pause()
-      audioRef.current.currentTime = 0
+      try {
+        audioRef.current.currentTime = startAt
+      } catch {
+        // ignore if metadata not yet loaded
+      }
     }
-  }, [guide.bossId])
+  }, [guide.bossId, guide.initialStepIndex, guide.steps])
 
   // Sync volume/mute/rate to audio element
   useEffect(() => {
@@ -998,6 +1005,40 @@ export function NarratedTacticsPlayer({ guide, rosterCount, rosterLabel }: Narra
                             <circle cx={1.35} cy={-0.35} r={0.25} fill="#34d399" />
                             <circle cx={1.35} cy={0.35} r={0.25} fill="#34d399" />
                           </>
+                        ) : a.bossVariant === 'yeti' ? (
+                          <>
+                            <ellipse cx={-0.2} cy={0} rx={2.35} ry={2.95} fill="#cbd5e1" stroke="#38bdf8" strokeWidth={0.36} />
+                            <ellipse cx={-0.6} cy={-2.6} rx={1.1} ry={0.8} fill="#94a3b8" stroke="#bae6fd" strokeWidth={0.24} />
+                            <ellipse cx={-0.6} cy={2.6} rx={1.1} ry={0.8} fill="#94a3b8" stroke="#bae6fd" strokeWidth={0.24} />
+                            <circle cx={1.25} cy={0} r={1.15} fill="#e2e8f0" stroke="#0284c7" strokeWidth={0.3} />
+                            <path d="M 1.4 -0.85 L 2.7 -1.75 M 1.4 0.85 L 2.7 1.75" stroke="#475569" strokeWidth={0.38} strokeLinecap="round" />
+                            <circle cx={1.75} cy={-0.35} r={0.24} fill="#0ea5e9" />
+                            <circle cx={1.75} cy={0.35} r={0.24} fill="#0ea5e9" />
+                          </>
+                        ) : a.bossVariant === 'spider' ? (
+                          <>
+                            <g stroke="#d8b4fe" strokeWidth={0.32} fill="none" strokeLinecap="round">
+                              <path d="M 0 -0.9 L -1.8 -3.0 L -3.1 -2.6 M 0 -0.7 L -0.4 -3.2 L 1.2 -3.3 M 0.4 -0.6 L 1.9 -2.5 L 3.1 -1.8 M 0.6 -0.4 L 2.3 -1.2 L 3.4 -0.5" />
+                              <path d="M 0 0.9 L -1.8 3.0 L -3.1 2.6 M 0 0.7 L -0.4 3.2 L 1.2 3.3 M 0.4 0.6 L 1.9 2.5 L 3.1 1.8 M 0.6 0.4 L 2.3 1.2 L 3.4 0.5" />
+                            </g>
+                            <ellipse cx={-1.35} cy={0} rx={1.9} ry={1.55} fill="#2e1065" stroke="#a855f7" strokeWidth={0.32} />
+                            <circle cx={0.95} cy={0} r={1.05} fill="#3b0764" stroke="#c084fc" strokeWidth={0.3} />
+                            <circle cx={1.55} cy={-0.32} r={0.22} fill="#84cc16" />
+                            <circle cx={1.55} cy={0.32} r={0.22} fill="#84cc16" />
+                          </>
+                        ) : a.bossVariant === 'crystal-golem' ? (
+                          <>
+                            <polygon points="-2.4,-2.1 0.5,-3.2 2.4,-1.2 2.4,1.2 0.5,3.2 -2.4,2.1 -3.0,0" fill="#4c1d95" stroke="#e879f9" strokeWidth={0.36} />
+                            <polygon points="-0.8,-1.6 1.2,-0.8 1.2,0.8 -0.8,1.6 -1.4,0" fill="#c084fc" opacity={0.85} />
+                            <circle cx={1.3} cy={-0.45} r={0.26} fill="#f0abfc" />
+                            <circle cx={1.3} cy={0.45} r={0.26} fill="#f0abfc" />
+                          </>
+                        ) : a.bossVariant === 'water-well' ? (
+                          <>
+                            <circle r={3.5} fill="#0c4a6e" stroke="#67e8f9" strokeWidth={0.42} />
+                            <circle r={2.3} fill="#0284c7" stroke="#bae6fd" strokeWidth={0.3} opacity={0.9} />
+                            <circle r={1.0} fill="#e0f2fe" opacity={0.92} />
+                          </>
                         ) : (
                           <>
                             <circle r={3.5} fill="#143326" stroke="#34d399" strokeWidth={0.55} />
@@ -1044,6 +1085,51 @@ export function NarratedTacticsPlayer({ guide, rosterCount, rosterLabel }: Narra
                             strokeWidth="0.38"
                             paintOrder="stroke"
                           >
+                            {a.label}
+                          </text>
+                        )}
+                      </g>
+                    )
+                  }
+                  if (a.bossVariant === 'spider') {
+                    return (
+                      <g key={a.id} transform={`translate(${cx.toFixed(2)}, ${cy.toFixed(2)}) scale(${sc.toFixed(3)})`} opacity={op}>
+                        <circle r={2.8} fill="rgba(168, 85, 247, 0.16)" stroke="#c084fc" strokeWidth={0.3} strokeDasharray="1.0 0.7" />
+                        <g stroke="#d8b4fe" strokeWidth={0.28} fill="none" strokeLinecap="round">
+                          <path d="M 0 -0.6 L -1.4 -2.2 M 0.3 -0.5 L 1.6 -1.9 M -0.2 -0.6 L -2.1 -1.2 M 0 0.6 L -1.4 2.2 M 0.3 0.5 L 1.6 1.9 M -0.2 0.6 L -2.1 1.2" />
+                        </g>
+                        <ellipse cx={-0.8} cy={0} rx={1.25} ry={1.0} fill="#3b0764" stroke="#c084fc" strokeWidth={0.26} />
+                        <circle cx={0.65} cy={0} r={0.72} fill="#581c87" stroke="#e9d5ff" strokeWidth={0.24} />
+                        {a.label && (
+                          <text y={4.2} fill="#e9d5ff" fontSize="1.75" fontWeight="800" textAnchor="middle" stroke="#040b14" strokeWidth="0.36" paintOrder="stroke">
+                            {a.label}
+                          </text>
+                        )}
+                      </g>
+                    )
+                  }
+                  if (a.bossVariant === 'demon-elf') {
+                    return (
+                      <g key={a.id} transform={`translate(${cx.toFixed(2)}, ${cy.toFixed(2)}) scale(${sc.toFixed(3)})`} opacity={op}>
+                        <circle r={3.0} fill="rgba(192, 132, 252, 0.15)" stroke="#c084fc" strokeWidth={0.32} strokeDasharray="1.2 0.7" />
+                        <ellipse cx={0} cy={0} rx={1.25} ry={1.9} fill="#3b0764" stroke="#e879f9" strokeWidth={0.3} />
+                        <circle cx={0.5} cy={0} r={0.8} fill="#581c87" stroke="#f5d0fe" strokeWidth={0.26} />
+                        {a.label && (
+                          <text y={4.4} fill="#f5d0fe" fontSize="1.75" fontWeight="800" textAnchor="middle" stroke="#040b14" strokeWidth="0.36" paintOrder="stroke">
+                            {a.label}
+                          </text>
+                        )}
+                      </g>
+                    )
+                  }
+                  if (a.bossVariant === 'elder-druid') {
+                    return (
+                      <g key={a.id} transform={`translate(${cx.toFixed(2)}, ${cy.toFixed(2)}) scale(${sc.toFixed(3)})`} opacity={op}>
+                        <circle r={2.9} fill="rgba(52, 211, 153, 0.14)" stroke="#34d399" strokeWidth={0.32} strokeDasharray="1.2 0.7" />
+                        <ellipse cx={0} cy={0} rx={1.25} ry={1.85} fill="#065f46" stroke="#6ee7b7" strokeWidth={0.3} />
+                        <circle cx={0.55} cy={0} r={0.78} fill="#047857" stroke="#a7f3d0" strokeWidth={0.26} />
+                        {a.label && (
+                          <text y={4.3} fill="#a7f3d0" fontSize="1.75" fontWeight="800" textAnchor="middle" stroke="#040b14" strokeWidth="0.36" paintOrder="stroke">
                             {a.label}
                           </text>
                         )}

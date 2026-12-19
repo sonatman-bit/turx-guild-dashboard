@@ -1,730 +1,732 @@
-import type { NarratedActorState, NarratedGuideConfig } from '@/lib/narrated-tactics-types'
-
-const BASE_ACTORS: NarratedActorState[] = [
-  { id: 'boss', role: 'boss', bossVariant: 'keeper-stag', label: 'Bandalar', x: 64, y: 48, facingDeg: 0, scale: 1, visible: true },
-  { id: 'mt1', role: 'mt', label: 'MT', x: 70, y: 48, scale: 1, visible: true },
-  { id: 'ot1', role: 'ot', label: 'OT', x: 54, y: 48, scale: 1, visible: true },
-
-  // 6 Melee stacked tightly behind Bandalar
-  { id: 'm1', role: 'melee', x: 57, y: 43, visible: true },
-  { id: 'm2', role: 'melee', x: 58, y: 46.5, visible: true },
-  { id: 'm3', role: 'melee', x: 58, y: 50, visible: true },
-  { id: 'm4', role: 'melee', x: 57, y: 53.5, visible: true },
-  { id: 'm5', role: 'melee', x: 55.5, y: 44.5, visible: true },
-  { id: 'm6', role: 'melee', x: 55.5, y: 51.5, visible: true },
-
-  // 5 Healers stacked right behind Melee
-  { id: 'h1', role: 'healer', x: 52, y: 42, visible: true },
-  { id: 'h2', role: 'healer', x: 51.5, y: 45.5, visible: true },
-  { id: 'h3', role: 'healer', x: 51.5, y: 50.5, visible: true },
-  { id: 'h4', role: 'healer', x: 52, y: 54, visible: true },
-  { id: 'h5', role: 'healer', x: 49.5, y: 48, visible: true },
-
-  // 7 Ranged pre-spread >=10yd across West stone terrace
-  { id: 'r1', role: 'ranged', x: 43, y: 27, visible: true },
-  { id: 'r2', role: 'ranged', x: 35, y: 31, visible: true },
-  { id: 'r3', role: 'ranged', x: 32, y: 42, visible: true },
-  { id: 'r4', role: 'ranged', x: 32, y: 54, visible: true },
-  { id: 'r5', role: 'ranged', x: 36, y: 65, visible: true },
-  { id: 'r6', role: 'ranged', x: 44, y: 69, visible: true },
-  { id: 'r7', role: 'ranged', x: 41, y: 48, visible: true },
-
-  // 7 Treants (hidden until Force of Nature / Loop)
-  { id: 'tr1', role: 'add', x: 43, y: 34, visible: false, scale: 0.4, opacity: 0 },
-  { id: 'tr2', role: 'add', x: 45, y: 61, visible: false, scale: 0.4, opacity: 0 },
-  { id: 'tr3', role: 'add', x: 38, y: 54, visible: false, scale: 0.4, opacity: 0 },
-  { id: 'tr4', role: 'add', x: 56, y: 35, visible: false, scale: 0.4, opacity: 0 },
-  { id: 'tr5', role: 'add', x: 55, y: 61, visible: false, scale: 0.4, opacity: 0 },
-  { id: 'tr6', role: 'add', x: 36, y: 43, visible: false, scale: 0.4, opacity: 0 },
-  { id: 'tr7', role: 'add', x: 47, y: 40, visible: false, scale: 0.4, opacity: 0 },
-]
+import type { NarratedGuideConfig } from '@/lib/narrated-tactics-types'
 
 export const HYJAL_BANDALAR_NARRATED_GUIDE: NarratedGuideConfig = {
-  bossId: 'hyjal-bandalar',
-  raidId: 'hyjal',
-  bossName: 'Bandalar, Summit Guardian',
-  biomeLabel: 'Rootspire · Hyjal Summit (1. Boss)',
-  arenaImage: '/images/raids/hyjal-summit/boss-bandalar.svg?v=2',
-  audioUrl: '/audio/tactics/hyjal-bandalar-tr.mp3?v=2',
-  totalDurationSec: 159.58,
-  externalWowfUrl: 'https://www.wowfguides.com/hyjal-summit/#bandalar',
-  baseActors: BASE_ACTORS,
-  steps: [
+  "bossId": "hyjal-bandalar",
+  "raidId": "hyjal",
+  "bossName": "Bandalar, Summit Guardian",
+  "biomeLabel": "Rootspire · Hyjal Summit (1. Boss)",
+  "arenaImage": "/images/raids/hyjal-summit/boss-bandalar.svg?v=3",
+  "audioUrl": "/audio/tactics/hyjal-bandalar-tr.mp3?v=3",
+  "totalDurationSec": 91.85,
+  "externalWowfUrl": "https://www.wowfguides.com/hyjal-summit/#bandalar",
+  "tokenScale": 0.82,
+  "baseActors": [
     {
-      id: 'intro',
-      index: 1,
-      title: 'Bandalar, Summit Guardian',
-      shortSubtitle: 'Rootspire · 1. Boss · Sabit 60sn Döngü',
-      startSec: 0,
-      endSec: 18.53,
-      fightTimeStartSec: 0,
-      fightTimeEndSec: 12,
-      bullets: [
-        'Faz geçişi ve Enrage zamanlayıcısı yoktur — aynı ~60 saniyelik döngü tekrarlanır.',
-        'Tek wipe sebebi: Treant dalgaları birikirken Heaven’s Wrath bombasının grupta patlamasıdır.',
-        '2 Tank · 5 Healer · 13 DPS düzeni ile temiz kontrol sağlanır.',
-      ],
-      transcript:
-        'Bandalar, Hyjal Summit’in ilk karşılaşmasıdır ve savaş boyunca enrage olmadan yaklaşık altmış saniyelik sabit bir döngüyle ilerler. Tek başına hiçbir yetenek öldürücü değildir; grubu yalnızca üst üste binen Treant dalgaları ve kalabalık içinde patlayan mavi bombalar wipe eder.',
-      captions: [
-        {
-          startSec: 0,
-          endSec: 8.54,
-          text: 'Bandalar, Hyjal Summit’in ilk karşılaşmasıdır ve savaş boyunca enrage olmadan yaklaşık altmış saniyelik sabit bir döngüyle ilerler.',
-        },
-        {
-          startSec: 8.54,
-          endSec: 18.17,
-          text: 'Tek başına hiçbir yetenek öldürücü değildir; grubu yalnızca üst üste binen Treant dalgaları ve kalabalık içinde patlayan mavi bombalar wipe eder.',
-        },
-      ],
-      keyframes: [
-        {
-          u: 0,
-          actors: {
-            boss: { x: 64, y: 48, facingDeg: 0, scale: 1 },
-          },
-          zones: [
-            { id: 'platform-focus', kind: 'ring', x: 50, y: 48, r: 32, tone: 'emerald', dashed: true, opacity: 0.45 },
-          ],
-        },
-        {
-          u: 0.5,
-          actors: { boss: { scale: 1.04 } },
-          zones: [
-            { id: 'platform-focus', kind: 'ring', x: 50, y: 48, r: 33, tone: 'emerald', dashed: true, opacity: 0.6 },
-          ],
-        },
-        {
-          u: 1,
-          actors: { boss: { scale: 1 } },
-          zones: [
-            { id: 'platform-focus', kind: 'ring', x: 50, y: 48, r: 32, tone: 'emerald', dashed: true, opacity: 0.4 },
-          ],
-        },
-      ],
+      "id": "boss",
+      "role": "boss",
+      "bossVariant": "keeper-stag",
+      "label": "Bandalar",
+      "x": 64,
+      "y": 48,
+      "facingDeg": 0,
+      "scale": 1,
+      "visible": true
     },
     {
-      id: 'positions',
-      index: 2,
-      title: 'Başlangıç Dizilimi',
-      shortSubtitle: 'Doğu Kenar Tank · Arka Stack & Batı Spread',
-      startSec: 18.53,
-      endSec: 39.5,
-      fightTimeStartSec: 0,
-      fightTimeEndSec: 14,
-      bullets: [
-        'Ana Tank: Bandalar’ı platformun doğu kenarına çeker ve yüzünü dışa çevirir.',
-        'Melee, Healer & Off-Tank: Hemen bossun arkasında sıkı toplanır — Treantlar doğal olarak melee üstüne yürür.',
-        'Ranged DPS: Batı tarafında birbirinden 10+ yard ayrık dizilir; neredeyse hiç yer değiştirmeden vurur.',
-      ],
-      transcript:
-        'Ana Tank, Bandalar’ı platformun doğu kenarına çeker ve yüzünü tamamen raid’den dışa çevirir. Melee, Healerlar ve Off-Tank bossun tam arkasında sıkı toplanır; böylece doğan Treantlar doğrudan cleave grubuna yürür. Ranged oyuncular ise batı yayında birbirinden on yard ayrık durarak maksimum hasar çıkarır.',
-      captions: [
-        {
-          startSec: 18.53,
-          endSec: 25.37,
-          text: 'Ana Tank, Bandalar’ı platformun doğu kenarına çeker ve yüzünü tamamen raid’den dışa çevirir.',
-        },
-        {
-          startSec: 25.37,
-          endSec: 32.88,
-          text: 'Melee, Healerlar ve Off-Tank bossun tam arkasında sıkı toplanır; böylece doğan Treantlar doğrudan cleave grubuna yürür.',
-        },
-        {
-          startSec: 32.88,
-          endSec: 39.14,
-          text: 'Ranged oyuncular ise batı yayında birbirinden on yard ayrık durarak maksimum hasar çıkarır.',
-        },
-      ],
-      keyframes: [
-        {
-          u: 0,
-          actors: {
-            boss: { x: 52, y: 48, facingDeg: 180 },
-            mt1: { x: 50, y: 74 },
-            ot1: { x: 48, y: 78 },
-            m1: { x: 47, y: 76 },
-            m2: { x: 49, y: 80 },
-            m3: { x: 51, y: 78 },
-            m4: { x: 52, y: 82 },
-            m5: { x: 47, y: 82 },
-            m6: { x: 53, y: 77 },
-            h1: { x: 46, y: 84 },
-            h2: { x: 48, y: 85 },
-            h3: { x: 50, y: 85 },
-            h4: { x: 52, y: 85 },
-            h5: { x: 54, y: 84 },
-            r1: { x: 46, y: 87 },
-            r2: { x: 47, y: 88 },
-            r3: { x: 49, y: 88 },
-            r4: { x: 50, y: 88 },
-            r5: { x: 51, y: 88 },
-            r6: { x: 53, y: 88 },
-            r7: { x: 54, y: 87 },
-          },
-          zones: [
-            { id: 'east-tank', kind: 'circle', x: 67, y: 48, r: 8, tone: 'gold', label: 'MT Doğu Kenar', dashed: true, opacity: 0.7 },
-          ],
-        },
-        {
-          u: 0.45,
-          actors: {
-            boss: { x: 64, y: 48, facingDeg: 0 },
-            mt1: { x: 70, y: 48 },
-            ot1: { x: 54, y: 48 },
-            m1: { x: 57, y: 43 },
-            m2: { x: 58, y: 46.5 },
-            m3: { x: 58, y: 50 },
-            m4: { x: 57, y: 53.5 },
-            m5: { x: 55.5, y: 44.5 },
-            m6: { x: 55.5, y: 51.5 },
-          },
-          zones: [
-            { id: 'stack-ring', kind: 'circle', x: 54.5, y: 48, r: 9.5, tone: 'emerald', label: 'Melee + Heal Stack', dashed: true, opacity: 0.75 },
-          ],
-        },
-        {
-          u: 0.9,
-          actors: {
-            h1: { x: 52, y: 42 },
-            h2: { x: 51.5, y: 45.5 },
-            h3: { x: 51.5, y: 50.5 },
-            h4: { x: 52, y: 54 },
-            h5: { x: 49.5, y: 48 },
-            r1: { x: 43, y: 27 },
-            r2: { x: 35, y: 31 },
-            r3: { x: 32, y: 42 },
-            r4: { x: 32, y: 54 },
-            r5: { x: 36, y: 65 },
-            r6: { x: 44, y: 69 },
-            r7: { x: 41, y: 48 },
-          },
-          zones: [
-            { id: 'stack-ring', kind: 'circle', x: 54.5, y: 48, r: 9.5, tone: 'emerald', label: 'Melee + Heal Stack', dashed: true, opacity: 0.75 },
-            { id: 'ranged-arc', kind: 'ring', x: 37, y: 48, r: 22, tone: 'blue', label: 'Ranged 10yd Spread', dashed: true, opacity: 0.65 },
-          ],
-        },
-      ],
+      "id": "mt1",
+      "role": "mt",
+      "label": "MT",
+      "x": 70,
+      "y": 48,
+      "visible": true,
+      "opacity": 1
     },
     {
-      id: 'wild-slash',
-      index: 3,
-      title: 'Wild Slash (Ön Koni)',
-      shortSubtitle: '14. sn & her ~20sn · 15yd · ~4.000 Nature',
-      startSec: 39.5,
-      endSec: 58.54,
-      fightTimeStartSec: 14,
-      fightTimeEndSec: 20,
-      bullets: [
-        'İlk vuruş 0:14’te gelir, ardından her ~20 saniyede bir tekrarlanır.',
-        '1 saniyelik cast sonrası önündeki 15 yardlık koniye ~4.000 Nature hasarı vurur.',
-        'Tank için güvenlidir ancak diğer oyuncuları tekler — tank dışında kimse öne geçmez.',
-      ],
-      transcript:
-        'On dördüncü saniyede başlayan Wild Slash, bir saniyelik castin ardından Bandalar’ın on beş yard önündeki koniye yaklaşık dört bin doğa hasarı vurur. Yaklaşık her yirmi saniyede bir tekrarlanan bu vuruş tank için güvenlidir, fakat ön açıda kalan diğer oyuncuları tek seferde öldürebilir.',
-      captions: [
-        {
-          startSec: 39.5,
-          endSec: 49.22,
-          text: 'On dördüncü saniyede başlayan Wild Slash, bir saniyelik castin ardından Bandalar’ın on beş yard önündeki koniye yaklaşık dört bin doğa hasarı vurur.',
-        },
-        {
-          startSec: 49.22,
-          endSec: 58.18,
-          text: 'Yaklaşık her yirmi saniyede bir tekrarlanan bu vuruş tank için güvenlidir, fakat ön açıda kalan diğer oyuncuları tek seferde öldürebilir.',
-        },
-      ],
-      castBar: {
-        spellName: 'Wild Slash',
-        durationSec: 1.0,
-        startU: 0.15,
-        endU: 0.48,
-        tone: 'danger',
-      },
-      popups: [{ x: 70, y: 42, text: '-4.000 Nature', tone: 'danger', startU: 0.48, endU: 0.85 }],
-      keyframes: [
-        {
-          u: 0,
-          actors: { boss: { x: 64, y: 48, facingDeg: 0, scale: 1 } },
-          zones: [
-            { id: 'ws-cone', kind: 'cone', x: 64, y: 48, angleDeg: 0, spreadDeg: 70, length: 19, tone: 'danger', label: 'Wild Slash (15yd)', opacity: 0.25 },
-          ],
-        },
-        {
-          u: 0.48,
-          actors: { boss: { scale: 1.12 }, mt1: { glowing: 'gold' } },
-          zones: [
-            { id: 'ws-cone', kind: 'cone', x: 64, y: 48, angleDeg: 0, spreadDeg: 70, length: 19, tone: 'danger', label: 'Wild Slash (15yd)', opacity: 0.95 },
-          ],
-        },
-        {
-          u: 0.9,
-          actors: { boss: { scale: 1 }, mt1: { glowing: null } },
-          zones: [
-            { id: 'ws-cone', kind: 'cone', x: 64, y: 48, angleDeg: 0, spreadDeg: 70, length: 19, tone: 'danger', label: 'Wild Slash (15yd)', opacity: 0.35 },
-          ],
-        },
-      ],
+      "id": "ot1",
+      "role": "ot",
+      "label": "OT",
+      "x": 55,
+      "y": 48,
+      "visible": true,
+      "opacity": 1
     },
     {
-      id: 'force-of-nature',
-      index: 4,
-      title: 'Force of Nature (7 Treant)',
-      shortSubtitle: '20. sn’de başlar · 10sn kanal · 7 Add',
-      startSec: 58.54,
-      endSec: 80.52,
-      fightTimeStartSec: 20,
-      fightTimeEndSec: 42,
-      bullets: [
-        '0:20’de başlayan 10 saniyelik kanal boyunca raid içine sırayla 7 Treant doğar.',
-        'Off-Tank hepsini toplayıp cleave/AoE için melee grubunun üstüne taşır.',
-        'İlk agro alan oyuncu beklemeden Treant’ı Off-Tank’a ve melee yığınına getirir.',
-      ],
-      transcript:
-        'Yirminci saniyede Bandalar Force of Nature kanalını açar ve on saniye içinde raid çevresine sırayla yedi adet Treant doğar. Off-Tank hızla Treantları toplayıp melee grubunun üstüne getirir; ilk agro alan oyuncular da hedefi doğrudan cleave alanına çeker. Yeni dalga gelmeden önce tüm Treantların eritilmesi şarttır.',
-      captions: [
-        {
-          startSec: 58.54,
-          endSec: 67.3,
-          text: 'Yirminci saniyede Bandalar Force of Nature kanalını açar ve on saniye içinde raid çevresine sırayla yedi adet Treant doğar.',
-        },
-        {
-          startSec: 67.3,
-          endSec: 75.41,
-          text: 'Off-Tank hızla Treantları toplayıp melee grubunun üstüne getirir; ilk agro alan oyuncular da hedefi doğrudan cleave alanına çeker.',
-        },
-        {
-          startSec: 75.41,
-          endSec: 80.16,
-          text: 'Yeni dalga gelmeden önce tüm Treantların eritilmesi şarttır.',
-        },
-      ],
-      castBar: {
-        spellName: 'Force of Nature',
-        durationSec: 10.0,
-        startU: 0.05,
-        endU: 0.55,
-        tone: 'emerald',
-        isChannel: true,
-      },
-      dispelBeams: [
-        { fromActorId: 'ot1', toActorId: 'm2', tone: 'gold', startU: 0.35, endU: 0.72, label: 'OT Cleave’e Çeker' },
-      ],
-      keyframes: [
-        {
-          u: 0,
-          actors: {
-            ot1: { x: 54, y: 48, glowing: 'gold' },
-            tr1: { x: 43, y: 34, visible: true, scale: 0.5, opacity: 0.2 },
-            tr2: { x: 45, y: 61, visible: true, scale: 0.5, opacity: 0.2 },
-            tr3: { x: 38, y: 54, visible: true, scale: 0.5, opacity: 0.2 },
-            tr4: { x: 56, y: 35, visible: true, scale: 0.5, opacity: 0.2 },
-            tr5: { x: 55, y: 61, visible: true, scale: 0.5, opacity: 0.2 },
-            tr6: { x: 36, y: 43, visible: true, scale: 0.5, opacity: 0.2 },
-            tr7: { x: 47, y: 40, visible: true, scale: 0.5, opacity: 0.2 },
-          },
-          zones: [
-            { id: 'cleave-zone', kind: 'circle', x: 57, y: 48, r: 7.5, tone: 'gold', label: 'AoE / Cleave Noktası', dashed: true, opacity: 0.55 },
-          ],
-        },
-        {
-          u: 0.35,
-          actors: {
-            ot1: { x: 46, y: 44 },
-            tr1: { x: 45, y: 37, scale: 1.05, opacity: 1 },
-            tr2: { x: 48, y: 58, scale: 1.05, opacity: 1 },
-            tr3: { x: 42, y: 52, scale: 1.05, opacity: 1 },
-            tr4: { x: 55, y: 38, scale: 1.05, opacity: 1 },
-            tr5: { x: 55, y: 58, scale: 1.05, opacity: 1 },
-            tr6: { x: 41, y: 45, scale: 1.05, opacity: 1 },
-            tr7: { x: 48, y: 43, scale: 1.05, opacity: 1 },
-          },
-          zones: [
-            { id: 'cleave-zone', kind: 'circle', x: 57, y: 48, r: 8.5, tone: 'gold', label: 'AoE / Cleave Noktası', dashed: true, opacity: 0.85 },
-          ],
-        },
-        {
-          u: 0.72,
-          actors: {
-            ot1: { x: 55, y: 48 },
-            tr1: { x: 57, y: 45, scale: 1, opacity: 1 },
-            tr2: { x: 57, y: 51, scale: 1, opacity: 1 },
-            tr3: { x: 56, y: 48, scale: 1, opacity: 1 },
-            tr4: { x: 58, y: 44, scale: 1, opacity: 1 },
-            tr5: { x: 58, y: 52, scale: 1, opacity: 1 },
-            tr6: { x: 55, y: 46, scale: 1, opacity: 1 },
-            tr7: { x: 55, y: 50, scale: 1, opacity: 1 },
-          },
-          zones: [
-            { id: 'cleave-zone', kind: 'circle', x: 57, y: 48, r: 9, tone: 'danger', label: '7 Treant Cleave!', opacity: 0.9 },
-          ],
-        },
-        {
-          u: 0.96,
-          actors: {
-            ot1: { x: 54, y: 48, glowing: null },
-            tr1: { scale: 0.1, opacity: 0, visible: false },
-            tr2: { scale: 0.1, opacity: 0, visible: false },
-            tr3: { scale: 0.1, opacity: 0, visible: false },
-            tr4: { scale: 0.1, opacity: 0, visible: false },
-            tr5: { scale: 0.1, opacity: 0, visible: false },
-            tr6: { scale: 0.1, opacity: 0, visible: false },
-            tr7: { scale: 0.1, opacity: 0, visible: false },
-          },
-          zones: [
-            { id: 'cleave-zone', kind: 'circle', x: 57, y: 48, r: 7, tone: 'emerald', opacity: 0.2 },
-          ],
-        },
-      ],
+      "id": "m1",
+      "role": "melee",
+      "x": 54,
+      "y": 46.2,
+      "visible": true
     },
     {
-      id: 'entangling-roots',
-      index: 5,
-      title: 'Entangling Roots (5 Köklenme)',
-      shortSubtitle: '49. sn’de · 5 Rastgele Oyuncu · 9sn Kilit',
-      startSec: 80.52,
-      endSec: 98.4,
-      fightTimeStartSec: 49,
-      fightTimeEndSec: 52,
-      bullets: [
-        '0:49 civarında 5 rastgele oyuncuyu 9 saniyeliğine yere sabitler (Magic efekti).',
-        'Köklenme tek başına ciddi hasar vermez ve tehlike yaratmaz.',
-        'Asıl tuzak: 3 saniye sonra gelecek Heaven’s Wrath bombası alan oyuncuların kaçmasını engeller!',
-      ],
-      transcript:
-        'Kırk dokuzuncu saniyede Entangling Roots beş rastgele oyuncuyu dokuz saniyeliğine yere sabitler. Köklenme tek başına zararlı değildir; ancak yalnızca üç saniye sonra gelecek mavi bombayı alan oyuncunun kaçmasını engellediği için ölümcül bir tuzak oluşturur.',
-      captions: [
-        {
-          startSec: 80.52,
-          endSec: 87.65,
-          text: 'Kırk dokuzuncu saniyede Entangling Roots beş rastgele oyuncuyu dokuz saniyeliğine yere sabitler.',
-        },
-        {
-          startSec: 87.65,
-          endSec: 98.04,
-          text: 'Köklenme tek başına zararlı değildir; ancak yalnızca üç saniye sonra gelecek mavi bombayı alan oyuncunun kaçmasını engellediği için ölümcül bir tuzak oluşturur.',
-        },
-      ],
-      castBar: {
-        spellName: 'Entangling Roots',
-        durationSec: 3.0,
-        startU: 0.05,
-        endU: 0.35,
-        tone: 'emerald',
-      },
-      popups: [{ x: 58, y: 40, text: '5 Oyuncu Köklenmiş!', tone: 'emerald', startU: 0.35, endU: 0.9 }],
-      keyframes: [
-        {
-          u: 0,
-          actors: {
-            m2: { rooted: false },
-            m4: { rooted: false },
-            h2: { rooted: false },
-            r2: { rooted: false },
-            r5: { rooted: false },
-          },
-          zones: [],
-        },
-        {
-          u: 0.35,
-          actors: {
-            m2: { rooted: true },
-            m4: { rooted: true },
-            h2: { rooted: true },
-            r2: { rooted: true },
-            r5: { rooted: true },
-          },
-          zones: [
-            { id: 'roots-alert', kind: 'ring', x: 54, y: 48, r: 10, tone: 'emerald', label: 'Magic Roots (9sn)', dashed: true, opacity: 0.75 },
-          ],
-        },
-        {
-          u: 1,
-          actors: {
-            m2: { rooted: true },
-            m4: { rooted: true },
-            h2: { rooted: true },
-            r2: { rooted: true },
-            r5: { rooted: true },
-          },
-          zones: [
-            { id: 'roots-alert', kind: 'ring', x: 54, y: 48, r: 10, tone: 'emerald', label: 'Magic Roots (9sn)', dashed: true, opacity: 0.75 },
-          ],
-        },
-      ],
+      "id": "m2",
+      "role": "melee",
+      "x": 57,
+      "y": 46.2,
+      "visible": true
     },
     {
-      id: 'heavens-wrath',
-      index: 6,
-      title: "Heaven's Wrath (Mavi Bomba)",
-      shortSubtitle: '52. sn · 3 Hedef · 6sn Geri Sayım · 10yd',
-      startSec: 98.4,
-      endSec: 121.97,
-      fightTimeStartSec: 52,
-      fightTimeEndSec: 63,
-      bullets: [
-        'Köklenmeden 3 saniye sonra 3 oyuncu mavi parlar ve 6 saniyelik bomba geri sayımı başlar.',
-        'Healerlar ÖNCELİKLE hem köklü hem mavi parlayan oyuncuyu Magic dispel ile kurtarır!',
-        'İşaretli 3 oyuncu ayrı kenarlara 10+ yard koşar (~2.200 Nature patlama, çakışırsa öldürür).',
-      ],
-      transcript:
-        'Köklenmeden üç saniye sonra üç oyuncu mavi parlar ve altı saniyelik Heaven’s Wrath geri sayımı başlar. Healerların bir numaralı görevi, hem köklü hem de mavi parlayan oyuncuyu ilk sırada dispellemek ve serbest bırakmaktır. Üç işaretli oyuncu gruptan ve birbirinden en az on yard uzağa koşar, patlama sonrası hemen pozisyonuna döner.',
-      captions: [
-        {
-          startSec: 98.4,
-          endSec: 105.7,
-          text: 'Köklenmeden üç saniye sonra üç oyuncu mavi parlar ve altı saniyelik Heaven’s Wrath geri sayımı başlar.',
-        },
-        {
-          startSec: 105.7,
-          endSec: 113.9,
-          text: 'Healerların bir numaralı görevi, hem köklü hem de mavi parlayan oyuncuyu ilk sırada dispellemek ve serbest bırakmaktır.',
-        },
-        {
-          startSec: 113.9,
-          endSec: 121.61,
-          text: 'Üç işaretli oyuncu gruptan ve birbirinden en az on yard uzağa koşar, patlama sonrası hemen pozisyonuna döner.',
-        },
-      ],
-      castBar: {
-        spellName: "Heaven's Wrath (6sn)",
-        durationSec: 6.0,
-        startU: 0.08,
-        endU: 0.72,
-        tone: 'blue',
-      },
-      dispelBeams: [
-        { fromActorId: 'h1', toActorId: 'm2', tone: 'gold', startU: 0.16, endU: 0.36, label: 'ÖNCELİK DISPEL!' },
-      ],
-      popups: [
-        { x: 55, y: 40, text: 'DISPEL!', tone: 'gold', startU: 0.22, endU: 0.42 },
-        { x: 46, y: 20, text: '-2.200', tone: 'blue', startU: 0.72, endU: 0.88 },
-        { x: 54, y: 74, text: '-2.200', tone: 'blue', startU: 0.72, endU: 0.88 },
-        { x: 32, y: 58, text: '-2.200', tone: 'blue', startU: 0.72, endU: 0.88 },
-      ],
-      keyframes: [
-        {
-          u: 0,
-          actors: {
-            m2: { x: 58, y: 46.5, rooted: true, glowing: 'blue', scale: 1.45 },
-            h4: { x: 52, y: 54, glowing: 'blue', scale: 1.45 },
-            r4: { x: 32, y: 54, glowing: 'blue', scale: 1.45 },
-            m4: { rooted: true },
-            h2: { rooted: true },
-            r2: { rooted: true },
-            r5: { rooted: true },
-          },
-          zones: [
-            { id: 'hw-1', kind: 'ring', x: 58, y: 46.5, r: 9.5, tone: 'blue', dashed: true, opacity: 0.75 },
-            { id: 'hw-2', kind: 'ring', x: 52, y: 54, r: 9.5, tone: 'blue', dashed: true, opacity: 0.75 },
-            { id: 'hw-3', kind: 'ring', x: 32, y: 54, r: 9.5, tone: 'blue', dashed: true, opacity: 0.75 },
-          ],
-        },
-        {
-          u: 0.34,
-          actors: {
-            m2: { x: 56, y: 40, rooted: false, glowing: 'blue', scale: 1.45 },
-            h4: { x: 53, y: 63, glowing: 'blue', scale: 1.45 },
-            r4: { x: 31, y: 58, glowing: 'blue', scale: 1.45 },
-          },
-          zones: [
-            { id: 'hw-1', kind: 'ring', x: 56, y: 40, r: 9.5, tone: 'blue', dashed: true, opacity: 0.8 },
-            { id: 'hw-2', kind: 'ring', x: 53, y: 63, r: 9.5, tone: 'blue', dashed: true, opacity: 0.8 },
-            { id: 'hw-3', kind: 'ring', x: 31, y: 58, r: 9.5, tone: 'blue', dashed: true, opacity: 0.8 },
-          ],
-        },
-        {
-          u: 0.68,
-          actors: {
-            m2: { x: 46, y: 22, rooted: false, glowing: 'blue', scale: 1.5 },
-            h4: { x: 54, y: 74, glowing: 'blue', scale: 1.5 },
-            r4: { x: 31, y: 60, glowing: 'blue', scale: 1.5 },
-          },
-          zones: [
-            { id: 'hw-1', kind: 'circle', x: 46, y: 22, r: 10.5, tone: 'blue', label: '10yd Kenar', opacity: 0.9 },
-            { id: 'hw-2', kind: 'circle', x: 54, y: 74, r: 10.5, tone: 'blue', label: '10yd Kenar', opacity: 0.9 },
-            { id: 'hw-3', kind: 'circle', x: 31, y: 60, r: 10.5, tone: 'blue', label: '10yd Kenar', opacity: 0.9 },
-          ],
-        },
-        {
-          u: 0.8,
-          actors: {
-            m2: { x: 46, y: 22, glowing: null, scale: 1.05 },
-            h4: { x: 54, y: 74, glowing: null, scale: 1.05 },
-            r4: { x: 31, y: 60, glowing: null, scale: 1.05 },
-            m4: { rooted: false },
-            h2: { rooted: false },
-            r2: { rooted: false },
-            r5: { rooted: false },
-          },
-          zones: [
-            { id: 'hw-1', kind: 'circle', x: 46, y: 22, r: 13, tone: 'blue', opacity: 0.2 },
-            { id: 'hw-2', kind: 'circle', x: 54, y: 74, r: 13, tone: 'blue', opacity: 0.2 },
-            { id: 'hw-3', kind: 'circle', x: 31, y: 60, r: 13, tone: 'blue', opacity: 0.2 },
-          ],
-        },
-        {
-          u: 0.98,
-          actors: {
-            m2: { x: 58, y: 46.5, scale: 1 },
-            h4: { x: 52, y: 54, scale: 1 },
-            r4: { x: 32, y: 54, scale: 1 },
-          },
-          zones: [],
-        },
-      ],
+      "id": "m3",
+      "role": "melee",
+      "x": 60,
+      "y": 46.2,
+      "visible": true
     },
     {
-      id: 'thorns-aura',
-      index: 7,
-      title: 'Thorns Aura (Melee Baskısı)',
-      shortSubtitle: 'Pasif Sürekli Aura · Melee Yansıtma',
-      startSec: 121.97,
-      endSec: 140.04,
-      fightTimeStartSec: 64,
-      fightTimeEndSec: 75,
-      bullets: [
-        'Bandalar’a yapılan her yakın dövüş vuruşu saldırgana ~70 Nature hasarı yansıtır.',
-        'Savaş boyunca toplanan en yüksek kümülatif raid hasarını melee grubu alır.',
-        'Healerlar melee stack’e kesintisiz HoT, Chain Heal ve Prayer of Mending döndürür.',
-      ],
-      transcript:
-        'Savaş boyunca Bandalar üzerindeki Thorns Aura her yakın dövüş vuruşunda melee oyunculara sürekli doğa hasarı yansıtır. Karşılaşmadaki toplam raid hasarının büyük bölümü bu auradan geldiği için healerların melee grubu üzerinde kesintisiz alan ve HoT iyileştirmesi tutması gerekir.',
-      captions: [
-        {
-          startSec: 121.97,
-          endSec: 129.7,
-          text: 'Savaş boyunca Bandalar üzerindeki Thorns Aura her yakın dövüş vuruşunda melee oyunculara sürekli doğa hasarı yansıtır.',
-        },
-        {
-          startSec: 129.7,
-          endSec: 139.68,
-          text: 'Karşılaşmadaki toplam raid hasarının büyük bölümü bu auradan geldiği için healerların melee grubu üzerinde kesintisiz alan ve HoT iyileştirmesi tutması gerekir.',
-        },
-      ],
-      dispelBeams: [
-        { fromActorId: 'h2', toActorId: 'm2', tone: 'emerald', startU: 0.25, endU: 0.85, label: 'Sürekli Melee HoT' },
-        { fromActorId: 'h3', toActorId: 'm3', tone: 'emerald', startU: 0.35, endU: 0.9 },
-      ],
-      popups: [
-        { x: 58, y: 42, text: '-70', tone: 'danger', startU: 0.15, endU: 0.5 },
-        { x: 58, y: 52, text: '-70', tone: 'danger', startU: 0.4, endU: 0.75 },
-        { x: 52, y: 46, text: '+HoT / CoH', tone: 'emerald', startU: 0.55, endU: 0.92 },
-      ],
-      keyframes: [
-        {
-          u: 0,
-          actors: { boss: { glowing: 'emerald' } },
-          zones: [
-            { id: 'thorns-ring', kind: 'ring', x: 64, y: 48, r: 9.5, tone: 'emerald', label: 'Thorns Aura', opacity: 0.75 },
-          ],
-        },
-        {
-          u: 0.5,
-          actors: { boss: { glowing: 'emerald', scale: 1.05 } },
-          zones: [
-            { id: 'thorns-ring', kind: 'ring', x: 64, y: 48, r: 10.5, tone: 'emerald', label: 'Thorns Aura', opacity: 0.95 },
-            { id: 'heal-wave', kind: 'circle', x: 55, y: 48, r: 9, tone: 'emerald', label: 'Grup İyileştirme', dashed: true, opacity: 0.7 },
-          ],
-        },
-        {
-          u: 1,
-          actors: { boss: { glowing: null, scale: 1 } },
-          zones: [
-            { id: 'thorns-ring', kind: 'ring', x: 64, y: 48, r: 9.5, tone: 'emerald', opacity: 0.35 },
-          ],
-        },
-      ],
+      "id": "m4",
+      "role": "melee",
+      "x": 54.5,
+      "y": 49.8,
+      "visible": true
     },
     {
-      id: 'loop-summary',
-      index: 8,
-      title: '60 Saniyelik Döngü & Özet',
-      shortSubtitle: '1:21 Yeni Dalga · Aynı Ritimle Kill',
-      startSec: 140.04,
-      endSec: 159.58,
-      fightTimeStartSec: 81,
-      fightTimeEndSec: 96,
-      bullets: [
-        '1:21’de yeni Treant dalgasıyla 60 saniyelik döngü birebir başa sarar.',
-        'MT doğuda yüzü dışa sabit · OT tüm Treantları cleave’e çeker.',
-        'Önce bombalı kökü dispelle · 3 mavi bombayı 10 yard dışa çıkar · Boss düşene kadar tekrarla.',
-      ],
-      transcript:
-        'Bir dakika yirmi birinci saniyede ikinci Force of Nature dalgasıyla altmış saniyelik döngü baştan başlar. Özetle: Ana Tank yüzü dışa bakar, yedi Treant melee grubuna çekilir, mavi bombalı köklü oyuncu ilk sırada dispellenir ve bombacılar on yard kenara açılarak Bandalar temizce indirilir.',
-      captions: [
-        {
-          startSec: 140.04,
-          endSec: 147.48,
-          text: 'Bir dakika yirmi birinci saniyede ikinci Force of Nature dalgasıyla altmış saniyelik döngü baştan başlar.',
-        },
-        {
-          startSec: 147.48,
-          endSec: 159.58,
-          text: 'Özetle: Ana Tank yüzü dışa bakar, yedi Treant melee grubuna çekilir, mavi bombalı köklü oyuncu ilk sırada dispellenir ve bombacılar on yard kenara açılarak Bandalar temizce indirilir.',
-        },
-      ],
-      castBar: {
-        spellName: 'Force of Nature (2. Döngü)',
-        durationSec: 10.0,
-        startU: 0.05,
-        endU: 0.45,
-        tone: 'emerald',
-        isChannel: true,
-      },
-      dispelBeams: [
-        { fromActorId: 'h1', toActorId: 'm2', tone: 'gold', startU: 0.48, endU: 0.65, label: 'Dispel' },
-      ],
-      keyframes: [
-        {
-          u: 0,
-          actors: {
-            ot1: { x: 46, y: 45, glowing: 'gold' },
-            tr1: { x: 45, y: 38, visible: true, scale: 1, opacity: 1 },
-            tr2: { x: 45, y: 58, visible: true, scale: 1, opacity: 1 },
-            tr3: { x: 42, y: 48, visible: true, scale: 1, opacity: 1 },
-          },
-          zones: [
-            { id: 'ws-cone', kind: 'cone', x: 64, y: 48, angleDeg: 0, spreadDeg: 70, length: 18, tone: 'danger', opacity: 0.35 },
-          ],
-        },
-        {
-          u: 0.42,
-          actors: {
-            ot1: { x: 55, y: 48, glowing: null },
-            tr1: { x: 57, y: 46, scale: 0.3, opacity: 0, visible: false },
-            tr2: { x: 57, y: 50, scale: 0.3, opacity: 0, visible: false },
-            tr3: { x: 56, y: 48, scale: 0.3, opacity: 0, visible: false },
-            m2: { rooted: true, glowing: 'blue', scale: 1.4 },
-            r4: { glowing: 'blue', scale: 1.4 },
-          },
-          zones: [
-            { id: 'ws-cone', kind: 'cone', x: 64, y: 48, angleDeg: 0, spreadDeg: 70, length: 18, tone: 'danger', label: 'Wild Slash (Dışa)', opacity: 0.55 },
-          ],
-        },
-        {
-          u: 0.72,
-          actors: {
-            m2: { x: 46, y: 22, rooted: false, glowing: 'blue', scale: 1.45 },
-            r4: { x: 31, y: 60, glowing: 'blue', scale: 1.45 },
-          },
-          zones: [
-            { id: 'hw-a', kind: 'circle', x: 46, y: 22, r: 9.5, tone: 'blue', opacity: 0.75 },
-            { id: 'hw-b', kind: 'circle', x: 31, y: 60, r: 9.5, tone: 'blue', opacity: 0.75 },
-          ],
-        },
-        {
-          u: 1,
-          actors: {
-            m2: { x: 58, y: 46.5, glowing: null, scale: 1 },
-            r4: { x: 32, y: 54, glowing: null, scale: 1 },
-          },
-          zones: [
-            { id: 'ws-cone', kind: 'cone', x: 64, y: 48, angleDeg: 0, spreadDeg: 70, length: 18, tone: 'danger', opacity: 0.25 },
-          ],
-        },
-      ],
+      "id": "m5",
+      "role": "melee",
+      "x": 57.5,
+      "y": 49.8,
+      "visible": true
     },
+    {
+      "id": "m6",
+      "role": "melee",
+      "x": 60.5,
+      "y": 49.8,
+      "visible": true
+    },
+    {
+      "id": "h1",
+      "role": "healer",
+      "x": 47.8,
+      "y": 46.8,
+      "visible": true
+    },
+    {
+      "id": "h2",
+      "role": "healer",
+      "x": 49.8,
+      "y": 49.2,
+      "visible": true
+    },
+    {
+      "id": "h3",
+      "role": "healer",
+      "x": 52.2,
+      "y": 46.8,
+      "visible": true
+    },
+    {
+      "id": "h4",
+      "role": "healer",
+      "x": 54.2,
+      "y": 49.2,
+      "visible": true
+    },
+    {
+      "id": "r1",
+      "role": "ranged",
+      "x": 42,
+      "y": 34,
+      "visible": true
+    },
+    {
+      "id": "r2",
+      "role": "ranged",
+      "x": 38,
+      "y": 39,
+      "visible": true
+    },
+    {
+      "id": "r3",
+      "role": "ranged",
+      "x": 37,
+      "y": 45,
+      "visible": true
+    },
+    {
+      "id": "r4",
+      "role": "ranged",
+      "x": 37,
+      "y": 51,
+      "visible": true
+    },
+    {
+      "id": "r5",
+      "role": "ranged",
+      "x": 38,
+      "y": 57,
+      "visible": true
+    },
+    {
+      "id": "r6",
+      "role": "ranged",
+      "x": 42,
+      "y": 62,
+      "visible": true
+    },
+    {
+      "id": "tr1",
+      "role": "add",
+      "label": "Treant",
+      "x": 46,
+      "y": 36,
+      "visible": false,
+      "scale": 0.55,
+      "opacity": 0
+    },
+    {
+      "id": "tr2",
+      "role": "add",
+      "label": "Treant",
+      "x": 44,
+      "y": 58,
+      "visible": false,
+      "scale": 0.55,
+      "opacity": 0
+    },
+    {
+      "id": "tr3",
+      "role": "add",
+      "label": "Treant",
+      "x": 52,
+      "y": 39,
+      "visible": false,
+      "scale": 0.55,
+      "opacity": 0
+    }
   ],
+  "steps": [
+    {
+      "id": "intro",
+      "index": 1,
+      "title": "Bandalar, Summit Guardian",
+      "shortSubtitle": "Rootspire · 1. Boss · Sabit 60sn Döngü",
+      "stepBannerTitle": "Bandalar, Summit Guardian",
+      "startSec": 0,
+      "endSec": 7.82,
+      "fightTimeStartSec": 0,
+      "fightTimeEndSec": 8,
+      "bullets": [
+        "Faz geçişi ve enrage yoktur — sabit ~60 saniyelik döngü.",
+        "Tek wipe sebebi: biriken Treantlar ve grupta patlayan mavi bomba."
+      ],
+      "transcript": "Bandalar, Hyjal Summit’in ilk bossudur ve enrage olmadan altmış saniyelik sabit bir döngüyle ilerler.",
+      "captions": [
+        {
+          "startSec": 0,
+          "endSec": 6.91,
+          "text": "Bandalar, Hyjal Summit’in ilk bossudur ve enrage olmadan altmış saniyelik sabit bir döngüyle ilerler."
+        }
+      ],
+      "keyframes": [
+        {
+          "u": 0,
+          "camera": {
+            "x": 50,
+            "y": 48,
+            "zoom": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "positions",
+      "index": 2,
+      "title": "Pozisyonlar",
+      "shortSubtitle": "MT doğu kenar · Arka stack · Batı 10yd yayılım",
+      "stepBannerTitle": "Pozisyonlar",
+      "startSec": 7.82,
+      "endSec": 24.46,
+      "fightTimeStartSec": 0,
+      "fightTimeEndSec": 12,
+      "bullets": [
+        "MT bossu doğu kenarına çeker ve yüzünü dışa çevirir.",
+        "Melee, healer ve OT arkasında sıkı toplanır.",
+        "Ranged batı yayında baştan 10+ yard ayrı dizilir."
+      ],
+      "transcript": "Ana tank Bandalar’ı doğu kenara sabitleyip yüzünü dışa çevirir; melee, healer ve off-tank hemen arkasında sıkı toplanır. Ranged DPS batı yayında en az on yard ayrık dizilerek neredeyse hiç hareket etmeden vurur.",
+      "captions": [
+        {
+          "startSec": 7.82,
+          "endSec": 16.25,
+          "text": "Ana tank Bandalar’ı doğu kenara sabitleyip yüzünü dışa çevirir; melee, healer ve off-tank hemen arkasında sıkı toplanır."
+        },
+        {
+          "startSec": 16.63,
+          "endSec": 23.54,
+          "text": "Ranged DPS batı yayında en az on yard ayrık dizilerek neredeyse hiç hareket etmeden vurur."
+        }
+      ],
+      "arrows": [
+        {
+          "fromX": 64,
+          "fromY": 48,
+          "toX": 73,
+          "toY": 48,
+          "tone": "gold",
+          "label": "Doğu Kenar (Dışa)",
+          "startU": 0.15,
+          "endU": 0.72
+        }
+      ],
+      "keyframes": [
+        {
+          "u": 0,
+          "camera": {
+            "x": 52,
+            "y": 48,
+            "zoom": 1.12
+          },
+          "zones": [
+            {
+              "id": "st",
+              "kind": "circle",
+              "x": 54,
+              "y": 48,
+              "r": 8,
+              "tone": "emerald",
+              "dashed": true,
+              "label": "Arka Stack",
+              "startU": 0.3,
+              "endU": 0.95
+            },
+            {
+              "id": "rw",
+              "kind": "ring",
+              "x": 39,
+              "y": 48,
+              "r": 12,
+              "tone": "blue",
+              "dashed": true,
+              "label": "Batı 10yd Spread",
+              "startU": 0.35,
+              "endU": 0.95
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "wild-slash",
+      "index": 3,
+      "title": "Wild Slash",
+      "shortSubtitle": "0:14 & ~20sn · 15yd ön koni (~4.000)",
+      "stepBannerTitle": "Wild Slash",
+      "startSec": 24.46,
+      "endSec": 36.05,
+      "fightTimeStartSec": 14,
+      "fightTimeEndSec": 20,
+      "bullets": [
+        "1sn cast sonrası ön 15 yarda ~4.000 Nature vurur.",
+        "Tank güvenle alır; başka kimse öne geçmez."
+      ],
+      "transcript": "On dördüncü saniyede başlayan Wild Slash her yirmi saniyede bir ön on beş yarda yaklaşık dört bin Nature vurur. Tank dışında kimse öne geçmez.",
+      "captions": [
+        {
+          "startSec": 24.46,
+          "endSec": 35.14,
+          "text": "On dördüncü saniyede başlayan Wild Slash her yirmi saniyede bir ön on beş yarda yaklaşık dört bin Nature vurur. Tank dışında kimse öne geçmez."
+        }
+      ],
+      "castBar": {
+        "spellName": "Wild Slash (~4.000)",
+        "durationSec": 1,
+        "startU": 0.12,
+        "endU": 0.48,
+        "tone": "danger"
+      },
+      "keyframes": [
+        {
+          "u": 0,
+          "camera": {
+            "x": 64,
+            "y": 48,
+            "zoom": 1.25
+          },
+          "zones": [
+            {
+              "id": "ws",
+              "kind": "cone",
+              "x": 64,
+              "y": 48,
+              "angleDeg": 0,
+              "spreadDeg": 70,
+              "length": 18,
+              "tone": "danger",
+              "label": "15yd Ön Koni",
+              "startU": 0.15,
+              "endU": 0.88
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "treants",
+      "index": 4,
+      "title": "Force of Nature",
+      "shortSubtitle": "0:20 & 1:21 · 7 Treant · OT melee üstüne taşır",
+      "stepBannerTitle": "Force of Nature",
+      "startSec": 36.05,
+      "endSec": 47.45,
+      "fightTimeStartSec": 20,
+      "fightTimeEndSec": 36,
+      "bullets": [
+        "10sn kanalda sırayla 7 Treant doğar.",
+        "OT hepsini melee yığınına toplar; agro alan melee üstüne gelir."
+      ],
+      "transcript": "Yirminci saniyede ve bir yirmi birde on saniyelik kanal boyunca yedi Treant doğar. Off-tank hepsini melee yığınına taşır ve cleave ile hızla kesilir.",
+      "captions": [
+        {
+          "startSec": 36.05,
+          "endSec": 46.54,
+          "text": "Yirminci saniyede ve bir yirmi birde on saniyelik kanal boyunca yedi Treant doğar. Off-tank hepsini melee yığınına taşır ve cleave ile hızla kesilir."
+        }
+      ],
+      "castBar": {
+        "spellName": "Force of Nature (7 Treant)",
+        "durationSec": 10,
+        "startU": 0.08,
+        "endU": 0.65,
+        "isChannel": true,
+        "tone": "emerald"
+      },
+      "arrows": [
+        {
+          "fromX": 46,
+          "fromY": 36,
+          "toX": 55,
+          "toY": 46,
+          "tone": "gold",
+          "dashed": true,
+          "label": "OT Melee’ye Çeker",
+          "startU": 0.3,
+          "endU": 0.92
+        },
+        {
+          "fromX": 44,
+          "fromY": 58,
+          "toX": 55,
+          "toY": 50,
+          "tone": "gold",
+          "dashed": true,
+          "startU": 0.3,
+          "endU": 0.92
+        }
+      ],
+      "keyframes": [
+        {
+          "u": 0,
+          "camera": {
+            "x": 52,
+            "y": 48,
+            "zoom": 1.16
+          },
+          "actors": {
+            "tr1": {
+              "visible": true,
+              "opacity": 1
+            },
+            "tr2": {
+              "visible": true,
+              "opacity": 1
+            },
+            "tr3": {
+              "visible": true,
+              "opacity": 1
+            }
+          }
+        },
+        {
+          "u": 0.78,
+          "actors": {
+            "tr1": {
+              "x": 55,
+              "y": 45
+            },
+            "tr2": {
+              "x": 55,
+              "y": 51
+            },
+            "tr3": {
+              "x": 56,
+              "y": 48
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "roots",
+      "index": 5,
+      "title": "Entangling Roots",
+      "shortSubtitle": "0:49 · 5 oyuncu köklenir (Magic Dispel)",
+      "stepBannerTitle": "Entangling Roots",
+      "startSec": 47.45,
+      "endSec": 58.58,
+      "fightTimeStartSec": 49,
+      "fightTimeEndSec": 52,
+      "bullets": [
+        "5 rastgele oyuncu 9sn yere sabitlenir.",
+        "3sn sonra mavi bomba geleceği için önce bombalı kökü çözün!"
+      ],
+      "transcript": "Kırk dokuzuncu saniyede beş oyuncu dokuz saniyeliğine köklenir. Üç saniye sonra mavi bomba geleceği için healerlar dispellemeye hazır bekler.",
+      "captions": [
+        {
+          "startSec": 47.45,
+          "endSec": 57.67,
+          "text": "Kırk dokuzuncu saniyede beş oyuncu dokuz saniyeliğine köklenir. Üç saniye sonra mavi bomba geleceği için healerlar dispellemeye hazır bekler."
+        }
+      ],
+      "popups": [
+        {
+          "x": 46,
+          "y": 36,
+          "text": "5 Köklenme → Bombalıya Öncelik!",
+          "tone": "emerald",
+          "startU": 0.25,
+          "endU": 0.92
+        }
+      ],
+      "keyframes": [
+        {
+          "u": 0,
+          "actors": {
+            "m2": {
+              "rooted": true
+            },
+            "h2": {
+              "rooted": true
+            },
+            "r2": {
+              "rooted": true
+            },
+            "r5": {
+              "rooted": true
+            }
+          }
+        },
+        {
+          "u": 0.95,
+          "actors": {
+            "m2": {
+              "rooted": false
+            },
+            "h2": {
+              "rooted": false
+            },
+            "r2": {
+              "rooted": false
+            },
+            "r5": {
+              "rooted": false
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "wrath",
+      "index": 6,
+      "title": "Heaven's Wrath",
+      "shortSubtitle": "0:52 · 3 mavi bomba · 6sn · 10yd dışa kaç",
+      "stepBannerTitle": "Heaven's Wrath",
+      "startSec": 58.58,
+      "endSec": 71.21,
+      "fightTimeStartSec": 52,
+      "fightTimeEndSec": 60,
+      "bullets": [
+        "3 oyuncu mavi parlar; 6sn sonra 10yd içine ~2.200 patlar.",
+        "Köklü olan bombalıyı anında dispelle; işaretliler 10+ yard ayrılır."
+      ],
+      "transcript": "Elli ikinci saniyede üç oyuncu mavi parlar. Öncelikle hem köklü hem bombalı olanı dispelleyin; işaretli oyuncular altı saniyede gruptan on yard uzağa açılır.",
+      "captions": [
+        {
+          "startSec": 58.58,
+          "endSec": 70.3,
+          "text": "Elli ikinci saniyede üç oyuncu mavi parlar. Öncelikle hem köklü hem bombalı olanı dispelleyin; işaretli oyuncular altı saniyede gruptan on yard uzağa açılır."
+        }
+      ],
+      "castBar": {
+        "spellName": "Heaven's Wrath (6sn)",
+        "durationSec": 6,
+        "startU": 0.1,
+        "endU": 0.75,
+        "tone": "blue"
+      },
+      "dispelBeams": [
+        {
+          "fromActorId": "h1",
+          "toActorId": "r2",
+          "tone": "emerald",
+          "startU": 0.22,
+          "endU": 0.48,
+          "label": "Önce Köklüyü Çöz!"
+        }
+      ],
+      "arrows": [
+        {
+          "fromX": 38,
+          "fromY": 39,
+          "toX": 30,
+          "toY": 28,
+          "tone": "blue",
+          "dashed": true,
+          "label": "10+ yd Dışa Kaç",
+          "startU": 0.42,
+          "endU": 0.92
+        }
+      ],
+      "keyframes": [
+        {
+          "u": 0,
+          "actors": {
+            "r2": {
+              "rooted": true,
+              "glowing": "blue"
+            },
+            "r5": {
+              "glowing": "blue"
+            },
+            "m2": {
+              "glowing": "blue"
+            }
+          },
+          "zones": [
+            {
+              "id": "bw",
+              "kind": "circle",
+              "x": 30,
+              "y": 28,
+              "r": 7,
+              "tone": "blue",
+              "dashed": true,
+              "label": "10yd Bomba",
+              "startU": 0.42,
+              "endU": 0.94
+            }
+          ]
+        },
+        {
+          "u": 0.62,
+          "actors": {
+            "r2": {
+              "x": 30,
+              "y": 28,
+              "rooted": false
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "thorns",
+      "index": 7,
+      "title": "Thorns Aura & Döngü",
+      "shortSubtitle": "Sürekli melee Nature yansıması · 1:21 tekrar",
+      "stepBannerTitle": "Thorns Aura & Döngü",
+      "startSec": 71.21,
+      "endSec": 83.18,
+      "fightTimeStartSec": 60,
+      "fightTimeEndSec": 85,
+      "bullets": [
+        "Bandalar her yakın vuruşta ~70 Nature yansıtır.",
+        "Melee stack’e sürekli HoT / grup healing tutun.",
+        "1:21’de ikinci Treant dalgasıyla döngü başa döner."
+      ],
+      "transcript": "Thorns Aura nedeniyle melee grubuna sürekli Nature hasarı yansır; healerlar düzenli grup healing tutar. Bir dakika yirmi birde aynı döngü yeniden başlar.",
+      "captions": [
+        {
+          "startSec": 71.21,
+          "endSec": 82.27,
+          "text": "Thorns Aura nedeniyle melee grubuna sürekli Nature hasarı yansır; healerlar düzenli grup healing tutar. Bir dakika yirmi birde aynı döngü yeniden başlar."
+        }
+      ],
+      "popups": [
+        {
+          "x": 57,
+          "y": 38,
+          "text": "Thorns (~70/vuruş) → Sürekli HoT!",
+          "tone": "emerald",
+          "startU": 0.2,
+          "endU": 0.88
+        }
+      ],
+      "keyframes": [
+        {
+          "u": 0,
+          "actors": {
+            "r2": {
+              "x": 38,
+              "y": 39,
+              "glowing": null
+            },
+            "r5": {
+              "glowing": null
+            },
+            "m2": {
+              "glowing": null
+            }
+          },
+          "zones": [
+            {
+              "id": "th",
+              "kind": "circle",
+              "x": 56,
+              "y": 48,
+              "r": 8,
+              "tone": "emerald",
+              "label": "1:21 Tekrar",
+              "startU": 0.15,
+              "endU": 0.88
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "summary",
+      "index": 8,
+      "title": "Savaş Özeti",
+      "shortSubtitle": "Doğu tank · Treant cleave · Bombalı kökü çöz",
+      "stepBannerTitle": "Savaş Özeti",
+      "startSec": 83.18,
+      "endSec": 91.85,
+      "fightTimeStartSec": 85,
+      "fightTimeEndSec": 85,
+      "bullets": [
+        "MT doğu kenarda yüzü dışa; asla Wild Slash önüne geçme.",
+        "OT 7 Treant’ı melee üstüne toplar.",
+        "Önce hem köklü hem mavi bombalıyı dispelle, 10yd açıl."
+      ],
+      "transcript": "Özetle: Bandalar’ı doğuda dışa çevirin, yedi Treant’ı melee’de cleave ile eritin ve önce köklü mavi bombalıyı dispelleyip on yard açılın.",
+      "captions": [
+        {
+          "startSec": 83.18,
+          "endSec": 91.85,
+          "text": "Özetle: Bandalar’ı doğuda dışa çevirin, yedi Treant’ı melee’de cleave ile eritin ve önce köklü mavi bombalıyı dispelleyip on yard açılın."
+        }
+      ],
+      "summaryItems": [
+        {
+          "text": "MT Bandalar’ı doğu kenarda dışa çevirir",
+          "revealU": 0.06
+        },
+        {
+          "text": "Wild Slash önüne kimse geçmez",
+          "revealU": 0.26
+        },
+        {
+          "text": "OT 7 Treant’ı melee yığınına cleave için taşır",
+          "revealU": 0.45
+        },
+        {
+          "text": "Önce hem köklü hem mavi bombalıyı dispelle",
+          "revealU": 0.65
+        },
+        {
+          "text": "Heaven’s Wrath: 6sn içinde 10+ yd açıl",
+          "revealU": 0.84
+        }
+      ],
+      "keyframes": [
+        {
+          "u": 0,
+          "camera": {
+            "x": 50,
+            "y": 50,
+            "zoom": 1
+          }
+        }
+      ]
+    }
+  ]
 }

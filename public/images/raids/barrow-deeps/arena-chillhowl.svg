@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900">
+  <defs>
+    <radialGradient id="cavernBg" cx="50%" cy="50%" r="60%">
+      <stop offset="50%" stop-color="#0d1b2a" />
+      <stop offset="100%" stop-color="#050b12" />
+    </radialGradient>
+    <radialGradient id="snowFloor" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#dceaf4" />
+      <stop offset="65%" stop-color="#bdd2e2" />
+      <stop offset="92%" stop-color="#92adc3" />
+      <stop offset="100%" stop-color="#5d768d" />
+    </radialGradient>
+  </defs>
+  <rect width="1600" height="900" fill="url(#cavernBg)" />
+  <circle cx="800" cy="450" r="420" fill="#3a4f63" stroke="#1d2d3d" stroke-width="6" />
+  <circle cx="800" cy="450" r="405" fill="url(#snowFloor)" />
+  <ellipse cx="670" cy="360" rx="135" ry="90" fill="#eef6fb" opacity="0.45" />
+  <ellipse cx="940" cy="540" rx="165" ry="110" fill="#a2bfd6" opacity="0.32" />
+  <circle cx="800" cy="450" r="245" fill="none" stroke="#85a6c2" stroke-width="2" stroke-dasharray="16 14" opacity="0.4" />
+  <!-- Octagonal stone well edge at north-east -->
+  <polygon points="1030,175 1075,180 1098,215 1090,255 1055,275 1012,268 992,235 998,196" fill="#64748b" stroke="#334155" stroke-width="4" />
+  <polygon points="1035,190 1068,194 1082,218 1076,246 1052,260 1020,254 1006,232 1012,204" fill="#1e3a5f" opacity="0.85" />
+  <!-- Jagged icy/rocky perimeter outcrops -->
+  <g fill="#475c70" stroke="#1e2d3b" stroke-width="3">
+    <polygon points="405,360 445,320 475,375 435,415" />
+    <polygon points="495,195 545,165 565,220 515,245" />
+    <polygon points="1130,360 1185,335 1200,395 1145,415" />
+    <polygon points="1075,665 1135,640 1150,700 1090,720" />
+    <polygon points="470,665 520,635 550,695 495,720" />
+    <polygon points="750,825 815,810 830,858 760,864" />
+  </g>
+</svg>

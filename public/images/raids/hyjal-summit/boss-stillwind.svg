@@ -46,9 +46,9 @@
 
   <!-- Compass Wind Edge Warnings (N, W, E Cliff Drop) -->
   <g font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="800" text-anchor="middle">
-    <text x="800" y="96" fill="#93c5fd" opacity="0.75">KUZEY (Rüzgar Yönü / Uçurum)</text>
-    <text x="335" y="445" fill="#93c5fd" opacity="0.75">BATI</text>
-    <text x="1265" y="445" fill="#93c5fd" opacity="0.75">DOĞU</text>
-    <text x="800" y="810" fill="#fca5a5" opacity="0.75">GÜNEY UÇURUM KENARI (Düşme!)</text>
+    
+    
+    
+    
   </g>
 </svg>

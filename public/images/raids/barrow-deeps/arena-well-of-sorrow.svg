@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900">
+  <defs>
+    <radialGradient id="wellBg" cx="50%" cy="50%" r="60%">
+      <stop offset="50%" stop-color="#11201b" />
+      <stop offset="100%" stop-color="#050c0a" />
+    </radialGradient>
+    <radialGradient id="mossPlat" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#586a48" />
+      <stop offset="72%" stop-color="#404f34" />
+      <stop offset="100%" stop-color="#2c3624" />
+    </radialGradient>
+    <radialGradient id="moonWater" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#e0f2fe" />
+      <stop offset="48%" stop-color="#38bdf8" />
+      <stop offset="100%" stop-color="#0369a1" />
+    </radialGradient>
+  </defs>
+  <rect width="1600" height="900" fill="url(#wellBg)" />
+  <circle cx="800" cy="450" r="420" fill="#3a4236" stroke="#1b211a" stroke-width="6" />
+  <circle cx="800" cy="450" r="404" fill="url(#mossPlat)" />
+  <!-- Large ornate white-rimmed pool in center-top -->
+  <circle cx="800" cy="345" r="126" fill="#cbd5e1" stroke="#475569" stroke-width="5" />
+  <circle cx="800" cy="345" r="106" fill="url(#moonWater)" />
+  <!-- Stone LoS pillar on pool rim -->
+  <circle cx="800" cy="222" r="24" fill="#94a3b8" stroke="#334155" stroke-width="3.5" />
+  <circle cx="800" cy="222" r="13" fill="#e2e8f0" />
+  <!-- Rocky cliffs bottom-left and bottom-right -->
+  <g fill="#374137" stroke="#1c221c" stroke-width="3">
+    <ellipse cx="470" cy="680" rx="90" ry="52" />
+    <ellipse cx="1130" cy="680" rx="90" ry="52" />
+  </g>
+</svg>

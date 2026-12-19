@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900">
+  <defs>
+    <radialGradient id="ravBg" cx="50%" cy="50%" r="60%">
+      <stop offset="50%" stop-color="#1e1320" />
+      <stop offset="100%" stop-color="#0b060d" />
+    </radialGradient>
+    <radialGradient id="ravFloor" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#4e4050" />
+      <stop offset="72%" stop-color="#3a2e3c" />
+      <stop offset="100%" stop-color="#281e2a" />
+    </radialGradient>
+  </defs>
+  <rect width="1600" height="900" fill="url(#ravBg)" />
+  <circle cx="800" cy="450" r="420" fill="#5e525f" stroke="#241c25" stroke-width="7" />
+  <circle cx="800" cy="450" r="402" fill="url(#ravFloor)" />
+  <!-- Two opposite raised white-stone semicircular platforms (Ravus W / Darlissa E) -->
+  <ellipse cx="485" cy="450" rx="135" ry="205" fill="#9ea3a8" opacity="0.6" stroke="#e2e8f0" stroke-width="4" />
+  <ellipse cx="1115" cy="450" rx="135" ry="205" fill="#9ea3a8" opacity="0.6" stroke="#e2e8f0" stroke-width="4" />
+  <!-- Subtle center aisle dividing line -->
+  <rect x="752" y="88" width="96" height="724" fill="#645869" opacity="0.24" />
+  <!-- 8 heavy stone perimeter pillars -->
+  <g fill="#7c737f" stroke="#231c24" stroke-width="3">
+    <circle cx="620" cy="145" r="22" />
+    <circle cx="980" cy="145" r="22" />
+    <circle cx="448" cy="295" r="22" />
+    <circle cx="1152" cy="295" r="22" />
+    <circle cx="448" cy="605" r="22" />
+    <circle cx="1152" cy="605" r="22" />
+    <circle cx="620" cy="755" r="22" />
+    <circle cx="980" cy="755" r="22" />
+  </g>
+</svg>

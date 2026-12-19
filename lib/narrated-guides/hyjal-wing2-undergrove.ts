@@ -5,10 +5,11 @@ export const HYJAL_GLOOMLURKER_NARRATED_GUIDE: NarratedGuideConfig = {
   "raidId": "hyjal",
   "bossName": "Old Gloomlurker",
   "biomeLabel": "2. Bölge (The Undergrove) · 5. Boss",
-  "arenaImage": "/images/raids/hyjal-summit/boss-gloomlurker.svg?v=2",
-  "audioUrl": "/audio/tactics/hyjal-gloomlurker-tr.mp3?v=2",
-  "totalDurationSec": 91.54,
+  "arenaImage": "/images/raids/hyjal-summit/boss-gloomlurker.svg?v=3",
+  "audioUrl": "/audio/tactics/hyjal-gloomlurker-tr.mp3?v=3",
+  "totalDurationSec": 68.35,
   "externalWowfUrl": "https://www.wowfguides.com/hyjal-summit/#gloomlurker",
+  "tokenScale": 0.82,
   "baseActors": [
     {
       "id": "boss",
@@ -27,8 +28,8 @@ export const HYJAL_GLOOMLURKER_NARRATED_GUIDE: NarratedGuideConfig = {
       "label": "MT",
       "x": 24,
       "y": 21,
-      "scale": 1,
-      "visible": true
+      "visible": true,
+      "opacity": 1
     },
     {
       "id": "ot1",
@@ -36,133 +37,119 @@ export const HYJAL_GLOOMLURKER_NARRATED_GUIDE: NarratedGuideConfig = {
       "label": "OT",
       "x": 43,
       "y": 21,
-      "scale": 1,
-      "visible": true
+      "visible": true,
+      "opacity": 1
     },
     {
       "id": "m1",
       "role": "melee",
       "x": 34,
-      "y": 32,
+      "y": 32.2,
       "visible": true
     },
     {
       "id": "m2",
       "role": "melee",
       "x": 37,
-      "y": 31.5,
+      "y": 32.2,
       "visible": true
     },
     {
       "id": "m3",
       "role": "melee",
       "x": 40,
-      "y": 32,
+      "y": 32.2,
       "visible": true
     },
     {
       "id": "m4",
       "role": "melee",
       "x": 34.5,
-      "y": 36,
+      "y": 35.8,
       "visible": true
     },
     {
       "id": "m5",
       "role": "melee",
       "x": 37.5,
-      "y": 36.5,
+      "y": 35.8,
       "visible": true
     },
     {
       "id": "m6",
       "role": "melee",
       "x": 40.5,
-      "y": 36,
+      "y": 35.8,
       "visible": true
     },
     {
       "id": "h1",
       "role": "healer",
-      "x": 37,
-      "y": 37.5,
+      "x": 36.8,
+      "y": 37.8,
       "visible": true
     },
     {
       "id": "h2",
       "role": "healer",
-      "x": 39.5,
-      "y": 36.5,
+      "x": 38.8,
+      "y": 40.2,
       "visible": true
     },
     {
       "id": "h3",
       "role": "healer",
-      "x": 42.5,
-      "y": 37,
+      "x": 41.2,
+      "y": 37.8,
       "visible": true
     },
     {
       "id": "h4",
       "role": "healer",
-      "x": 45,
-      "y": 38,
-      "visible": true
-    },
-    {
-      "id": "h5",
-      "role": "healer",
-      "x": 41,
-      "y": 41.2,
+      "x": 43.2,
+      "y": 40.2,
       "visible": true
     },
     {
       "id": "r1",
       "role": "ranged",
-      "x": 43,
+      "x": 42,
       "y": 35,
       "visible": true
     },
     {
       "id": "r2",
       "role": "ranged",
-      "x": 45,
-      "y": 37,
+      "x": 44,
+      "y": 38,
       "visible": true
     },
     {
       "id": "r3",
       "role": "ranged",
-      "x": 46,
-      "y": 40,
+      "x": 45,
+      "y": 41,
       "visible": true
     },
     {
       "id": "r4",
       "role": "ranged",
-      "x": 44,
-      "y": 42,
+      "x": 42,
+      "y": 43,
       "visible": true
     },
     {
       "id": "r5",
       "role": "ranged",
-      "x": 41,
-      "y": 44,
+      "x": 39,
+      "y": 43,
       "visible": true
     },
     {
       "id": "r6",
       "role": "ranged",
-      "x": 38,
-      "y": 42,
-      "visible": true
-    },
-    {
-      "id": "r7",
-      "role": "ranged",
-      "x": 35,
-      "y": 38,
+      "x": 36,
+      "y": 40,
       "visible": true
     },
     {
@@ -172,8 +159,8 @@ export const HYJAL_GLOOMLURKER_NARRATED_GUIDE: NarratedGuideConfig = {
       "x": 47,
       "y": 20,
       "visible": true,
-      "scale": 0.6,
-      "opacity": 0.9
+      "scale": 0.62,
+      "opacity": 1
     },
     {
       "id": "horror",
@@ -182,7 +169,7 @@ export const HYJAL_GLOOMLURKER_NARRATED_GUIDE: NarratedGuideConfig = {
       "x": 67,
       "y": 60,
       "visible": false,
-      "scale": 0.78,
+      "scale": 0.8,
       "opacity": 0
     }
   ],
@@ -191,91 +178,77 @@ export const HYJAL_GLOOMLURKER_NARRATED_GUIDE: NarratedGuideConfig = {
       "id": "intro",
       "index": 1,
       "title": "Old Gloomlurker",
-      "shortSubtitle": "2. Bölge · 5. Boss · Sis İçi Savaş",
+      "shortSubtitle": "Sis içi savaş · 2 tank · Enrage yok",
+      "stepBannerTitle": "Old Gloomlurker",
       "startSec": 0,
-      "endSec": 11.57,
+      "endSec": 7.56,
       "fightTimeStartSec": 0,
-      "fightTimeEndSec": 10,
+      "fightTimeEndSec": 6,
       "bullets": [
-        "2 Tank · Enrage yok; tüm raid yoğun sis nedeniyle bossun hemen arkasında toplanır.",
-        "Off-Tank Foglurker’ı tutarken her 44 saniyede çıkan Mist-Forgotten Horror’ı arayıp işaretler."
+        "Siste kaybolmamak için herkes tek karede toplanır.",
+        "44sn arayla çıkan Horrorları hızla kesin."
       ],
-      "transcript": "Old Gloomlurker yoğun sis içinde geçen iki tanklı ve enrage’siz bir karşılaşmadır; savaşın anahtarı duvar önünde pozisyon almak ve sis içinde doğan Horrorları hızla kesmektir.",
+      "transcript": "Old Gloomlurker yoğun sis içinde geçen iki tanklı ve enrage’siz bir karşılaşmadır.",
       "captions": [
         {
           "startSec": 0,
-          "endSec": 11.21,
-          "text": "Old Gloomlurker yoğun sis içinde geçen iki tanklı ve enrage’siz bir karşılaşmadır; savaşın anahtarı duvar önünde pozisyon almak ve sis içinde doğan Horrorları hızla kesmektir."
+          "endSec": 6.65,
+          "text": "Old Gloomlurker yoğun sis içinde geçen iki tanklı ve enrage’siz bir karşılaşmadır."
         }
       ],
       "keyframes": [
         {
           "u": 0,
-          "actors": {
-            "boss": {
-              "x": 30,
-              "y": 27
-            }
-          },
-          "zones": [
-            {
-              "id": "cliff",
-              "kind": "circle",
-              "x": 24,
-              "y": 20,
-              "r": 9,
-              "tone": "gold",
-              "label": "KB Dağ Duvarı (MT Sırtı)",
-              "dashed": true,
-              "opacity": 0.75
-            }
-          ]
+          "camera": {
+            "x": 50,
+            "y": 48,
+            "zoom": 1
+          }
         }
       ]
     },
     {
       "id": "positions",
       "index": 2,
-      "title": "Duvar Önü Pozisyon & Stack",
-      "shortSubtitle": "MT Sırtı Dağ Duvarına · Raid Arka Yığın",
-      "startSec": 11.57,
-      "endSec": 21.34,
+      "title": "Pozisyonlar",
+      "shortSubtitle": "MT sırtı KB duvara · Raid sıkı kare stack",
+      "stepBannerTitle": "Pozisyonlar",
+      "startSec": 7.56,
+      "endSec": 16.82,
       "fightTimeStartSec": 0,
-      "fightTimeEndSec": 12,
+      "fightTimeEndSec": 10,
       "bullets": [
-        "Ana Tank sırtını kuzeybatı dağ yamacına yaslayıp bossu raidden dışa çevirir.",
-        "Siste kaybolmamak için melee, healer ve ranged bossun arkasında sıkı kare oluşturur.",
-        "Ana Tank üzerine mutlaka raid işareti konur."
+        "MT sırtını KB dağ yamacına yaslar ve işaretlenir.",
+        "Tüm raid hemen arkasında sıkı kare oluşturur."
       ],
-      "transcript": "Ana Tank sırtını kuzeybatıdaki dağ duvarına dayayıp bossu raid’den uzağa çevirir; tüm ekip sis içinde kaybolmamak için hemen arkasında sıkı toplanır.",
+      "transcript": "Ana tank sırtını kuzeybatı dağ yamacına yaslar; tüm raid sis içinde kaybolmamak için hemen arkasında sıkı toplanır.",
       "captions": [
         {
-          "startSec": 11.57,
-          "endSec": 20.98,
-          "text": "Ana Tank sırtını kuzeybatıdaki dağ duvarına dayayıp bossu raid’den uzağa çevirir; tüm ekip sis içinde kaybolmamak için hemen arkasında sıkı toplanır."
+          "startSec": 7.56,
+          "endSec": 15.91,
+          "text": "Ana tank sırtını kuzeybatı dağ yamacına yaslar; tüm raid sis içinde kaybolmamak için hemen arkasında sıkı toplanır."
         }
       ],
       "keyframes": [
         {
           "u": 0,
-          "actors": {
-            "mt1": {
-              "x": 24,
-              "y": 21,
-              "glowing": "gold"
-            }
+          "camera": {
+            "x": 42,
+            "y": 38,
+            "zoom": 1.18
           },
           "zones": [
             {
-              "id": "stack",
+              "id": "st",
               "kind": "circle",
               "x": 40,
               "y": 39,
-              "r": 9,
+              "r": 8.5,
               "tone": "emerald",
-              "label": "Siste Sıkı Kare Stack",
               "dashed": true,
-              "opacity": 0.8
+              "label": "Siste Sıkı Kare",
+              "startU": 0.15,
+              "endU": 0.95
             }
           ]
         }
@@ -284,31 +257,32 @@ export const HYJAL_GLOOMLURKER_NARRATED_GUIDE: NarratedGuideConfig = {
     {
       "id": "foglurker",
       "index": 3,
-      "title": "The Foglurker (Off-Tank Görevi)",
-      "shortSubtitle": "Savaş Boyu OT Tutar · DPS Vurmaz",
-      "startSec": 21.34,
-      "endSec": 31.32,
+      "title": "The Foglurker",
+      "shortSubtitle": "OT tüm savaş tutar · DPS vurmaz",
+      "stepBannerTitle": "The Foglurker",
+      "startSec": 16.82,
+      "endSec": 24.14,
       "fightTimeStartSec": 10,
       "fightTimeEndSec": 18,
       "bullets": [
-        "Savaşın başında ortaya çıkan Foglurker’ı Off-Tank üzerine alır.",
-        "DPS oyuncuları Foglurker’a vurmaz; tüm odak boss ve doğacak Horrorlardır."
+        "Foglurker’ı off-tank taşır ve sis içinde Horror arar.",
+        "DPS asla Foglurker’a vurmaz."
       ],
-      "transcript": "Erken aşamada beliren Foglurker’ı Off-Tank tüm savaş boyunca tutar ve aynı anda sisin içinde Horror arar; DPS Foglurker’a hiç vurmaz.",
+      "transcript": "Off-tank Foglurker’ı savaş boyu tutar; DPS ona vurmadan boss ve Horrorlara odaklanır.",
       "captions": [
         {
-          "startSec": 21.34,
-          "endSec": 30.96,
-          "text": "Erken aşamada beliren Foglurker’ı Off-Tank tüm savaş boyunca tutar ve aynı anda sisin içinde Horror arar; DPS Foglurker’a hiç vurmaz."
+          "startSec": 16.82,
+          "endSec": 23.23,
+          "text": "Off-tank Foglurker’ı savaş boyu tutar; DPS ona vurmadan boss ve Horrorlara odaklanır."
         }
       ],
       "popups": [
         {
-          "x": 49,
+          "x": 48,
           "y": 15,
           "text": "OT Tutar · DPS Vurmaz!",
           "tone": "blue",
-          "startU": 0.25,
+          "startU": 0.2,
           "endU": 0.9
         }
       ],
@@ -317,250 +291,83 @@ export const HYJAL_GLOOMLURKER_NARRATED_GUIDE: NarratedGuideConfig = {
           "u": 0,
           "actors": {
             "ot1": {
-              "x": 43,
-              "y": 21,
               "glowing": "blue"
-            },
-            "fog": {
-              "visible": true,
-              "opacity": 1
             }
           }
         }
       ]
     },
     {
-      "id": "gruesome-wail",
+      "id": "wail",
       "index": 4,
-      "title": "Gruesome Wail (Grup Hasarı)",
-      "shortSubtitle": "0:18 & her 18sn · 30yd · ~1.000 AoE",
-      "startSec": 31.32,
-      "endSec": 42.07,
+      "title": "Gruesome Wail",
+      "shortSubtitle": "0:18 & 18sn · 30yd ~1.000 AoE",
+      "stepBannerTitle": "Gruesome Wail",
+      "startSec": 24.14,
+      "endSec": 31.58,
       "fightTimeStartSec": 18,
       "fightTimeEndSec": 28,
       "bullets": [
-        "18. saniyeden itibaren her 18 saniyede bir 30 yard içindeki herkese ~1.000 vurur.",
-        "Bir sonraki çığlıktan önce raid canı hızla doldurulur."
+        "Kaçılmaz grup çığlığı; stack içinde hızlıca iyileştirin."
       ],
-      "transcript": "On sekizinci saniyeden başlayarak her on sekiz saniyede gelen Gruesome Wail, otuz yard içindeki tüm gruba yaklaşık bin hasar vurur; aralıkta grup toparlanır.",
+      "transcript": "Her on sekiz saniyede Gruesome Wail otuz yard içine bin vurur; toplu halde hızlıca iyileştirin.",
       "captions": [
         {
-          "startSec": 31.32,
-          "endSec": 41.71,
-          "text": "On sekizinci saniyeden başlayarak her on sekiz saniyede gelen Gruesome Wail, otuz yard içindeki tüm gruba yaklaşık bin hasar vurur; aralıkta grup toparlanır."
-        }
-      ],
-      "popups": [
-        {
-          "x": 38,
-          "y": 25,
-          "text": "Gruesome Wail (~1.000 · 30yd)",
-          "tone": "danger",
-          "startU": 0.35,
-          "endU": 0.85
-        }
-      ],
-      "dispelBeams": [
-        {
-          "fromActorId": "h3",
-          "toActorId": "m2",
-          "tone": "emerald",
-          "startU": 0.55,
-          "endU": 0.92,
-          "label": "Grup Heal"
+          "startSec": 24.14,
+          "endSec": 30.67,
+          "text": "Her on sekiz saniyede Gruesome Wail otuz yard içine bin vurur; toplu halde hızlıca iyileştirin."
         }
       ],
       "keyframes": [
         {
-          "u": 0.2,
+          "u": 0,
           "zones": [
             {
-              "id": "wail",
+              "id": "gw",
               "kind": "ring",
               "x": 30,
               "y": 27,
               "r": 22,
               "tone": "danger",
               "label": "30yd Çığlık (~1.000)",
-              "opacity": 0.75
+              "startU": 0.18,
+              "endU": 0.88
             }
           ]
         }
       ]
     },
     {
-      "id": "beseech-mists",
+      "id": "beseech",
       "index": 5,
-      "title": "Beseech the Mists (Horror Dalgaları)",
-      "shortSubtitle": "0:33 · 1:17 · 2:01 · 2:44 (44sn Döngü)",
-      "startSec": 42.07,
-      "endSec": 60.65,
+      "title": "Beseech the Mists",
+      "shortSubtitle": "0:33 · 1:17 · 2:01 · 2:44 · Horror avı",
+      "stepBannerTitle": "Beseech the Mists",
+      "startSec": 31.58,
+      "endSec": 42.19,
       "fightTimeStartSec": 33,
       "fightTimeEndSec": 54,
       "bullets": [
-        "Her 44 saniyede rastgele bir noktada sabit Mist-Forgotten Horror doğar; Writhing Agony her 3sn raide vurur.",
-        "Off-Tank sisi tarayıp Horror’ı hemen işaretler/pingler.",
-        "2 Healer MT ile kalır; geri kalan tüm raid Horror’a koşup hızlıca eritir."
+        "OT sis içinde çıkan Horror’ı bulup işaretler.",
+        "2 healer MT ile kalır; diğerleri koşup Horror’ı keser."
       ],
-      "transcript": "Otuz üçüncü saniyede ve ardından her kırk dört saniyede bir rastgele noktada Mist-Forgotten Horror doğar ve yaşadığı sürece üç saniyede bir tüm raide hasar vurur. Off-Tank onu bulup işaretlediği anda iki healer Ana Tankla kalır, geri kalan tüm raid koşup Horror’ı hemen indirir.",
+      "transcript": "Kırk dört saniyede bir rastgele noktada Mist-Forgotten Horror doğar. İki healer tankta kalırken geri kalan raid koşup onu hemen keser.",
       "captions": [
         {
-          "startSec": 42.07,
-          "endSec": 52.39,
-          "text": "Otuz üçüncü saniyede ve ardından her kırk dört saniyede bir rastgele noktada Mist-Forgotten Horror doğar ve yaşadığı sürece üç saniyede bir tüm raide hasar vurur."
-        },
-        {
-          "startSec": 52.39,
-          "endSec": 60.29,
-          "text": "Off-Tank onu bulup işaretlediği anda iki healer Ana Tankla kalır, geri kalan tüm raid koşup Horror’ı hemen indirir."
+          "startSec": 31.58,
+          "endSec": 41.28,
+          "text": "Kırk dört saniyede bir rastgele noktada Mist-Forgotten Horror doğar. İki healer tankta kalırken geri kalan raid koşup onu hemen keser."
         }
       ],
-      "popups": [
+      "arrows": [
         {
-          "x": 67,
-          "y": 51,
-          "text": "2 Heal Kalır · Raid Horror Keser!",
+          "fromX": 42,
+          "fromY": 40,
+          "toX": 65,
+          "toY": 58,
           "tone": "gold",
-          "startU": 0.35,
-          "endU": 0.95
-        }
-      ],
-      "keyframes": [
-        {
-          "u": 0,
-          "actors": {
-            "horror": {
-              "visible": true,
-              "opacity": 1,
-              "x": 67,
-              "y": 60,
-              "glowing": "crimson"
-            },
-            "ot1": {
-              "x": 56,
-              "y": 40,
-              "glowing": "gold"
-            }
-          }
-        },
-        {
-          "u": 0.55,
-          "actors": {
-            "h1": {
-              "x": 36,
-              "y": 31
-            },
-            "h2": {
-              "x": 38,
-              "y": 34
-            },
-            "m1": {
-              "x": 63,
-              "y": 57
-            },
-            "m2": {
-              "x": 65,
-              "y": 56
-            },
-            "m3": {
-              "x": 64,
-              "y": 61
-            },
-            "m4": {
-              "x": 68,
-              "y": 56
-            },
-            "m5": {
-              "x": 66,
-              "y": 63
-            },
-            "m6": {
-              "x": 70,
-              "y": 58
-            },
-            "h3": {
-              "x": 59,
-              "y": 57
-            },
-            "h4": {
-              "x": 60,
-              "y": 62
-            },
-            "h5": {
-              "x": 62,
-              "y": 64
-            },
-            "r1": {
-              "x": 57,
-              "y": 53
-            },
-            "r2": {
-              "x": 55,
-              "y": 57
-            },
-            "r3": {
-              "x": 56,
-              "y": 62
-            },
-            "r4": {
-              "x": 58,
-              "y": 66
-            },
-            "r5": {
-              "x": 61,
-              "y": 68
-            },
-            "r6": {
-              "x": 64,
-              "y": 67
-            },
-            "r7": {
-              "x": 69,
-              "y": 65
-            }
-          },
-          "zones": [
-            {
-              "id": "kill-h",
-              "kind": "circle",
-              "x": 66,
-              "y": 60,
-              "r": 9,
-              "tone": "danger",
-              "label": "Horror Odak Burst",
-              "opacity": 0.7
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "id": "renewing-fog",
-      "index": 6,
-      "title": "Renewing Fog (30yd Uzaklaş)",
-      "shortSubtitle": "Horror Bossa Yakınsa >30yd Çek",
-      "startSec": 60.65,
-      "endSec": 71.59,
-      "fightTimeStartSec": 35,
-      "fightTimeEndSec": 46,
-      "bullets": [
-        "Bossun 30 yard yakınındaki Horror saniyede ~5.600 HP iyileşir!",
-        "Horror yakında doğarsa Ana Tank hemen bossu 30+ yard uzağa çeker."
-      ],
-      "transcript": "Eğer Horror Old Gloomlurker’ın otuz yard yakınına doğarsa Renewing Fog onu saniyede beş bin altı yüz iyileştirir; Ana Tank önce bossu otuz yard uzağa çekmelidir.",
-      "captions": [
-        {
-          "startSec": 60.65,
-          "endSec": 71.23,
-          "text": "Eğer Horror Old Gloomlurker’ın otuz yard yakınına doğarsa Renewing Fog onu saniyede beş bin altı yüz iyileştirir; Ana Tank önce bossu otuz yard uzağa çekmelidir."
-        }
-      ],
-      "popups": [
-        {
-          "x": 40,
-          "y": 24,
-          "text": "<30yd = +5.600/sn Heal! Uzak Çek!",
-          "tone": "danger",
+          "dashed": true,
+          "label": "2 Heal Kalır · Raid Koşar!",
           "startU": 0.25,
           "endU": 0.9
         }
@@ -568,140 +375,171 @@ export const HYJAL_GLOOMLURKER_NARRATED_GUIDE: NarratedGuideConfig = {
       "keyframes": [
         {
           "u": 0,
+          "camera": {
+            "x": 52,
+            "y": 48,
+            "zoom": 1.08
+          },
           "actors": {
             "horror": {
               "visible": true,
-              "x": 44,
-              "y": 40,
-              "opacity": 1
+              "opacity": 1,
+              "glowing": "crimson"
             }
-          },
+          }
+        }
+      ]
+    },
+    {
+      "id": "renewing",
+      "index": 6,
+      "title": "Renewing Fog",
+      "shortSubtitle": "30yd içinde +5.600/sn Horror heal!",
+      "stepBannerTitle": "Renewing Fog",
+      "startSec": 42.19,
+      "endSec": 51.19,
+      "fightTimeStartSec": 54,
+      "fightTimeEndSec": 65,
+      "bullets": [
+        "Horror bossa 30yd yakınsa hızla iyileşir.",
+        "MT bossu hemen 30 yard uzağa çeker."
+      ],
+      "transcript": "Horror bossun otuz yard yakınındaysa saniyede beş bin altı yüz iyileşir; böyle olursa tank bossu otuz yard uzağa taşır.",
+      "captions": [
+        {
+          "startSec": 42.19,
+          "endSec": 50.28,
+          "text": "Horror bossun otuz yard yakınındaysa saniyede beş bin altı yüz iyileşir; böyle olursa tank bossu otuz yard uzağa taşır."
+        }
+      ],
+      "arrows": [
+        {
+          "fromX": 30,
+          "fromY": 27,
+          "toX": 19,
+          "toY": 24,
+          "tone": "gold",
+          "label": "30yd Uzağa Çek!",
+          "startU": 0.35,
+          "endU": 0.9
+        }
+      ],
+      "keyframes": [
+        {
+          "u": 0,
           "zones": [
             {
-              "id": "rfog",
+              "id": "rf",
               "kind": "circle",
               "x": 30,
               "y": 27,
               "r": 21,
               "tone": "emerald",
-              "label": "30yd Renewing Fog (+5.6k/sn)",
-              "opacity": 0.7
-            }
-          ]
-        },
-        {
-          "u": 0.75,
-          "actors": {
-            "boss": {
-              "x": 20,
-              "y": 24
-            },
-            "mt1": {
-              "x": 16,
-              "y": 19
-            },
-            "horror": {
-              "x": 56,
-              "y": 50
-            }
-          },
-          "zones": [
-            {
-              "id": "rfog",
-              "kind": "circle",
-              "x": 20,
-              "y": 24,
-              "r": 21,
-              "tone": "emerald",
-              "label": "30yd Dışında Temiz",
               "dashed": true,
-              "opacity": 0.45
+              "label": "<30yd: +5.600/sn Heal!",
+              "startU": 0.12,
+              "endU": 0.9
             }
           ]
         }
       ]
     },
     {
-      "id": "mournful-blow",
+      "id": "blow",
       "index": 7,
-      "title": "Mournful Blow & Özet",
-      "shortSubtitle": "0:35 & her 35sn · 40yd Knockback · Taunt Gerekmez",
-      "startSec": 71.59,
-      "endSec": 91.54,
-      "fightTimeStartSec": 46,
-      "fightTimeEndSec": 77,
+      "title": "Mournful Blow",
+      "shortSubtitle": "0:35 & 35sn · Threat sıfırlamaz!",
+      "stepBannerTitle": "Mournful Blow",
+      "startSec": 51.19,
+      "endSec": 60.22,
+      "fightTimeStartSec": 35,
+      "fightTimeEndSec": 46,
       "bullets": [
-        "Her 35 saniyede tankı açıkta 40 yard geri fırlatır — sırtı duvarda olduğu için MT yerinden kıpırdamaz.",
-        "Threat sıfırlamaz, taunt gerekmez. Horrors at 1:17, 2:01, 2:44."
+        "40yd geri iter ama threat sıfırlamaz.",
+        "Dağ duvarı itmeyi kestiği için taunt bile gerekmez."
       ],
-      "transcript": "Otuz beş saniyede bir gelen Mournful Blow tankı geri fırlatır ancak duvar arkanızdayken hiç savrulmazsınız ve threat silinmez. Özetle: MT duvar önünde kalır, Foglurker OT’de bekler, grup arkasında toplanır ve kırk dört saniyede bir çıkan Horrorlar hızla kesilerek boss bitirilir.",
+      "transcript": "Mournful Blow tankı geri iter ancak threat sıfırlamaz; sırtınız duvardayken yerinizde sabit kalırsınız.",
       "captions": [
         {
-          "startSec": 71.59,
-          "endSec": 81.34,
-          "text": "Otuz beş saniyede bir gelen Mournful Blow tankı geri fırlatır ancak duvar arkanızdayken hiç savrulmazsınız ve threat silinmez."
-        },
-        {
-          "startSec": 81.34,
-          "endSec": 91.54,
-          "text": "Özetle: MT duvar önünde kalır, Foglurker OT’de bekler, grup arkasında toplanır ve kırk dört saniyede bir çıkan Horrorlar hızla kesilerek boss bitirilir."
+          "startSec": 51.19,
+          "endSec": 59.3,
+          "text": "Mournful Blow tankı geri iter ancak threat sıfırlamaz; sırtınız duvardayken yerinizde sabit kalırsınız."
         }
       ],
-      "castBar": {
-        "spellName": "Mournful Blow (40yd İtme)",
-        "durationSec": 1.5,
-        "startU": 0.18,
-        "endU": 0.5,
-        "tone": "gold"
-      },
       "popups": [
         {
-          "x": 25,
-          "y": 14,
+          "x": 26,
+          "y": 13,
           "text": "Duvar Tuttu · Threat Sıfırlamaz!",
           "tone": "emerald",
-          "startU": 0.5,
-          "endU": 0.95
+          "startU": 0.2,
+          "endU": 0.92
         }
       ],
       "keyframes": [
         {
           "u": 0,
-          "actors": {
-            "boss": {
-              "x": 30,
-              "y": 27
-            },
-            "mt1": {
-              "x": 24,
-              "y": 21
-            }
-          }
-        },
-        {
-          "u": 0.48,
+          "camera": {
+            "x": 32,
+            "y": 26,
+            "zoom": 1.3
+          },
           "actors": {
             "mt1": {
-              "x": 21,
-              "y": 18,
               "glowing": "gold"
-            },
-            "boss": {
-              "scale": 1.1
             }
           }
+        }
+      ]
+    },
+    {
+      "id": "summary",
+      "index": 8,
+      "title": "Savaş Özeti",
+      "shortSubtitle": "Duvar stack · Foglurker dokunma · Horror kes",
+      "stepBannerTitle": "Savaş Özeti",
+      "startSec": 60.22,
+      "endSec": 68.35,
+      "fightTimeStartSec": 65,
+      "fightTimeEndSec": 65,
+      "bullets": [
+        "MT sırtı KB duvarda; raid arka karede sıkı toplan.",
+        "OT Foglurker’ı tutar ve Horror işaretler; 2 heal MT’de kalır.",
+        "Horror <30yd ise bossu çek."
+      ],
+      "transcript": "Özetle: Duvar önünde sıkı toplanın, Foglurker’a vurmayın, iki healer tankta kalırken Horrorları otuz yard dışında hızla kesin.",
+      "captions": [
+        {
+          "startSec": 60.22,
+          "endSec": 68.35,
+          "text": "Özetle: Duvar önünde sıkı toplanın, Foglurker’a vurmayın, iki healer tankta kalırken Horrorları otuz yard dışında hızla kesin."
+        }
+      ],
+      "summaryItems": [
+        {
+          "text": "MT sırtı KB dağ duvarına; Mournful Blow threat sıfırlamaz",
+          "revealU": 0.06
         },
         {
-          "u": 0.85,
-          "actors": {
-            "mt1": {
-              "x": 24,
-              "y": 21,
-              "glowing": null
-            },
-            "boss": {
-              "scale": 1
-            }
+          "text": "Siste kaybolmamak için herkes sıkı karede toplanır",
+          "revealU": 0.32
+        },
+        {
+          "text": "OT Foglurker’ı tutar (DPS vurmaz) & Horror işaretler",
+          "revealU": 0.58
+        },
+        {
+          "text": "2 healer MT’de kalır; Horror >30yd dışında kesilir",
+          "revealU": 0.84
+        }
+      ],
+      "keyframes": [
+        {
+          "u": 0,
+          "camera": {
+            "x": 50,
+            "y": 50,
+            "zoom": 1
           }
         }
       ]
@@ -714,10 +552,11 @@ export const HYJAL_KATHRIS_NARRATED_GUIDE: NarratedGuideConfig = {
   "raidId": "hyjal",
   "bossName": "Kathris the Haunted",
   "biomeLabel": "2. Bölge (The Undergrove) · 7. Boss",
-  "arenaImage": "/images/raids/hyjal-summit/boss-kathris.svg?v=2",
-  "audioUrl": "/audio/tactics/hyjal-kathris-tr.mp3?v=2",
-  "totalDurationSec": 80.28,
+  "arenaImage": "/images/raids/hyjal-summit/boss-kathris.svg?v=3",
+  "audioUrl": "/audio/tactics/hyjal-kathris-tr.mp3?v=3",
+  "totalDurationSec": 88.03,
   "externalWowfUrl": "https://www.wowfguides.com/hyjal-summit/#haunted",
+  "tokenScale": 0.82,
   "baseActors": [
     {
       "id": "boss",
@@ -736,106 +575,90 @@ export const HYJAL_KATHRIS_NARRATED_GUIDE: NarratedGuideConfig = {
       "label": "MT",
       "x": 50,
       "y": 57,
-      "scale": 1,
-      "visible": true
-    },
-    {
-      "id": "ot1",
-      "role": "ot",
-      "label": "OT",
-      "x": 43,
-      "y": 42,
-      "scale": 1,
-      "visible": true
+      "visible": true,
+      "opacity": 1
     },
     {
       "id": "m1",
       "role": "melee",
       "x": 47,
-      "y": 39,
+      "y": 39.2,
       "visible": true
     },
     {
       "id": "m2",
       "role": "melee",
       "x": 50,
-      "y": 38.5,
+      "y": 39.2,
       "visible": true
     },
     {
       "id": "m3",
       "role": "melee",
       "x": 53,
-      "y": 39,
+      "y": 39.2,
       "visible": true
     },
     {
       "id": "m4",
       "role": "melee",
       "x": 47.5,
-      "y": 43,
+      "y": 42.8,
       "visible": true
     },
     {
       "id": "m5",
       "role": "melee",
       "x": 50.5,
-      "y": 43.5,
+      "y": 42.8,
       "visible": true
     },
     {
       "id": "m6",
       "role": "melee",
       "x": 53.5,
-      "y": 43,
+      "y": 42.8,
       "visible": true
     },
     {
       "id": "h1",
       "role": "healer",
-      "x": 46,
-      "y": 27.5,
+      "x": 46.8,
+      "y": 27.8,
       "visible": true
     },
     {
       "id": "h2",
       "role": "healer",
-      "x": 48.5,
-      "y": 26.5,
+      "x": 48.8,
+      "y": 30.2,
       "visible": true
     },
     {
       "id": "h3",
       "role": "healer",
-      "x": 51.5,
-      "y": 27,
+      "x": 51.2,
+      "y": 27.8,
       "visible": true
     },
     {
       "id": "h4",
       "role": "healer",
-      "x": 54,
-      "y": 28,
-      "visible": true
-    },
-    {
-      "id": "h5",
-      "role": "healer",
-      "x": 50,
-      "y": 31.2,
+      "x": 53.2,
+      "y": 30.2,
       "visible": true
     },
     {
       "id": "r1",
       "role": "ranged",
-      "x": 38,
+      "x": 39,
       "y": 26,
       "visible": true
     },
     {
       "id": "r2",
       "role": "ranged",
-      "x": 43,
+      "x": 44,
       "y": 24,
       "visible": true
     },
@@ -856,22 +679,15 @@ export const HYJAL_KATHRIS_NARRATED_GUIDE: NarratedGuideConfig = {
     {
       "id": "r5",
       "role": "ranged",
-      "x": 57,
+      "x": 56,
       "y": 24,
       "visible": true
     },
     {
       "id": "r6",
       "role": "ranged",
-      "x": 62,
+      "x": 61,
       "y": 26,
-      "visible": true
-    },
-    {
-      "id": "r7",
-      "role": "ranged",
-      "x": 64,
-      "y": 29,
       "visible": true
     },
     {
@@ -879,9 +695,9 @@ export const HYJAL_KATHRIS_NARRATED_GUIDE: NarratedGuideConfig = {
       "role": "add",
       "label": "Soul",
       "x": 68,
-      "y": 18,
+      "y": 17,
       "visible": false,
-      "scale": 0.55,
+      "scale": 0.56,
       "opacity": 0
     },
     {
@@ -891,7 +707,7 @@ export const HYJAL_KATHRIS_NARRATED_GUIDE: NarratedGuideConfig = {
       "x": 50,
       "y": 15,
       "visible": false,
-      "scale": 0.55,
+      "scale": 0.56,
       "opacity": 0
     },
     {
@@ -899,9 +715,9 @@ export const HYJAL_KATHRIS_NARRATED_GUIDE: NarratedGuideConfig = {
       "role": "add",
       "label": "Soul",
       "x": 32,
-      "y": 18,
+      "y": 17,
       "visible": false,
-      "scale": 0.55,
+      "scale": 0.56,
       "opacity": 0
     }
   ],
@@ -910,174 +726,245 @@ export const HYJAL_KATHRIS_NARRATED_GUIDE: NarratedGuideConfig = {
       "id": "intro",
       "index": 1,
       "title": "Kathris the Haunted",
-      "shortSubtitle": "2. Bölge · 7. Boss · %40 HP Başlangıç · 1 Tank",
+      "shortSubtitle": "%40 başlangıç · Tek tank merkezde",
+      "stepBannerTitle": "Kathris the Haunted",
       "startSec": 0,
-      "endSec": 10.42,
+      "endSec": 7.32,
       "fightTimeStartSec": 0,
-      "fightTimeEndSec": 10,
+      "fightTimeEndSec": 6,
       "bullets": [
-        "Karşılaşma Kathris’in %40 canı ile başlar; tüm savaşı TEK tank merkezde tutar.",
-        "%30, %20 ve %10 HP’de Soul Tether tetiklenir; ruhları stunlayıp kesmek hayati önem taşır."
+        "Doğrudan %40 canla başlar; tek tank ortada sabit tutar.",
+        "Shriek kick, Curse decurse ve %30/%20/%10 ruh dalgaları."
       ],
-      "transcript": "Kathris the Haunted yüzde kırk canla başlar ve tek tankla mağara ortasında tutulur; yüzde otuz, yirmi ve onda çıkan ruh dalgalarını kesmek savaşın özüdür.",
+      "transcript": "Kathris the Haunted doğrudan yüzde kırk canla başlar ve savaş boyu tek tankla merkezde tutulur.",
       "captions": [
         {
           "startSec": 0,
-          "endSec": 10.06,
-          "text": "Kathris the Haunted yüzde kırk canla başlar ve tek tankla mağara ortasında tutulur; yüzde otuz, yirmi ve onda çıkan ruh dalgalarını kesmek savaşın özüdür."
+          "endSec": 6.41,
+          "text": "Kathris the Haunted doğrudan yüzde kırk canla başlar ve savaş boyu tek tankla merkezde tutulur."
+        }
+      ],
+      "healthBars": [
+        {
+          "title": "Kathris (%40 Başlar)",
+          "startPct": 40,
+          "endPct": 38,
+          "tone": "blue",
+          "startU": 0.1,
+          "endU": 0.9
         }
       ],
       "keyframes": [
         {
           "u": 0,
-          "actors": {
-            "boss": {
-              "x": 50,
-              "y": 50
-            },
-            "mt1": {
-              "x": 50,
-              "y": 57,
-              "glowing": "gold"
-            }
-          },
-          "zones": [
-            {
-              "id": "single-t",
-              "kind": "circle",
-              "x": 50,
-              "y": 50,
-              "r": 9,
-              "tone": "danger",
-              "label": "İç Fear Halkası (Maks Melee)",
-              "dashed": true,
-              "opacity": 0.7
-            }
-          ]
+          "camera": {
+            "x": 50,
+            "y": 48,
+            "zoom": 1
+          }
         }
       ]
     },
     {
-      "id": "positions-bolts",
+      "id": "positions",
       "index": 2,
-      "title": "Merkez Dizilim, Shriek & Bolt",
-      "shortSubtitle": "2 Kick Ekibi · 1 Tank Tüm Boltları Alır",
-      "startSec": 10.42,
-      "endSec": 27.77,
+      "title": "Pozisyonlar",
+      "shortSubtitle": "Melee maks menzil · Ranged kuzey kemerde",
+      "stepBannerTitle": "Pozisyonlar",
+      "startSec": 7.32,
+      "endSec": 16.37,
       "fightTimeStartSec": 0,
-      "fightTimeEndSec": 18,
+      "fightTimeEndSec": 10,
       "bullets": [
-        "Tek tank güneyde sabit tutar; melee arkasında max menzilde, ranged/healerlar kuzey kemere doğru toplu durur.",
-        "Shriek (0:07 & ~20sn · 2sn cast): 2 kick ekibi sırayla HER casti keser (kaçarsa ~3.000 AoE + 6sn lockout).",
-        "Shrouding Bolt (>=23sn): 15sn debuff bittiği için tek tank tümünü karşılar; melee uzak kalır."
+        "1 tank merkezde, melee maks menzilde (iç fear dışı).",
+        "Ranged ve healerlar kuzeyde kemere doğru durur."
       ],
-      "transcript": "Tek tank bossu ortada tutar, melee max menzilde arkasında, ranged ve healerlar kemere doğru geride durur; yirmi saniyede bir gelen Shriek iki kick ekibiyle sırayla kesilir. Shrouding Bolt debuffı bir sonrakinden önce bittiği için tek tank hepsini alabilir.",
+      "transcript": "Melee korku halkasının dışında, maksimum menzilden vurur. Ranged ve healerlar kuzey kemere doğru konumlanır.",
       "captions": [
         {
-          "startSec": 10.42,
-          "endSec": 21.31,
-          "text": "Tek tank bossu ortada tutar, melee max menzilde arkasında, ranged ve healerlar kemere doğru geride durur; yirmi saniyede bir gelen Shriek iki kick ekibiyle sırayla kesilir."
-        },
-        {
-          "startSec": 21.31,
-          "endSec": 27.41,
-          "text": "Shrouding Bolt debuffı bir sonrakinden önce bittiği için tek tank hepsini alabilir."
-        }
-      ],
-      "castBar": {
-        "spellName": "Shriek (2sn — KICK!)",
-        "durationSec": 2,
-        "startU": 0.4,
-        "endU": 0.78,
-        "tone": "danger"
-      },
-      "popups": [
-        {
-          "x": 50,
-          "y": 36,
-          "text": "Kick Ekip 1 / 2 KES!",
-          "tone": "gold",
-          "startU": 0.5,
-          "endU": 0.92
-        }
-      ],
-      "dispelBeams": [
-        {
-          "fromActorId": "m2",
-          "toActorId": "boss",
-          "tone": "gold",
-          "startU": 0.55,
-          "endU": 0.85,
-          "label": "Shriek Interrupt!"
+          "startSec": 7.32,
+          "endSec": 15.46,
+          "text": "Melee korku halkasının dışında, maksimum menzilden vurur. Ranged ve healerlar kuzey kemere doğru konumlanır."
         }
       ],
       "keyframes": [
         {
           "u": 0,
-          "actors": {
-            "boss": {
-              "x": 50,
-              "y": 50
-            }
+          "camera": {
+            "x": 50,
+            "y": 42,
+            "zoom": 1.15
           },
           "zones": [
             {
-              "id": "north-arch",
+              "id": "na",
               "kind": "circle",
               "x": 50,
               "y": 26,
               "r": 12,
               "tone": "blue",
-              "label": "Kuzey Kemer (Ranged & Heal)",
               "dashed": true,
-              "opacity": 0.6
+              "label": "Kuzey Kemer",
+              "startU": 0.2,
+              "endU": 0.92
             }
           ]
         }
       ]
     },
     {
-      "id": "haunt-curse",
+      "id": "bolt",
       "index": 3,
-      "title": "Haunt & Tortured Mind (Curse)",
-      "shortSubtitle": "Heal Cooldown · 12sn İçinde Decurse!",
-      "startSec": 27.77,
-      "endSec": 44.3,
-      "fightTimeStartSec": 16,
-      "fightTimeEndSec": 28,
+      "title": "Shrouding Bolt",
+      "shortSubtitle": "0:06 & >=23sn · 15sn sürer, swap gerekmez",
+      "stepBannerTitle": "Shrouding Bolt",
+      "startSec": 16.37,
+      "endSec": 26.16,
+      "fightTimeStartSec": 6,
+      "fightTimeEndSec": 15,
       "bullets": [
-        "Haunt (~0:22, her dk & her Soul Tether sonrası): 5sn boyunca ~600/sn AoE → Heal CD sakla.",
-        "Tortured Mind (~0:16 & her dk): 5 oyuncuya Curse atar; 12sn’de silinmezse Mind Control olur → Hemen decurse!"
+        "15sn 2x debuff sonraki Bolt öncesi düşer; tek tank yeter."
       ],
-      "transcript": "Haunt sırasında beş saniye yoğun grup hasarı gelir ve her ruh dalgası sonrasında tekrarlanır; mutlaka heal cooldown saklayın. Tortured Mind laneti on iki saniye kalırsa oyuncuyu mind control yapar, mage ve druidlar anında decurse atar.",
+      "transcript": "Shrouding Bolt debuffı on beş saniyede bittiği ve sonraki vuruş yirmi üç saniye sonra geldiği için tek tank yeterlidir.",
       "captions": [
         {
-          "startSec": 27.77,
-          "endSec": 36,
-          "text": "Haunt sırasında beş saniye yoğun grup hasarı gelir ve her ruh dalgası sonrasında tekrarlanır; mutlaka heal cooldown saklayın."
-        },
-        {
-          "startSec": 36,
-          "endSec": 43.94,
-          "text": "Tortured Mind laneti on iki saniye kalırsa oyuncuyu mind control yapar, mage ve druidlar anında decurse atar."
+          "startSec": 16.37,
+          "endSec": 25.25,
+          "text": "Shrouding Bolt debuffı on beş saniyede bittiği ve sonraki vuruş yirmi üç saniye sonra geldiği için tek tank yeterlidir."
         }
       ],
       "popups": [
         {
-          "x": 40,
-          "y": 19,
-          "text": "Tortured Mind → ANINDA DECURSE!",
-          "tone": "danger",
-          "startU": 0.25,
-          "endU": 0.65
-        },
-        {
-          "x": 56,
-          "y": 25,
-          "text": "Haunt (~600/sn) → Heal CD!",
+          "x": 50,
+          "y": 63,
+          "text": "15sn Biter / >=23sn CD → Tek Tank Yeter!",
           "tone": "emerald",
-          "startU": 0.55,
-          "endU": 0.95
+          "startU": 0.2,
+          "endU": 0.9
+        }
+      ],
+      "keyframes": [
+        {
+          "u": 0,
+          "actors": {
+            "mt1": {
+              "glowing": "gold"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "shriek",
+      "index": 4,
+      "title": "Shriek Interrupt",
+      "shortSubtitle": "0:07 & ~20sn · 2 kick ekibi · 2sn cast",
+      "stepBannerTitle": "Shriek Interrupt",
+      "startSec": 26.16,
+      "endSec": 34.54,
+      "fightTimeStartSec": 7,
+      "fightTimeEndSec": 18,
+      "bullets": [
+        "Kaçarsa ~3.000 + 6sn kilitlenme.",
+        "İki dönüşümlü kick ekibiyle tamamını kesin."
+      ],
+      "transcript": "Her yirmi saniyede gelen iki saniyelik Shriek mutlaka iki dönüşümlü interrupt ekibiyle kesilmelidir.",
+      "captions": [
+        {
+          "startSec": 26.16,
+          "endSec": 33.62,
+          "text": "Her yirmi saniyede gelen iki saniyelik Shriek mutlaka iki dönüşümlü interrupt ekibiyle kesilmelidir."
+        }
+      ],
+      "castBar": {
+        "spellName": "Shriek (2sn — KICK!)",
+        "durationSec": 2,
+        "startU": 0.12,
+        "endU": 0.55,
+        "tone": "danger"
+      },
+      "dispelBeams": [
+        {
+          "fromActorId": "m2",
+          "toActorId": "boss",
+          "tone": "gold",
+          "startU": 0.45,
+          "endU": 0.85,
+          "label": "Kick Ekip 1/2"
+        }
+      ],
+      "keyframes": [
+        {
+          "u": 0
+        }
+      ]
+    },
+    {
+      "id": "haunt",
+      "index": 5,
+      "title": "Haunt",
+      "shortSubtitle": "~0:22 & Tether sonrası · ~600/sn (5sn)",
+      "stepBannerTitle": "Haunt",
+      "startSec": 34.54,
+      "endSec": 42.5,
+      "fightTimeStartSec": 22,
+      "fightTimeEndSec": 30,
+      "bullets": [
+        "Dakikada bir ve her Tether sonrası ağır raid DoT.",
+        "Healer cooldownları sırayla açılır."
+      ],
+      "transcript": "Haunt beş saniye boyunca yüksek grup hasarı vurur; özellikle ruh dalgaları sonrası healer cooldownı açın.",
+      "captions": [
+        {
+          "startSec": 34.54,
+          "endSec": 41.59,
+          "text": "Haunt beş saniye boyunca yüksek grup hasarı vurur; özellikle ruh dalgaları sonrası healer cooldownı açın."
+        }
+      ],
+      "popups": [
+        {
+          "x": 50,
+          "y": 20,
+          "text": "Haunt (~600/sn 5sn) → Heal CD!",
+          "tone": "emerald",
+          "startU": 0.2,
+          "endU": 0.9
+        }
+      ],
+      "keyframes": [
+        {
+          "u": 0,
+          "actors": {
+            "h1": {
+              "glowing": "emerald"
+            },
+            "h2": {
+              "glowing": "emerald"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "curse",
+      "index": 6,
+      "title": "Tortured Mind",
+      "shortSubtitle": "~0:16 & 1dk · 5 Curse = 12sn MC",
+      "stepBannerTitle": "Tortured Mind",
+      "startSec": 42.5,
+      "endSec": 50.83,
+      "fightTimeStartSec": 16,
+      "fightTimeEndSec": 26,
+      "bullets": [
+        "Temizlenmezse 12 saniyelik Cause Insanity MC!",
+        "Mage ve Druidler anında decurse eder."
+      ],
+      "transcript": "Beş oyuncuya düşen Tortured Mind temizlenmezse on iki saniye zihin kontrolü yapar; derhal decurse edin.",
+      "captions": [
+        {
+          "startSec": 42.5,
+          "endSec": 49.92,
+          "text": "Beş oyuncuya düşen Tortured Mind temizlenmezse on iki saniye zihin kontrolü yapar; derhal decurse edin."
         }
       ],
       "dispelBeams": [
@@ -1086,216 +973,150 @@ export const HYJAL_KATHRIS_NARRATED_GUIDE: NarratedGuideConfig = {
           "toActorId": "r5",
           "tone": "emerald",
           "startU": 0.35,
-          "endU": 0.65,
-          "label": "Decurse"
-        }
-      ],
-      "keyframes": [
-        {
-          "u": 0.2,
-          "actors": {
-            "r5": {
-              "glowing": "crimson"
-            },
-            "r3": {
-              "glowing": "crimson"
-            },
-            "m1": {
-              "glowing": "crimson"
-            }
-          }
-        },
-        {
-          "u": 0.65,
-          "actors": {
-            "r5": {
-              "glowing": null
-            },
-            "r3": {
-              "glowing": null
-            },
-            "m1": {
-              "glowing": null
-            }
-          }
-        }
-      ]
-    },
-    {
-      "id": "soul-tether",
-      "index": 4,
-      "title": "Soul Tether & Soul Rip (%30 · %20 · %10)",
-      "shortSubtitle": "Taş Halkayı Geç · Sağ %30 · Orta %20 · Sol %10",
-      "startSec": 44.3,
-      "endSec": 62.26,
-      "fightTimeStartSec": 30,
-      "fightTimeEndSec": 50,
-      "bullets": [
-        "%30 (5 hedef), %20 (8 hedef) ve %10 (10 hedef) Soul Rip atar; yakındaki Fear halkasından melee max menzilde kaçar.",
-        "İşaretliler raid arkasına, taş halkanın DIŞINA koşup yan yana (üst üste değil) dizilir: %30 Sağ · %20 Orta · %10 Sol.",
-        "Patlama max HP’nin %30’unu vurur, ruh çıkarır ve yerde kalıcı void havuzu bırakır — havuzdan hemen çık!"
-      ],
-      "transcript": "Yüzde otuz, yirmi ve onda Soul Tether açılır; Soul Rip alan oyuncular taş halkanın dışına koşup yüzde otuzda sağa, yirmide ortaya, onda ise sola yan yana açılır. Patlama sonrası çıkan kalıcı void havuzlarından hemen çıkın ve yakınındaki boss fear halkasına girmeyin.",
-      "captions": [
-        {
-          "startSec": 44.3,
-          "endSec": 55.27,
-          "text": "Yüzde otuz, yirmi ve onda Soul Tether açılır; Soul Rip alan oyuncular taş halkanın dışına koşup yüzde otuzda sağa, yirmide ortaya, onda ise sola yan yana açılır."
-        },
-        {
-          "startSec": 55.27,
-          "endSec": 61.9,
-          "text": "Patlama sonrası çıkan kalıcı void havuzlarından hemen çıkın ve yakınındaki boss fear halkasına girmeyin."
+          "endU": 0.82,
+          "label": "ANINDA Decurse!"
         }
       ],
       "popups": [
         {
-          "x": 68,
-          "y": 12,
-          "text": "%30 SAĞ · %20 ORTA · %10 SOL",
-          "tone": "gold",
-          "startU": 0.2,
-          "endU": 0.95
+          "x": 58,
+          "y": 18,
+          "text": "12sn Cause Insanity MC Önle!",
+          "tone": "danger",
+          "startU": 0.15,
+          "endU": 0.88
         }
       ],
       "keyframes": [
         {
           "u": 0,
-          "zones": [
-            {
-              "id": "fear-ring",
-              "kind": "circle",
-              "x": 50,
-              "y": 50,
-              "r": 9.5,
-              "tone": "danger",
-              "label": "Fear Halkası (Çık!)",
-              "opacity": 0.8
-            },
-            {
-              "id": "z30",
-              "kind": "circle",
-              "x": 68,
-              "y": 17,
-              "r": 5.5,
-              "tone": "gold",
-              "label": "%30 Sağ",
-              "dashed": true,
-              "opacity": 0.8
-            },
-            {
-              "id": "z20",
-              "kind": "circle",
-              "x": 50,
-              "y": 15,
-              "r": 5.5,
-              "tone": "blue",
-              "label": "%20 Orta",
-              "dashed": true,
-              "opacity": 0.8
-            },
-            {
-              "id": "z10",
-              "kind": "circle",
-              "x": 32,
-              "y": 17,
-              "r": 5.5,
-              "tone": "emerald",
-              "label": "%10 Sol",
-              "dashed": true,
-              "opacity": 0.8
+          "actors": {
+            "r5": {
+              "glowing": "crimson"
             }
-          ]
+          }
         },
         {
-          "u": 0.6,
+          "u": 0.85,
           "actors": {
-            "m1": {
-              "x": 47,
-              "y": 38
-            },
-            "m2": {
-              "x": 50,
-              "y": 38
-            },
-            "m3": {
-              "x": 53,
-              "y": 38
-            },
-            "r6": {
-              "x": 67,
-              "y": 17,
-              "glowing": "crimson"
-            },
-            "r7": {
-              "x": 70,
-              "y": 18,
-              "glowing": "crimson"
-            },
-            "r3": {
-              "x": 50,
-              "y": 15,
-              "glowing": "blue"
-            },
-            "r4": {
-              "x": 52,
-              "y": 15,
-              "glowing": "blue"
-            },
-            "r1": {
-              "x": 32,
-              "y": 17,
-              "glowing": "emerald"
+            "r5": {
+              "glowing": null
             }
           }
         }
       ]
     },
     {
-      "id": "fragmented-souls",
-      "index": 5,
-      "title": "Fragmented Souls (Stun & Holy Wrath)",
-      "shortSubtitle": "Slow İşlemez · Öndekini Stunla + Holy Wrath Rotasyonu",
-      "startSec": 62.26,
-      "endSec": 80.28,
-      "fightTimeStartSec": 50,
-      "fightTimeEndSec": 75,
+      "id": "tether",
+      "index": 7,
+      "title": "Soul Tether (%30 · %20 · %10)",
+      "shortSubtitle": "Taş halka dışı: %30 Sağ · %20 Orta · %10 Sol",
+      "stepBannerTitle": "Soul Tether (%30 · %20 · %10)",
+      "startSec": 50.83,
+      "endSec": 60.98,
+      "fightTimeStartSec": 40,
+      "fightTimeEndSec": 60,
       "bullets": [
-        "Slow ve Root ÇALIŞMAZ; yalnızca Stun işler! Öndeki ruhu stunlayıp geridekileri üstüne topla, Paladinler Holy Wrath döndürsün.",
-        "Bossa ulaşan veya 30sn bitiminde kalan her ruh ~550/sn Malady vurarak raidi wipe eder.",
-        "%10 dalgasında (10 ruh) ruhları stun/kes veya 30sn dolmadan bossu execute ile düşür!"
+        "%30 (5 hedef · Sağ) · %20 (8 · Orta) · %10 (10 · Sol).",
+        "Ruhu kopanlar arka taş halkanın dışına yan yana koşar."
       ],
-      "transcript": "Doğan Fragmented Soullara yavaşlatma işlemez, yalnızca stun çalışır; öndeki ruhu stunlayıp Paladinlerle Holy Wrath döndürerek hepsini eritin. Bossa ulaşan veya otuz saniyede ölmeyen ruhlar raidi wipe eder; yüzde on dalgasında ruhları kilitleyin veya bossu hızlıca bitirin.",
+      "transcript": "Yüzde otuz, yirmi ve onda ruhu kopan oyuncular arka taş halkanın dışına yan yana koşar: otuzda sağa, yirmide ortaya, onda sola.",
       "captions": [
         {
-          "startSec": 62.26,
-          "endSec": 71.57,
-          "text": "Doğan Fragmented Soullara yavaşlatma işlemez, yalnızca stun çalışır; öndeki ruhu stunlayıp Paladinlerle Holy Wrath döndürerek hepsini eritin."
+          "startSec": 50.83,
+          "endSec": 60.07,
+          "text": "Yüzde otuz, yirmi ve onda ruhu kopan oyuncular arka taş halkanın dışına yan yana koşar: otuzda sağa, yirmide ortaya, onda sola."
+        }
+      ],
+      "arrows": [
+        {
+          "fromX": 55,
+          "fromY": 42,
+          "toX": 68,
+          "toY": 17,
+          "tone": "gold",
+          "dashed": true,
+          "label": "%30 Sağ",
+          "startU": 0.2,
+          "endU": 0.92
         },
         {
-          "startSec": 71.57,
-          "endSec": 80.28,
-          "text": "Bossa ulaşan veya otuz saniyede ölmeyen ruhlar raidi wipe eder; yüzde on dalgasında ruhları kilitleyin veya bossu hızlıca bitirin."
+          "fromX": 50,
+          "fromY": 40,
+          "toX": 50,
+          "toY": 15,
+          "tone": "blue",
+          "dashed": true,
+          "label": "%20 Orta",
+          "startU": 0.2,
+          "endU": 0.92
+        },
+        {
+          "fromX": 45,
+          "fromY": 42,
+          "toX": 32,
+          "toY": 17,
+          "tone": "emerald",
+          "dashed": true,
+          "label": "%10 Sol",
+          "startU": 0.2,
+          "endU": 0.92
+        }
+      ],
+      "keyframes": [
+        {
+          "u": 0,
+          "camera": {
+            "x": 50,
+            "y": 38,
+            "zoom": 1.05
+          },
+          "zones": [
+            {
+              "id": "fr",
+              "kind": "circle",
+              "x": 50,
+              "y": 50,
+              "r": 9,
+              "tone": "danger",
+              "dashed": true,
+              "label": "İç Fear Halkası",
+              "startU": 0.15,
+              "endU": 0.88
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "souls",
+      "index": 8,
+      "title": "Fragmented Souls",
+      "shortSubtitle": "Slow/root işlemez · 30sn süre sınırı",
+      "stepBannerTitle": "Fragmented Souls",
+      "startSec": 60.98,
+      "endSec": 69.26,
+      "fightTimeStartSec": 60,
+      "fightTimeEndSec": 72,
+      "bullets": [
+        "Ruhlar Kathris’e ulaşırsa veya 30sn’de ölmezse wipe!"
+      ],
+      "transcript": "Yavaşlatma ve root ruhlara işlemez; biri bossa değerse ya da otuz saniye dolarsa wipe yenir.",
+      "captions": [
+        {
+          "startSec": 60.98,
+          "endSec": 68.35,
+          "text": "Yavaşlatma ve root ruhlara işlemez; biri bossa değerse ya da otuz saniye dolarsa wipe yenir."
         }
       ],
       "popups": [
         {
           "x": 50,
-          "y": 32,
-          "text": "Slow İşlemez → Paladin Holy Wrath STUN!",
-          "tone": "gold",
-          "startU": 0.25,
-          "endU": 0.95
-        }
-      ],
-      "dispelBeams": [
-        {
-          "fromActorId": "h1",
-          "toActorId": "soul2",
-          "tone": "gold",
-          "startU": 0.4,
-          "endU": 0.8,
-          "label": "Holy Wrath Stun"
+          "y": 28,
+          "text": "Slow İşlemez · 30sn Sınırı = Wipe!",
+          "tone": "danger",
+          "startU": 0.2,
+          "endU": 0.92
         }
       ],
       "keyframes": [
@@ -1304,55 +1125,123 @@ export const HYJAL_KATHRIS_NARRATED_GUIDE: NarratedGuideConfig = {
           "actors": {
             "soul1": {
               "visible": true,
-              "x": 66,
-              "y": 20,
               "opacity": 1
             },
             "soul2": {
               "visible": true,
-              "x": 50,
-              "y": 17,
               "opacity": 1
             },
             "soul3": {
               "visible": true,
-              "x": 34,
-              "y": 20,
               "opacity": 1
             }
           }
-        },
+        }
+      ]
+    },
+    {
+      "id": "holywrath",
+      "index": 9,
+      "title": "Holy Wrath & Stun",
+      "shortSubtitle": "Paladin stun zinciri ile ruhları kilitle",
+      "stepBannerTitle": "Holy Wrath & Stun",
+      "startSec": 69.26,
+      "endSec": 77.9,
+      "fightTimeStartSec": 72,
+      "fightTimeEndSec": 84,
+      "bullets": [
+        "Öndeki ruhları tekil stunlayın, Paladinler Holy Wrath zinciri kursun."
+      ],
+      "transcript": "Paladinler Holy Wrath zinciriyle ruhları kilitlerken tüm DPS otuz saniye dolmadan ruhları temizler.",
+      "captions": [
         {
-          "u": 0.65,
-          "actors": {
-            "soul1": {
-              "x": 59,
-              "y": 32,
-              "glowing": "gold"
-            },
-            "soul2": {
-              "x": 50,
-              "y": 30,
-              "glowing": "gold"
-            },
-            "soul3": {
-              "x": 41,
-              "y": 32,
-              "glowing": "gold"
-            }
-          },
+          "startSec": 69.26,
+          "endSec": 76.99,
+          "text": "Paladinler Holy Wrath zinciriyle ruhları kilitlerken tüm DPS otuz saniye dolmadan ruhları temizler."
+        }
+      ],
+      "popups": [
+        {
+          "x": 50,
+          "y": 34,
+          "text": "Paladin Holy Wrath STUN Zinciri!",
+          "tone": "gold",
+          "startU": 0.18,
+          "endU": 0.92
+        }
+      ],
+      "keyframes": [
+        {
+          "u": 0,
           "zones": [
             {
               "id": "hw",
               "kind": "ring",
               "x": 50,
-              "y": 31,
+              "y": 30,
               "r": 12,
               "tone": "gold",
-              "label": "Holy Wrath & Stun Zinciri",
-              "opacity": 0.75
+              "label": "Stunlock & Kes!",
+              "startU": 0.18,
+              "endU": 0.9
             }
           ]
+        }
+      ]
+    },
+    {
+      "id": "summary",
+      "index": 10,
+      "title": "Savaş Özeti",
+      "shortSubtitle": "Tek tank · Kick · Decurse · Sağ/Orta/Sol",
+      "stepBannerTitle": "Savaş Özeti",
+      "startSec": 77.9,
+      "endSec": 88.03,
+      "fightTimeStartSec": 84,
+      "fightTimeEndSec": 84,
+      "bullets": [
+        "1 tank ortada; Shriek 2 kick ekibiyle kes.",
+        "Tortured Mind anında decurse; Haunt için Heal CD.",
+        "Tether: %30 Sağ · %20 Orta · %10 Sol + Holy Wrath."
+      ],
+      "transcript": "Özetle: Tek tankla ortada tutun, Shriek’i kesin, lanetleri silin ve yüzde otuz sağ, yirmi orta, on sol şeklinde ruhları Holy Wrath ile kilitleyip yok edin.",
+      "captions": [
+        {
+          "startSec": 77.9,
+          "endSec": 88.03,
+          "text": "Özetle: Tek tankla ortada tutun, Shriek’i kesin, lanetleri silin ve yüzde otuz sağ, yirmi orta, on sol şeklinde ruhları Holy Wrath ile kilitleyip yok edin."
+        }
+      ],
+      "summaryItems": [
+        {
+          "text": "Tek tank ortada sabit (%40 HP başlar)",
+          "revealU": 0.06
+        },
+        {
+          "text": "Shriek 2 kick ekibiyle kes · Tortured Mind anında decurse",
+          "revealU": 0.26
+        },
+        {
+          "text": "Haunt (ve Tether sonrası) için Heal CD",
+          "revealU": 0.45
+        },
+        {
+          "text": "Tether: %30 Sağ · %20 Orta · %10 Sol taş halka arkası",
+          "revealU": 0.65
+        },
+        {
+          "text": "Slow işlemez: Paladin Holy Wrath & stunla ruhları kes",
+          "revealU": 0.84
+        }
+      ],
+      "keyframes": [
+        {
+          "u": 0,
+          "camera": {
+            "x": 50,
+            "y": 50,
+            "zoom": 1
+          }
         }
       ]
     }

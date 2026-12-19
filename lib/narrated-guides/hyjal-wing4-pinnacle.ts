@@ -5,10 +5,11 @@ export const HYJAL_COUNCIL_OF_THORNS_NARRATED_GUIDE: NarratedGuideConfig = {
   "raidId": "hyjal",
   "bossName": "Council of Thorns",
   "biomeLabel": "4. Bölge (The Pinnacle) · 11. Boss",
-  "arenaImage": "/images/raids/hyjal-summit/boss-council-of-thorns.svg?v=2",
-  "audioUrl": "/audio/tactics/hyjal-council-of-thorns-tr.mp3?v=2",
-  "totalDurationSec": 69.65,
+  "arenaImage": "/images/raids/hyjal-summit/boss-council-of-thorns.svg?v=3",
+  "audioUrl": "/audio/tactics/hyjal-council-of-thorns-tr.mp3?v=3",
+  "totalDurationSec": 78.41,
   "externalWowfUrl": "https://www.wowfguides.com/hyjal-summit/#council",
+  "tokenScale": 0.82,
   "baseActors": [
     {
       "id": "boss",
@@ -27,8 +28,8 @@ export const HYJAL_COUNCIL_OF_THORNS_NARRATED_GUIDE: NarratedGuideConfig = {
       "label": "MT",
       "x": 61,
       "y": 41,
-      "scale": 1,
-      "visible": true
+      "visible": true,
+      "opacity": 1
     },
     {
       "id": "ot1",
@@ -36,84 +37,77 @@ export const HYJAL_COUNCIL_OF_THORNS_NARRATED_GUIDE: NarratedGuideConfig = {
       "label": "OT",
       "x": 22,
       "y": 45,
-      "scale": 1,
-      "visible": true
+      "visible": true,
+      "opacity": 1
     },
     {
       "id": "m1",
       "role": "melee",
       "x": 64,
-      "y": 48,
+      "y": 48.2,
       "visible": true
     },
     {
       "id": "m2",
       "role": "melee",
       "x": 67,
-      "y": 47.5,
+      "y": 48.2,
       "visible": true
     },
     {
       "id": "m3",
       "role": "melee",
       "x": 70,
-      "y": 48,
+      "y": 48.2,
       "visible": true
     },
     {
       "id": "m4",
       "role": "melee",
       "x": 64.5,
-      "y": 52,
+      "y": 51.8,
       "visible": true
     },
     {
       "id": "m5",
       "role": "melee",
       "x": 67.5,
-      "y": 52.5,
+      "y": 51.8,
       "visible": true
     },
     {
       "id": "m6",
       "role": "melee",
       "x": 70.5,
-      "y": 52,
+      "y": 51.8,
       "visible": true
     },
     {
       "id": "h1",
       "role": "healer",
-      "x": 61,
-      "y": 56.5,
+      "x": 61.8,
+      "y": 56.8,
       "visible": true
     },
     {
       "id": "h2",
       "role": "healer",
-      "x": 63.5,
-      "y": 55.5,
+      "x": 63.8,
+      "y": 59.2,
       "visible": true
     },
     {
       "id": "h3",
       "role": "healer",
-      "x": 66.5,
-      "y": 56,
+      "x": 66.2,
+      "y": 56.8,
       "visible": true
     },
     {
       "id": "h4",
       "role": "healer",
-      "x": 69,
-      "y": 57,
-      "visible": true
-    },
-    {
-      "id": "h5",
-      "role": "healer",
-      "x": 65,
-      "y": 60.2,
+      "x": 68.2,
+      "y": 59.2,
       "visible": true
     },
     {
@@ -159,50 +153,35 @@ export const HYJAL_COUNCIL_OF_THORNS_NARRATED_GUIDE: NarratedGuideConfig = {
       "visible": true
     },
     {
-      "id": "r7",
-      "role": "ranged",
-      "x": 58,
-      "y": 52,
-      "visible": true
-    },
-    {
       "id": "sendariel",
       "role": "add",
+      "bossVariant": "elder-druid",
       "label": "Sendariel",
       "x": 24,
       "y": 48,
       "visible": true,
-      "scale": 0.78,
+      "scale": 0.85,
       "opacity": 1
     },
     {
       "id": "starsong",
       "role": "add",
+      "bossVariant": "elder-druid",
       "label": "Starsong",
       "x": 75,
       "y": 65,
       "visible": true,
-      "scale": 0.78,
+      "scale": 0.85,
       "opacity": 1
     },
     {
-      "id": "treant1",
+      "id": "tr1",
       "role": "add",
       "label": "Treant",
       "x": 18,
       "y": 52,
       "visible": false,
-      "scale": 0.48,
-      "opacity": 0
-    },
-    {
-      "id": "treant2",
-      "role": "add",
-      "label": "Treant",
-      "x": 20,
-      "y": 42,
-      "visible": false,
-      "scale": 0.48,
+      "scale": 0.5,
       "opacity": 0
     }
   ],
@@ -211,21 +190,55 @@ export const HYJAL_COUNCIL_OF_THORNS_NARRATED_GUIDE: NarratedGuideConfig = {
       "id": "intro",
       "index": 1,
       "title": "Council of Thorns",
-      "shortSubtitle": "4. Bölge · 11. Boss · 4 Druid · Ortak HP & 4 Tank",
+      "shortSubtitle": "4 Druid · Ortak can · 2 cephe",
+      "stepBannerTitle": "Council of Thorns",
       "startSec": 0,
-      "endSec": 11.66,
+      "endSec": 8.9,
       "fightTimeStartSec": 0,
-      "fightTimeEndSec": 10,
+      "fightTimeEndSec": 6,
       "bullets": [
-        "Baelin, Mave, Lady Starsong ve Elder Sendariel tek HP havuzunu paylaşır; her biri ayrı tank ister (4 Tank).",
-        "Sendariel batı platformunda kitelanırken geri kalan 3 boss doğuda kesilir."
+        "Batı platformda Sendariel; ~60yd doğuda diğer 3 druid.",
+        "4 tank gerekir."
       ],
-      "transcript": "Council of Thorns tek can havuzunu paylaşan dört druidden oluşur ve dört tank gerektirir; Sendariel batıda tutulurken diğer üç druid altmış yard ötedeki doğu avlusunda kesilir.",
+      "transcript": "Council of Thorns ortak can barlı dört druidden oluşur ve batı ile doğu olmak üzere iki ayrı cephede oynanır.",
       "captions": [
         {
           "startSec": 0,
-          "endSec": 11.3,
-          "text": "Council of Thorns tek can havuzunu paylaşan dört druidden oluşur ve dört tank gerektirir; Sendariel batıda tutulurken diğer üç druid altmış yard ötedeki doğu avlusunda kesilir."
+          "endSec": 7.99,
+          "text": "Council of Thorns ortak can barlı dört druidden oluşur ve batı ile doğu olmak üzere iki ayrı cephede oynanır."
+        }
+      ],
+      "keyframes": [
+        {
+          "u": 0,
+          "camera": {
+            "x": 50,
+            "y": 48,
+            "zoom": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "positions",
+      "index": 2,
+      "title": "Pozisyonlar",
+      "shortSubtitle": "Batı: 1T+2H+Kite · Doğu: 3T+Raid kalanı",
+      "stepBannerTitle": "Pozisyonlar",
+      "startSec": 8.9,
+      "endSec": 18.89,
+      "fightTimeStartSec": 0,
+      "fightTimeEndSec": 12,
+      "bullets": [
+        "Sendariel batı halkada; Mave, Baelin ve Starsong doğuda.",
+        "Starsong mutlaka GD sütunun yanında tutulur."
+      ],
+      "transcript": "Batıya bir tank, iki healer ve kite ekibi geçer. Ana grup doğuda Mave, Baelin ve sütun yanındaki Starsong’a odaklanır.",
+      "captions": [
+        {
+          "startSec": 8.9,
+          "endSec": 17.98,
+          "text": "Batıya bir tank, iki healer ve kite ekibi geçer. Ana grup doğuda Mave, Baelin ve sütun yanındaki Starsong’a odaklanır."
         }
       ],
       "keyframes": [
@@ -233,272 +246,301 @@ export const HYJAL_COUNCIL_OF_THORNS_NARRATED_GUIDE: NarratedGuideConfig = {
           "u": 0,
           "zones": [
             {
-              "id": "wplat",
+              "id": "wp",
               "kind": "ring",
-              "x": 25,
+              "x": 24,
               "y": 48,
-              "r": 12,
+              "r": 11,
               "tone": "blue",
-              "label": "Batı: Sendariel + Kite",
               "dashed": true,
-              "opacity": 0.7
+              "label": "Batı: 1T+2H+Kite",
+              "startU": 0.15,
+              "endU": 0.92
             },
             {
-              "id": "eplat",
+              "id": "ep",
               "kind": "ring",
               "x": 67,
               "y": 52,
-              "r": 16,
+              "r": 15,
               "tone": "gold",
-              "label": "Doğu (~60yd): 3 Boss",
               "dashed": true,
-              "opacity": 0.7
+              "label": "Doğu (~60yd): 3 Boss",
+              "startU": 0.15,
+              "endU": 0.92
             }
           ]
         }
       ]
     },
     {
-      "id": "sendariel-west",
-      "index": 2,
-      "title": "Batı Platform: Sendariel, Treant Kite & Hurricane",
-      "shortSubtitle": "Treantlara Vurma · Frost Trap Altında Halka Kite",
-      "startSec": 11.66,
-      "endSec": 32.66,
-      "fightTimeStartSec": 0,
-      "fightTimeEndSec": 38,
+      "id": "treants",
+      "index": 3,
+      "title": "Sendariel & Treantlar",
+      "shortSubtitle": "0:16 & ~35sn · ÖLDÜRME, sürekli kite!",
+      "stepBannerTitle": "Sendariel & Treantlar",
+      "startSec": 18.89,
+      "endSec": 26.88,
+      "fightTimeStartSec": 16,
+      "fightTimeEndSec": 32,
       "bullets": [
-        "Sendariel batı platformda 1 tank, 2 healer ve 1–2 Hunter/Frost Mage ile kalır.",
-        "0:16 & her ~35sn Treant doğar: Tank hepsini platform etrafında kesintisiz kitelar, yavaşlatılırlar ama ÖLDÜRÜLMEZ!",
-        "0:33 & her 49sn Hurricane (~1.050/3sn + %25 slow): Alanından hemen çık (doğu raid menzil dışındadır)."
+        "Hunter ve Frost Mage Frost Trap altında kite’lar.",
+        "Treantlara DPS harcamayın."
       ],
-      "transcript": "Batı platformda kalan Sendariel tankı her otuz beş saniyede doğan tüm Treantları toplayıp Frost Trap ve yavaşlatmalar altında daire etrafında kitelar; Treantlar kesinlikle öldürülmez. Kırk dokuz saniyede bir gelen Hurricane alanından çıkın; doğudaki ana raid zaten altmış yard uzağında güvendedir.",
+      "transcript": "Sendariel’in çağırdığı Treantları öldürmeyin; Hunter ve Frost Mage buz tuzağı altında sürekli kite’lar.",
       "captions": [
         {
-          "startSec": 11.66,
-          "endSec": 23.95,
-          "text": "Batı platformda kalan Sendariel tankı her otuz beş saniyede doğan tüm Treantları toplayıp Frost Trap ve yavaşlatmalar altında daire etrafında kitelar; Treantlar kesinlikle öldürülmez."
-        },
-        {
-          "startSec": 23.95,
-          "endSec": 32.3,
-          "text": "Kırk dokuz saniyede bir gelen Hurricane alanından çıkın; doğudaki ana raid zaten altmış yard uzağında güvendedir."
+          "startSec": 18.89,
+          "endSec": 25.97,
+          "text": "Sendariel’in çağırdığı Treantları öldürmeyin; Hunter ve Frost Mage buz tuzağı altında sürekli kite’lar."
         }
       ],
-      "popups": [
+      "arrows": [
         {
-          "x": 25,
-          "y": 31,
-          "text": "Treantları ÖLDÜRME! Frost Trap Kite",
+          "fromX": 18,
+          "fromY": 52,
+          "toX": 29,
+          "toY": 39,
           "tone": "blue",
-          "startU": 0.25,
-          "endU": 0.92
+          "dashed": true,
+          "label": "ÖLDÜRME · Frost Kite!",
+          "startU": 0.2,
+          "endU": 0.9
         }
       ],
       "keyframes": [
         {
-          "u": 0.2,
-          "actors": {
-            "treant1": {
-              "visible": true,
-              "x": 18,
-              "y": 54,
-              "opacity": 1
-            },
-            "treant2": {
-              "visible": true,
-              "x": 20,
-              "y": 41,
-              "opacity": 1
-            },
-            "h1": {
-              "x": 30,
-              "y": 56
-            },
-            "h2": {
-              "x": 21,
-              "y": 58
-            }
+          "u": 0,
+          "camera": {
+            "x": 26,
+            "y": 48,
+            "zoom": 1.25
           },
-          "zones": [
-            {
-              "id": "ftrap",
-              "kind": "circle",
-              "x": 24,
-              "y": 48,
-              "r": 10,
-              "tone": "blue",
-              "label": "Frost Trap Kite Halkası",
-              "dashed": true,
-              "opacity": 0.8
-            }
-          ]
-        },
-        {
-          "u": 0.8,
           "actors": {
-            "treant1": {
-              "x": 28,
-              "y": 38
-            },
-            "treant2": {
-              "x": 31,
-              "y": 47
-            },
-            "r1": {
-              "x": 17,
-              "y": 44
-            },
-            "r2": {
-              "x": 22,
-              "y": 59
+            "tr1": {
+              "visible": true,
+              "opacity": 1
             }
           }
         }
       ]
     },
     {
-      "id": "mave-baelin",
-      "index": 3,
-      "title": "Mave (Tranquility Kick) & Baelin (Bear CD)",
-      "shortSubtitle": "Tranquility Kesin Kes! · Bear Maul 4× Hasar · Roar +%5",
-      "startSec": 32.66,
-      "endSec": 52.78,
-      "fightTimeStartSec": 21,
-      "fightTimeEndSec": 65,
+      "id": "hurricane",
+      "index": 4,
+      "title": "Hurricane",
+      "shortSubtitle": "0:33 & 49sn · Dışına yürü",
+      "stepBannerTitle": "Hurricane",
+      "startSec": 26.88,
+      "endSec": 32.09,
+      "fightTimeStartSec": 33,
+      "fightTimeEndSec": 44,
       "bullets": [
-        "Mave (0:21 & ~22sn · 1.5sn cast): HER Tranquility kesilmelidir! Kaçarsa ~350.000 HP iyileştirir.",
-        "Baelin (70sn döngü): 30sn Cat → 30sn Bear (her 6sn 4× Maul! Tank CD şart) → Empowering Roar (+%5 kalıcı hasar tüm boss/addlere) → 10sn Stun."
+        "~1.050/3sn + %25 slow fırtınasından dışa çıkın."
       ],
-      "transcript": "Doğuda Mave her yirmi iki saniyede bir buçuk saniyelik Tranquility cast eder; kaçarsa dört bossu üç yüz elli bin iyileştirdiği için tank, rogue ve shamanlar hepsini keser. Baelin otuz saniye kedi formundan sonra otuz saniye ayı formuna geçip dört kat Maul vurur; tank cooldownlarını mutlaka ayı formuna saklayın.",
+      "transcript": "Batı platforma inen Hurricane alanından yürüyerek çıkın.",
       "captions": [
         {
-          "startSec": 32.66,
-          "endSec": 43.44,
-          "text": "Doğuda Mave her yirmi iki saniyede bir buçuk saniyelik Tranquility cast eder; kaçarsa dört bossu üç yüz elli bin iyileştirdiği için tank, rogue ve shamanlar hepsini keser."
-        },
+          "startSec": 26.88,
+          "endSec": 31.18,
+          "text": "Batı platforma inen Hurricane alanından yürüyerek çıkın."
+        }
+      ],
+      "keyframes": [
         {
-          "startSec": 43.44,
-          "endSec": 52.42,
-          "text": "Baelin otuz saniye kedi formundan sonra otuz saniye ayı formuna geçip dört kat Maul vurur; tank cooldownlarını mutlaka ayı formuna saklayın."
+          "u": 0,
+          "zones": [
+            {
+              "id": "hur",
+              "kind": "circle",
+              "x": 24,
+              "y": 48,
+              "r": 6.5,
+              "tone": "emerald",
+              "label": "Hurricane Çık",
+              "startU": 0.2,
+              "endU": 0.9
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tranquility",
+      "index": 5,
+      "title": "Mave Tranquility",
+      "shortSubtitle": "0:21 & ~22sn · 1.5sn KICK! (~350k heal)",
+      "stepBannerTitle": "Mave Tranquility",
+      "startSec": 32.09,
+      "endSec": 40.2,
+      "fightTimeStartSec": 21,
+      "fightTimeEndSec": 35,
+      "bullets": [
+        "Kaçarsa ortak canı ~350.000 doldurur!",
+        "Sıfır hata ile her casti kesin."
+      ],
+      "transcript": "Doğuda Mave’in bir buçuk saniyelik Tranquility büyüsü tüm konseyi iyileştirir; tamamını sıfır hatayla kesin.",
+      "captions": [
+        {
+          "startSec": 32.09,
+          "endSec": 39.29,
+          "text": "Doğuda Mave’in bir buçuk saniyelik Tranquility büyüsü tüm konseyi iyileştirir; tamamını sıfır hatayla kesin."
         }
       ],
       "castBar": {
-        "spellName": "Tranquility (1.5sn — KICK!)",
+        "spellName": "Tranquility (1.5sn KICK!)",
         "durationSec": 1.5,
         "startU": 0.15,
-        "endU": 0.45,
+        "endU": 0.6,
         "tone": "danger"
       },
-      "popups": [
-        {
-          "x": 65,
-          "y": 34,
-          "text": "Mave Tranquility KICK!",
-          "tone": "gold",
-          "startU": 0.2,
-          "endU": 0.58
-        },
-        {
-          "x": 56,
-          "y": 42,
-          "text": "Baelin Ayı: 4x Maul = Tank CD!",
-          "tone": "danger",
-          "startU": 0.58,
-          "endU": 0.95
-        }
-      ],
       "dispelBeams": [
         {
           "fromActorId": "m1",
           "toActorId": "boss",
           "tone": "gold",
-          "startU": 0.28,
-          "endU": 0.46,
+          "startU": 0.35,
+          "endU": 0.78,
           "label": "Kick!"
         }
       ],
       "keyframes": [
         {
-          "u": 0.65,
-          "actors": {
-            "mt1": {
-              "glowing": "gold"
-            },
-            "boss": {
-              "scale": 1.12
-            }
+          "u": 0,
+          "camera": {
+            "x": 66,
+            "y": 48,
+            "zoom": 1.2
           }
         }
       ]
     },
     {
-      "id": "starsong-los",
-      "index": 4,
-      "title": "Lady Starsong (GD Sütunu LOS & Swarm)",
-      "shortSubtitle": "Starsurge’da Sütun Arkasına Çekil · Swarm Anında Cure",
-      "startSec": 52.78,
-      "endSec": 69.65,
-      "fightTimeStartSec": 47,
-      "fightTimeEndSec": 75,
+      "id": "baelin",
+      "index": 6,
+      "title": "Baelin Kedi & Ayı",
+      "shortSubtitle": "30sn Cat → 30sn Bear (4x Maul)",
+      "stepBannerTitle": "Baelin Kedi & Ayı",
+      "startSec": 40.2,
+      "endSec": 47.69,
+      "fightTimeStartSec": 35,
+      "fightTimeEndSec": 48,
       "bullets": [
-        "Starsong güneydoğu sütununun yanında tanklanır; 3sn Starsurge atınca tank sütun arkasına geçip LOS keser!",
-        "Moonfire dispellenir ve tank 3yd mor çemberden çıkar.",
-        "Mass Insect Swarm (0:47 & her 47sn): 5 kişiye ~1.100/3sn zehir — anında Cure Poison!"
+        "Ayı formunda her 6sn 4x Maul vurur; tank CD açın."
       ],
-      "transcript": "Lady Starsong’u güneydoğu sütunu yanında tanklayın; üç saniyelik Starsurge başlarken tank sütun arkasına geçip görüşü keserse büyü bozulur. Moonfire çemberinden çıkın ve kırk yedi saniyede bir gelen Mass Insect Swarm zehrini hemen temizleyerek savaşı bitirin.",
+      "transcript": "Baelin otuz saniyede bir Ayı formuna geçip dörtlü Maul vurur; tank mutlaka savunma cooldownu açar.",
       "captions": [
         {
-          "startSec": 52.78,
-          "endSec": 62.16,
-          "text": "Lady Starsong’u güneydoğu sütunu yanında tanklayın; üç saniyelik Starsurge başlarken tank sütun arkasına geçip görüşü keserse büyü bozulur."
-        },
-        {
-          "startSec": 62.16,
-          "endSec": 69.65,
-          "text": "Moonfire çemberinden çıkın ve kırk yedi saniyede bir gelen Mass Insect Swarm zehrini hemen temizleyerek savaşı bitirin."
+          "startSec": 40.2,
+          "endSec": 46.78,
+          "text": "Baelin otuz saniyede bir Ayı formuna geçip dörtlü Maul vurur; tank mutlaka savunma cooldownu açar."
         }
       ],
-      "castBar": {
-        "spellName": "Starsurge (3sn — SÜTUN LOS!)",
-        "durationSec": 3,
-        "startU": 0.18,
-        "endU": 0.58,
-        "tone": "danger"
-      },
       "popups": [
         {
-          "x": 76,
-          "y": 56,
-          "text": "Tank GD Sütun Arkasına LOS Alır!",
-          "tone": "gold",
-          "startU": 0.4,
-          "endU": 0.92
-        }
-      ],
-      "dispelBeams": [
-        {
-          "fromActorId": "h4",
-          "toActorId": "r6",
-          "tone": "emerald",
-          "startU": 0.55,
-          "endU": 0.9,
-          "label": "Swarm Poison + Moonfire"
+          "x": 61,
+          "y": 34,
+          "text": "30sn Bear: 4x Maul = Tank CD!",
+          "tone": "danger",
+          "startU": 0.2,
+          "endU": 0.9
         }
       ],
       "keyframes": [
         {
           "u": 0,
           "actors": {
-            "starsong": {
-              "x": 75,
-              "y": 65,
-              "glowing": "crimson"
-            },
-            "m6": {
-              "x": 72,
-              "y": 62
+            "mt1": {
+              "glowing": "gold"
             }
+          }
+        }
+      ]
+    },
+    {
+      "id": "roar",
+      "index": 7,
+      "title": "Empowering Roar",
+      "shortSubtitle": "Kalıcı +%5 hasar & 10sn stun",
+      "stepBannerTitle": "Empowering Roar",
+      "startSec": 47.69,
+      "endSec": 54.5,
+      "fightTimeStartSec": 48,
+      "fightTimeEndSec": 58,
+      "bullets": [
+        "Frenzy temizleyin (Tranq Shot / Soothe) ve Roar’ı kontrol edin."
+      ],
+      "transcript": "Empowering Roar bossların hasarını kalıcı artırır; Frenzy bufflarını hemen temizleyin.",
+      "captions": [
+        {
+          "startSec": 47.69,
+          "endSec": 53.59,
+          "text": "Empowering Roar bossların hasarını kalıcı artırır; Frenzy bufflarını hemen temizleyin."
+        }
+      ],
+      "popups": [
+        {
+          "x": 65,
+          "y": 36,
+          "text": "Frenzy Temizle (Tranq / Soothe)!",
+          "tone": "gold",
+          "startU": 0.2,
+          "endU": 0.9
+        }
+      ],
+      "keyframes": [
+        {
+          "u": 0
+        }
+      ]
+    },
+    {
+      "id": "starsurge",
+      "index": 8,
+      "title": "Lady Starsong LOS",
+      "shortSubtitle": "3sn Starsurge → GD sütun arkasına geç!",
+      "stepBannerTitle": "Lady Starsong LOS",
+      "startSec": 54.5,
+      "endSec": 62.54,
+      "fightTimeStartSec": 58,
+      "fightTimeEndSec": 70,
+      "bullets": [
+        "Cast başlarken tank GD sütun arkasına geçip büyüyü keser."
+      ],
+      "transcript": "Starsong üç saniyelik Starsurge atarken tank güneydoğu sütunun arkasına geçerek görüş açısını keser.",
+      "captions": [
+        {
+          "startSec": 54.5,
+          "endSec": 61.63,
+          "text": "Starsong üç saniyelik Starsurge atarken tank güneydoğu sütunun arkasına geçerek görüş açısını keser."
+        }
+      ],
+      "castBar": {
+        "spellName": "Starsurge (3sn LOS!)",
+        "durationSec": 3,
+        "startU": 0.15,
+        "endU": 0.7,
+        "tone": "danger"
+      },
+      "arrows": [
+        {
+          "fromX": 73,
+          "fromY": 63,
+          "toX": 81,
+          "toY": 71,
+          "tone": "gold",
+          "label": "GD Sütun Arkası LOS!",
+          "startU": 0.28,
+          "endU": 0.92
+        }
+      ],
+      "keyframes": [
+        {
+          "u": 0,
+          "camera": {
+            "x": 74,
+            "y": 64,
+            "zoom": 1.28
           },
           "zones": [
             {
@@ -506,21 +548,102 @@ export const HYJAL_COUNCIL_OF_THORNS_NARRATED_GUIDE: NarratedGuideConfig = {
               "kind": "circle",
               "x": 79,
               "y": 69,
-              "r": 5,
+              "r": 4.5,
               "tone": "gold",
-              "label": "GD Sütunu (LOS)",
-              "opacity": 0.85
+              "label": "LOS",
+              "startU": 0.2,
+              "endU": 0.92
             }
           ]
+        }
+      ]
+    },
+    {
+      "id": "swarm",
+      "index": 9,
+      "title": "Moonfire & Insect Swarm",
+      "shortSubtitle": "0:47 & 47sn · Mor halka + 5 Poison",
+      "stepBannerTitle": "Moonfire & Insect Swarm",
+      "startSec": 62.54,
+      "endSec": 69.98,
+      "fightTimeStartSec": 47,
+      "fightTimeEndSec": 65,
+      "bullets": [
+        "Moonfire dispelle ve 3yd mor çemberden çık.",
+        "Swarm poisonlarını hızla temizle."
+      ],
+      "transcript": "Moonfire mor çemberinden çıkın ve kırk yedinci saniyedeki Mass Insect Swarm zehirlerini temizleyin.",
+      "captions": [
+        {
+          "startSec": 62.54,
+          "endSec": 69.07,
+          "text": "Moonfire mor çemberinden çıkın ve kırk yedinci saniyedeki Mass Insect Swarm zehirlerini temizleyin."
+        }
+      ],
+      "dispelBeams": [
+        {
+          "fromActorId": "h4",
+          "toActorId": "r5",
+          "tone": "emerald",
+          "startU": 0.25,
+          "endU": 0.85,
+          "label": "Swarm Poison"
+        }
+      ],
+      "keyframes": [
+        {
+          "u": 0
+        }
+      ]
+    },
+    {
+      "id": "summary",
+      "index": 10,
+      "title": "Savaş Özeti",
+      "shortSubtitle": "Batı kite · Tranquility kick · GD sütun LOS",
+      "stepBannerTitle": "Savaş Özeti",
+      "startSec": 69.98,
+      "endSec": 78.41,
+      "fightTimeStartSec": 70,
+      "fightTimeEndSec": 70,
+      "bullets": [
+        "Batı: Sendariel Treantlarını öldürmeden kite’la.",
+        "Doğu: Mave Tranquility kesin kick; Baelin Ayı CD.",
+        "Starsong: Starsurge için GD sütun LOS; poison/Moonfire sil."
+      ],
+      "transcript": "Özetle: Batıda Treantları kite’layın, doğuda Tranquility’i kesin, Baelin’de CD açın ve Starsurge için sütun arkasına geçin.",
+      "captions": [
+        {
+          "startSec": 69.98,
+          "endSec": 78.41,
+          "text": "Özetle: Batıda Treantları kite’layın, doğuda Tranquility’i kesin, Baelin’de CD açın ve Starsurge için sütun arkasına geçin."
+        }
+      ],
+      "summaryItems": [
+        {
+          "text": "Batı: Sendariel Treantlarını öldürmeden Frost Trap kite",
+          "revealU": 0.06
         },
         {
-          "u": 0.58,
-          "actors": {
-            "m6": {
-              "x": 81,
-              "y": 71,
-              "glowing": "emerald"
-            }
+          "text": "Doğu: Mave 1.5sn Tranquility sıfır hata kick (~350k heal!)",
+          "revealU": 0.32
+        },
+        {
+          "text": "Baelin 30sn Ayı formunda tank CD + Frenzy temizliği",
+          "revealU": 0.58
+        },
+        {
+          "text": "Starsong Starsurge için GD sütun arkası LOS · Poison sil",
+          "revealU": 0.84
+        }
+      ],
+      "keyframes": [
+        {
+          "u": 0,
+          "camera": {
+            "x": 50,
+            "y": 50,
+            "zoom": 1
           }
         }
       ]
@@ -533,20 +656,21 @@ export const HYJAL_NYTHUS_NARRATED_GUIDE: NarratedGuideConfig = {
   "raidId": "hyjal",
   "bossName": "Nythus the Dreambound",
   "biomeLabel": "4. Bölge (The Pinnacle) · 12. Boss",
-  "arenaImage": "/images/raids/hyjal-summit/boss-nythus.svg?v=2",
-  "audioUrl": "/audio/tactics/hyjal-nythus-tr.mp3?v=2",
-  "totalDurationSec": 70.27,
+  "arenaImage": "/images/raids/hyjal-summit/boss-nythus.svg?v=3",
+  "audioUrl": "/audio/tactics/hyjal-nythus-tr.mp3?v=3",
+  "totalDurationSec": 67.15,
   "externalWowfUrl": "https://www.wowfguides.com/hyjal-summit/#nythus",
+  "tokenScale": 0.82,
   "baseActors": [
     {
       "id": "boss",
       "role": "boss",
       "bossVariant": "dragon",
-      "label": "Nythus (KB)",
+      "label": "Nythus",
       "x": 26,
       "y": 28,
       "facingDeg": 90,
-      "scale": 1,
+      "scale": 1.08,
       "visible": true
     },
     {
@@ -555,8 +679,8 @@ export const HYJAL_NYTHUS_NARRATED_GUIDE: NarratedGuideConfig = {
       "label": "MT",
       "x": 24,
       "y": 44,
-      "scale": 1,
-      "visible": true
+      "visible": true,
+      "opacity": 1
     },
     {
       "id": "ot1",
@@ -564,84 +688,77 @@ export const HYJAL_NYTHUS_NARRATED_GUIDE: NarratedGuideConfig = {
       "label": "OT",
       "x": 30,
       "y": 43,
-      "scale": 1,
-      "visible": true
+      "visible": true,
+      "opacity": 1
     },
     {
       "id": "m1",
       "role": "melee",
       "x": 44,
-      "y": 34,
+      "y": 34.2,
       "visible": true
     },
     {
       "id": "m2",
       "role": "melee",
       "x": 47,
-      "y": 33.5,
+      "y": 34.2,
       "visible": true
     },
     {
       "id": "m3",
       "role": "melee",
       "x": 50,
-      "y": 34,
+      "y": 34.2,
       "visible": true
     },
     {
       "id": "m4",
       "role": "melee",
       "x": 44.5,
-      "y": 38,
+      "y": 37.8,
       "visible": true
     },
     {
       "id": "m5",
       "role": "melee",
       "x": 47.5,
-      "y": 38.5,
+      "y": 37.8,
       "visible": true
     },
     {
       "id": "m6",
       "role": "melee",
       "x": 50.5,
-      "y": 38,
+      "y": 37.8,
       "visible": true
     },
     {
       "id": "h1",
       "role": "healer",
-      "x": 49,
-      "y": 37.5,
+      "x": 49.8,
+      "y": 37.8,
       "visible": true
     },
     {
       "id": "h2",
       "role": "healer",
-      "x": 51.5,
-      "y": 36.5,
+      "x": 51.8,
+      "y": 40.2,
       "visible": true
     },
     {
       "id": "h3",
       "role": "healer",
-      "x": 54.5,
-      "y": 37,
+      "x": 54.2,
+      "y": 37.8,
       "visible": true
     },
     {
       "id": "h4",
       "role": "healer",
-      "x": 57,
-      "y": 38,
-      "visible": true
-    },
-    {
-      "id": "h5",
-      "role": "healer",
-      "x": 53,
-      "y": 41.2,
+      "x": 56.2,
+      "y": 40.2,
       "visible": true
     },
     {
@@ -675,19 +792,12 @@ export const HYJAL_NYTHUS_NARRATED_GUIDE: NarratedGuideConfig = {
     {
       "id": "r5",
       "role": "ranged",
-      "x": 52,
-      "y": 33,
-      "visible": true
-    },
-    {
-      "id": "r6",
-      "role": "ranged",
       "x": 75,
       "y": 65,
       "visible": true
     },
     {
-      "id": "r7",
+      "id": "r6",
       "role": "ranged",
       "x": 79,
       "y": 69,
@@ -699,216 +809,167 @@ export const HYJAL_NYTHUS_NARRATED_GUIDE: NarratedGuideConfig = {
       "id": "intro",
       "index": 1,
       "title": "Nythus the Dreambound",
-      "shortSubtitle": "4. Bölge · 12. Boss · Sabit Boss · %10 HP’de Biter",
+      "shortSubtitle": "Sabit KB · %10 canda kazanılır",
+      "stepBannerTitle": "Nythus the Dreambound",
       "startSec": 0,
-      "endSec": 10.99,
+      "endSec": 6.41,
       "fightTimeStartSec": 0,
-      "fightTimeEndSec": 10,
+      "fightTimeEndSec": 6,
       "bullets": [
-        "Nythus yerinden hiç kımıldamaz; karşılaşma %10 HP’de otomatik biter.",
-        "2 Tank · Tüm ana grup doğuda sıkı yığın, 1–2 Ranged en dışta tek başına Lightning yemi olur."
+        "Nythus hareket etmez ve %10 HP’de biter.",
+        "Doğuda tek stack, güneydoğuda >=13yd uzak yem."
       ],
-      "transcript": "Nythus the Dreambound yerinden hiç kıpırdamayan bir ejderhadır ve savaş yüzde on canında sona erer; tek grup yığını ve dışarıda yem duran iki ranged ile kontrol edilir.",
+      "transcript": "Nythus kuzeybatıda sabit uyur ve yüzde on cana indiğinde savaş kazanılır.",
       "captions": [
         {
           "startSec": 0,
-          "endSec": 10.63,
-          "text": "Nythus the Dreambound yerinden hiç kıpırdamayan bir ejderhadır ve savaş yüzde on canında sona erer; tek grup yığını ve dışarıda yem duran iki ranged ile kontrol edilir."
+          "endSec": 5.5,
+          "text": "Nythus kuzeybatıda sabit uyur ve yüzde on cana indiğinde savaş kazanılır."
         }
       ],
       "keyframes": [
         {
           "u": 0,
-          "actors": {
-            "boss": {
-              "x": 26,
-              "y": 28
-            }
-          },
+          "camera": {
+            "x": 50,
+            "y": 48,
+            "zoom": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "positions",
+      "index": 2,
+      "title": "Pozisyonlar",
+      "shortSubtitle": "Tank güney · Raid doğu stack · Yem GD",
+      "stepBannerTitle": "Pozisyonlar",
+      "startSec": 6.41,
+      "endSec": 16.66,
+      "fightTimeStartSec": 0,
+      "fightTimeEndSec": 12,
+      "bullets": [
+        "2 tank güneyde (~25yd).",
+        "Raid ve healerlar doğuda tek stack (~20yd).",
+        "1–2 ranged GD madalyonunda >=13yd tek başına."
+      ],
+      "transcript": "Tanklar güneyde, ana grup doğuda tek yığın halinde durur. Bir veya iki ranged ise güneydoğuda en az on üç yard uzağa açılır.",
+      "captions": [
+        {
+          "startSec": 6.41,
+          "endSec": 15.74,
+          "text": "Tanklar güneyde, ana grup doğuda tek yığın halinde durur. Bir veya iki ranged ise güneydoğuda en az on üç yard uzağa açılır."
+        }
+      ],
+      "keyframes": [
+        {
+          "u": 0,
           "zones": [
             {
-              "id": "win10",
+              "id": "es",
               "kind": "circle",
-              "x": 26,
-              "y": 28,
-              "r": 10,
+              "x": 52,
+              "y": 38,
+              "r": 9,
               "tone": "emerald",
-              "label": "Sabit KB · %10 HP Zafer",
               "dashed": true,
-              "opacity": 0.65
+              "label": "Doğu Tek Stack",
+              "startU": 0.15,
+              "endU": 0.92
+            },
+            {
+              "id": "sb",
+              "kind": "circle",
+              "x": 77,
+              "y": 67,
+              "r": 6.5,
+              "tone": "blue",
+              "dashed": true,
+              "label": "GD >=13yd Yem",
+              "startU": 0.25,
+              "endU": 0.95
             }
           ]
         }
       ]
     },
     {
-      "id": "positions-lightning",
-      "index": 2,
-      "title": "Güney Tank · Doğu Stack · 13yd Uzak Bait",
-      "shortSubtitle": "Emerald Lightning (Her ~16sn) Sadece Uzaktakilere Vurur",
-      "startSec": 10.99,
-      "endSec": 29.88,
-      "fightTimeStartSec": 0,
-      "fightTimeEndSec": 20,
+      "id": "lightning",
+      "index": 3,
+      "title": "Emerald Lightning",
+      "shortSubtitle": "~16sn · En uzak hedefe 12yd zincir",
+      "stepBannerTitle": "Emerald Lightning",
+      "startSec": 16.66,
+      "endSec": 26.78,
+      "fightTimeStartSec": 16,
+      "fightTimeEndSec": 28,
       "bullets": [
-        "2 Tank güneyde merkezden ~25yd uzakta (dev hitbox), raid & healerlar doğuda (~20yd) tek yığın olur.",
-        "1–2 Ranged güneydoğu madalyon üzerinde herkesten >=13yd uzakta tek durur.",
-        "Emerald Lightning (her ~16sn · 2sn cast): En uzaktakine atıp 12yd seker — uzaktakiler 13+ yd ayrıksa sadece ~1.500 tek hedef alır!"
+        "12yd zincir vurduğu için GD yem >=13yd uzak durur."
       ],
-      "transcript": "İki tank güneyde yirmi beş yardda beklerken tüm raid doğuda yirmi yardda tek yığın olur; bir veya iki ranged ise herkesten en az on üç yard uzakta tek başına durur. Böylece on altı saniyede bir gelen Emerald Lightning ana gruba hiç sekmeden yalnızca dışarıdaki yem hedeflere vurur.",
+      "transcript": "Emerald Lightning en uzaktaki oyuncuya vurur ve on iki yard sıçrar. Güneydoğudaki yem bu sayede şimşeği tek başına emer.",
       "captions": [
         {
-          "startSec": 10.99,
-          "endSec": 21.77,
-          "text": "İki tank güneyde yirmi beş yardda beklerken tüm raid doğuda yirmi yardda tek yığın olur; bir veya iki ranged ise herkesten en az on üç yard uzakta tek başına durur."
-        },
-        {
-          "startSec": 21.77,
-          "endSec": 29.52,
-          "text": "Böylece on altı saniyede bir gelen Emerald Lightning ana gruba hiç sekmeden yalnızca dışarıdaki yem hedeflere vurur."
-        }
-      ],
-      "popups": [
-        {
-          "x": 75,
-          "y": 56,
-          "text": "GD >=13yd Yem (12yd Zincir Yemez)",
-          "tone": "blue",
-          "startU": 0.4,
-          "endU": 0.95
+          "startSec": 16.66,
+          "endSec": 25.87,
+          "text": "Emerald Lightning en uzaktaki oyuncuya vurur ve on iki yard sıçrar. Güneydoğudaki yem bu sayede şimşeği tek başına emer."
         }
       ],
       "dispelBeams": [
         {
           "fromActorId": "boss",
-          "toActorId": "r6",
+          "toActorId": "r5",
           "tone": "blue",
-          "startU": 0.45,
-          "endU": 0.82,
-          "label": "Emerald Lightning"
+          "startU": 0.2,
+          "endU": 0.85,
+          "label": "12yd Zincir"
         }
       ],
       "keyframes": [
         {
-          "u": 0.2,
-          "zones": [
-            {
-              "id": "tank-s",
-              "kind": "circle",
-              "x": 27,
-              "y": 44,
-              "r": 6.5,
-              "tone": "gold",
-              "label": "Tanklar Güney (~25yd)",
-              "dashed": true,
-              "opacity": 0.7
-            },
-            {
-              "id": "e-stack",
-              "kind": "circle",
-              "x": 52,
-              "y": 38,
-              "r": 9.5,
-              "tone": "emerald",
-              "label": "Doğu Tek Stack (~20yd)",
-              "dashed": true,
-              "opacity": 0.75
-            },
-            {
-              "id": "se-bait",
-              "kind": "circle",
-              "x": 77,
-              "y": 67,
-              "r": 7,
-              "tone": "blue",
-              "label": "GD >=13yd Yem",
-              "dashed": true,
-              "opacity": 0.75
-            }
-          ]
+          "u": 0
         }
       ]
     },
     {
-      "id": "breath-brambles",
-      "index": 3,
-      "title": "Breath of Decay & Crushing Brambles",
-      "shortSubtitle": "18sn Nefeste Swap · 25sn Dolmadan Dikenleri Kır",
-      "startSec": 29.88,
-      "endSec": 51.14,
+      "id": "breath",
+      "index": 4,
+      "title": "Breath of Decay",
+      "shortSubtitle": "Her 18sn · +%60 Nature · Tank Swap",
+      "stepBannerTitle": "Breath of Decay",
+      "startSec": 26.78,
+      "endSec": 34.46,
       "fightTimeStartSec": 18,
-      "fightTimeEndSec": 46,
+      "fightTimeEndSec": 28,
       "bullets": [
-        "Breath of Decay (her 18sn · 3sn cast): ~3.700 Nature + 30sn +%60 Nature debuffı → HER nefeste taunt-swap!",
-        "Crushing Brambles (0:30 & her 51sn): 5 kişiyi kökler (~1.600/1.5sn) — 25sn sonra öldürür!",
-        "Ana gruptakiler AoE ile hızla kırılır; dışarıdaki ranged kökü de hemen patlatılır."
+        "~3.700 Nature + 30sn +%60 alınan Nature hasarı.",
+        "Her nefesten sonra taunt-swap yapın."
       ],
-      "transcript": "On sekiz saniyede bir gelen Breath of Decay sonrası tank yüzde altmış fazla doğa hasarı alır, bu yüzden her nefeste anında taunt-swap yapılır. Otuzuncu saniyede ve elli bir saniyede bir beş kişiyi saran dikenler yirmi beş saniyede öldürür; yığındakileri cleave ile, uzaktaki yem oyuncuların dikenlerini ise ranged hızlıca kırar.",
+      "transcript": "Her on sekiz saniyede Breath of Decay tanka yüzde altmış doğa debuffı bırakır; derhal swap yapın.",
       "captions": [
         {
-          "startSec": 29.88,
-          "endSec": 39.07,
-          "text": "On sekiz saniyede bir gelen Breath of Decay sonrası tank yüzde altmış fazla doğa hasarı alır, bu yüzden her nefeste anında taunt-swap yapılır."
-        },
-        {
-          "startSec": 39.07,
-          "endSec": 50.78,
-          "text": "Otuzuncu saniyede ve elli bir saniyede bir beş kişiyi saran dikenler yirmi beş saniyede öldürür; yığındakileri cleave ile, uzaktaki yem oyuncuların dikenlerini ise ranged hızlıca kırar."
+          "startSec": 26.78,
+          "endSec": 33.55,
+          "text": "Her on sekiz saniyede Breath of Decay tanka yüzde altmış doğa debuffı bırakır; derhal swap yapın."
         }
       ],
-      "castBar": {
-        "spellName": "Breath of Decay (+%60 Nature)",
-        "durationSec": 3,
-        "startU": 0.12,
-        "endU": 0.46,
-        "tone": "danger"
-      },
-      "popups": [
+      "arrows": [
         {
-          "x": 27,
-          "y": 38,
-          "text": "18sn Breath → TAUNT SWAP!",
+          "fromX": 30,
+          "fromY": 43,
+          "toX": 24,
+          "toY": 44,
           "tone": "gold",
+          "label": "18sn Swap!",
           "startU": 0.25,
-          "endU": 0.58
-        },
-        {
-          "x": 52,
-          "y": 28,
-          "text": "Crushing Brambles (25sn) Stack Cleave!",
-          "tone": "danger",
-          "startU": 0.56,
-          "endU": 0.95
-        }
-      ],
-      "dispelBeams": [
-        {
-          "fromActorId": "ot1",
-          "toActorId": "boss",
-          "tone": "gold",
-          "startU": 0.46,
-          "endU": 0.65,
-          "label": "Breath Swap"
+          "endU": 0.9
         }
       ],
       "keyframes": [
         {
-          "u": 0.42,
-          "actors": {
-            "mt1": {
-              "x": 30,
-              "y": 43,
-              "glowing": "crimson"
-            },
-            "ot1": {
-              "x": 24,
-              "y": 44,
-              "glowing": "gold"
-            }
-          },
+          "u": 0,
           "zones": [
             {
-              "id": "breath",
+              "id": "br",
               "kind": "cone",
               "x": 26,
               "y": 28,
@@ -916,13 +977,49 @@ export const HYJAL_NYTHUS_NARRATED_GUIDE: NarratedGuideConfig = {
               "spreadDeg": 55,
               "length": 18,
               "tone": "danger",
-              "label": "Breath of Decay",
-              "opacity": 0.8
+              "label": "+%60 Nature",
+              "startU": 0.15,
+              "endU": 0.85
             }
           ]
-        },
+        }
+      ]
+    },
+    {
+      "id": "brambles",
+      "index": 5,
+      "title": "Crushing Brambles",
+      "shortSubtitle": "0:30 & 51sn · 25sn kırılmazsa öldürür!",
+      "stepBannerTitle": "Crushing Brambles",
+      "startSec": 34.46,
+      "endSec": 43.32,
+      "fightTimeStartSec": 30,
+      "fightTimeEndSec": 46,
+      "bullets": [
+        "5 oyuncuyu kökler (~1.600/1.5sn).",
+        "Doğu stack’te AoE cleave ile hemen kırın; uzak yemi ranged kırar."
+      ],
+      "transcript": "Otuzuncu saniyede beş oyuncu dikenlerle köklenir; yığın içindekileri cleave ile, uzak yemdekini ranged hızla kırar.",
+      "captions": [
         {
-          "u": 0.72,
+          "startSec": 34.46,
+          "endSec": 42.41,
+          "text": "Otuzuncu saniyede beş oyuncu dikenlerle köklenir; yığın içindekileri cleave ile, uzak yemdekini ranged hızla kırar."
+        }
+      ],
+      "popups": [
+        {
+          "x": 52,
+          "y": 26,
+          "text": "Cleave ile Kır (25sn Ölüm!)",
+          "tone": "danger",
+          "startU": 0.2,
+          "endU": 0.92
+        }
+      ],
+      "keyframes": [
+        {
+          "u": 0,
           "actors": {
             "m2": {
               "rooted": true
@@ -930,72 +1027,62 @@ export const HYJAL_NYTHUS_NARRATED_GUIDE: NarratedGuideConfig = {
             "h2": {
               "rooted": true
             },
-            "r6": {
+            "r5": {
               "rooted": true
             }
-          },
-          "zones": [
-            {
-              "id": "cleave-r",
-              "kind": "circle",
-              "x": 52,
-              "y": 38,
-              "r": 9.5,
-              "tone": "emerald",
-              "label": "AoE ile Kökleri Kır!",
-              "opacity": 0.8
+          }
+        },
+        {
+          "u": 0.88,
+          "actors": {
+            "m2": {
+              "rooted": false
+            },
+            "h2": {
+              "rooted": false
+            },
+            "r5": {
+              "rooted": false
             }
-          ]
+          }
         }
       ]
     },
     {
-      "id": "dream-waking",
-      "index": 4,
-      "title": "Unstable Dream → Dreamless Waking (2× Burn!)",
-      "shortSubtitle": "0:51 Mana Doldur · 1:26 10sn Stun + Çift Hasar",
-      "startSec": 51.14,
-      "endSec": 70.27,
+      "id": "dream",
+      "index": 6,
+      "title": "Unstable Dream",
+      "shortSubtitle": "~0:51 · 30sn haste & dev mana regen",
+      "stepBannerTitle": "Unstable Dream",
+      "startSec": 43.32,
+      "endSec": 51.24,
       "fightTimeStartSec": 51,
-      "fightTimeEndSec": 96,
+      "fightTimeEndSec": 75,
       "bullets": [
-        "~0:51 Unstable Dream (5sn cast): 30sn boyunca +%15 Haste & devasa Mana Regen (+%15 alınan hasar) — healerlar manayı fuller!",
-        "~1:26 Dreamless Waking: Nythus 10sn STUN olur ve ÇİFT HASAR alır → Tüm cooldown ve iksirlerle %10’a düşür!"
+        "+%15 haste ve mana yenilenmesi (+%15 alınan hasar).",
+        "Healerlar bu pencerede manayı fuller."
       ],
-      "transcript": "Elli birinci saniyede açılan Unstable Dream otuz saniye boyunca hız ve mana yenilenmesini patlatır; healerlar manasını tamamen doldurur. Bir yirmi altıda Dreamless Waking ile Nythus on saniye sersemleyip çift hasar alır; tüm cooldown ve iksirleri bu pencerede basarak bossu yüzde ona indirin.",
+      "transcript": "Elli birinci saniyede Unstable Dream açılır; healerlar hızla manasını doldurup grubu ayakta tutar.",
       "captions": [
         {
-          "startSec": 51.14,
-          "endSec": 60.55,
-          "text": "Elli birinci saniyede açılan Unstable Dream otuz saniye boyunca hız ve mana yenilenmesini patlatır; healerlar manasını tamamen doldurur."
-        },
-        {
-          "startSec": 60.55,
-          "endSec": 70.27,
-          "text": "Bir yirmi altıda Dreamless Waking ile Nythus on saniye sersemleyip çift hasar alır; tüm cooldown ve iksirleri bu pencerede basarak bossu yüzde ona indirin."
+          "startSec": 43.32,
+          "endSec": 50.33,
+          "text": "Elli birinci saniyede Unstable Dream açılır; healerlar hızla manasını doldurup grubu ayakta tutar."
         }
       ],
       "popups": [
         {
           "x": 52,
-          "y": 29,
-          "text": "~0:51 Unstable Dream: Mana Doldur!",
+          "y": 28,
+          "text": "~0:51 Mana Full + +%15 Haste!",
           "tone": "emerald",
-          "startU": 0.1,
-          "endU": 0.5
-        },
-        {
-          "x": 28,
-          "y": 16,
-          "text": "~1:26 2x HASAR → %10 BURN!",
-          "tone": "gold",
-          "startU": 0.52,
-          "endU": 0.96
+          "startU": 0.2,
+          "endU": 0.9
         }
       ],
       "keyframes": [
         {
-          "u": 0.25,
+          "u": 0,
           "actors": {
             "h1": {
               "glowing": "emerald"
@@ -1008,32 +1095,118 @@ export const HYJAL_NYTHUS_NARRATED_GUIDE: NarratedGuideConfig = {
             },
             "h4": {
               "glowing": "emerald"
-            },
-            "h5": {
-              "glowing": "emerald"
             }
           }
-        },
+        }
+      ]
+    },
+    {
+      "id": "waking",
+      "index": 7,
+      "title": "Dreamless Waking",
+      "shortSubtitle": "~1:26 · 10sn stun + 2x hasar → %10",
+      "stepBannerTitle": "Dreamless Waking",
+      "startSec": 51.24,
+      "endSec": 59.26,
+      "fightTimeStartSec": 86,
+      "fightTimeEndSec": 100,
+      "bullets": [
+        "10sn boyunca iki kat hasar alır; tüm CD ile %10’a yak!"
+      ],
+      "transcript": "Bir yirmi altıda Nythus on saniye sersemler ve iki kat hasar alır; tüm cooldownlarla yüzde ona bitirin.",
+      "captions": [
         {
-          "u": 0.68,
+          "startSec": 51.24,
+          "endSec": 58.34,
+          "text": "Bir yirmi altıda Nythus on saniye sersemler ve iki kat hasar alır; tüm cooldownlarla yüzde ona bitirin."
+        }
+      ],
+      "healthBars": [
+        {
+          "title": "Nythus (%10 Zafer!)",
+          "startPct": 24,
+          "endPct": 10,
+          "thresholdPct": 10,
+          "thresholdLabel": "%10: Biter!",
+          "tone": "gold",
+          "startU": 0.05,
+          "endU": 0.92
+        }
+      ],
+      "keyframes": [
+        {
+          "u": 0,
           "actors": {
             "boss": {
               "glowing": "gold",
-              "scale": 1.08
+              "stunned": true
             }
           },
           "zones": [
             {
-              "id": "double",
+              "id": "wk",
               "kind": "circle",
               "x": 26,
               "y": 28,
               "r": 10.5,
               "tone": "gold",
-              "label": "Dreamless Waking (2x Hasar!)",
-              "opacity": 0.85
+              "label": "2x HASAR → %10!",
+              "startU": 0.15,
+              "endU": 0.92
             }
           ]
+        }
+      ]
+    },
+    {
+      "id": "summary",
+      "index": 8,
+      "title": "Savaş Özeti",
+      "shortSubtitle": "Doğu stack · GD yem · 18sn swap · 2x burn",
+      "stepBannerTitle": "Savaş Özeti",
+      "startSec": 59.26,
+      "endSec": 67.15,
+      "fightTimeStartSec": 100,
+      "fightTimeEndSec": 100,
+      "bullets": [
+        "2 tank güneyde her Breath’te swap.",
+        "Doğu tek yığında Brambles cleave; GD >=13yd yem.",
+        "Dream’de mana doldur, Waking’de 2x hasarla %10 yap!"
+      ],
+      "transcript": "Özetle: Her nefeste swap yapın, doğu yığınında kökleri kırın, güneydoğuda yem bırakın ve çift hasarda yüzde ona indirin.",
+      "captions": [
+        {
+          "startSec": 59.26,
+          "endSec": 67.15,
+          "text": "Özetle: Her nefeste swap yapın, doğu yığınında kökleri kırın, güneydoğuda yem bırakın ve çift hasarda yüzde ona indirin."
+        }
+      ],
+      "summaryItems": [
+        {
+          "text": "2 tank güneyde her 18sn Breath of Decay swap",
+          "revealU": 0.06
+        },
+        {
+          "text": "Raid doğuda tek stack · Crushing Brambles cleave kır",
+          "revealU": 0.32
+        },
+        {
+          "text": "GD madalyonunda 1–2 ranged >=13yd şimşek yemi",
+          "revealU": 0.58
+        },
+        {
+          "text": "~0:51 Unstable Dream mana doldur · ~1:26 2x hasar %10 zafer!",
+          "revealU": 0.84
+        }
+      ],
+      "keyframes": [
+        {
+          "u": 0,
+          "camera": {
+            "x": 50,
+            "y": 50,
+            "zoom": 1
+          }
         }
       ]
     }
@@ -1045,10 +1218,11 @@ export const HYJAL_WILD_KING_NARRATED_GUIDE: NarratedGuideConfig = {
   "raidId": "hyjal",
   "bossName": "The Wild King",
   "biomeLabel": "4. Bölge (The Pinnacle) · Final Boss (13/13)",
-  "arenaImage": "/images/raids/hyjal-summit/boss-wild-king.svg?v=2",
-  "audioUrl": "/audio/tactics/hyjal-wild-king-tr.mp3?v=2",
-  "totalDurationSec": 79.94,
+  "arenaImage": "/images/raids/hyjal-summit/boss-wild-king.svg?v=3",
+  "audioUrl": "/audio/tactics/hyjal-wild-king-tr.mp3?v=3",
+  "totalDurationSec": 94.2,
   "externalWowfUrl": "https://www.wowfguides.com/hyjal-summit/#wildking",
+  "tokenScale": 0.82,
   "baseActors": [
     {
       "id": "boss",
@@ -1058,7 +1232,7 @@ export const HYJAL_WILD_KING_NARRATED_GUIDE: NarratedGuideConfig = {
       "x": 50,
       "y": 46,
       "facingDeg": -90,
-      "scale": 1,
+      "scale": 1.05,
       "visible": true
     },
     {
@@ -1067,8 +1241,8 @@ export const HYJAL_WILD_KING_NARRATED_GUIDE: NarratedGuideConfig = {
       "label": "MT",
       "x": 50,
       "y": 36,
-      "scale": 1,
-      "visible": true
+      "visible": true,
+      "opacity": 1
     },
     {
       "id": "ot1",
@@ -1076,84 +1250,77 @@ export const HYJAL_WILD_KING_NARRATED_GUIDE: NarratedGuideConfig = {
       "label": "OT",
       "x": 39,
       "y": 44,
-      "scale": 1,
-      "visible": true
+      "visible": true,
+      "opacity": 1
     },
     {
       "id": "m1",
       "role": "melee",
       "x": 47,
-      "y": 52,
+      "y": 52.2,
       "visible": true
     },
     {
       "id": "m2",
       "role": "melee",
       "x": 50,
-      "y": 51.5,
+      "y": 52.2,
       "visible": true
     },
     {
       "id": "m3",
       "role": "melee",
       "x": 53,
-      "y": 52,
+      "y": 52.2,
       "visible": true
     },
     {
       "id": "m4",
       "role": "melee",
       "x": 47.5,
-      "y": 56,
+      "y": 55.8,
       "visible": true
     },
     {
       "id": "m5",
       "role": "melee",
       "x": 50.5,
-      "y": 56.5,
+      "y": 55.8,
       "visible": true
     },
     {
       "id": "m6",
       "role": "melee",
       "x": 53.5,
-      "y": 56,
+      "y": 55.8,
       "visible": true
     },
     {
       "id": "h1",
       "role": "healer",
-      "x": 46,
-      "y": 62.5,
+      "x": 46.8,
+      "y": 62.8,
       "visible": true
     },
     {
       "id": "h2",
       "role": "healer",
-      "x": 48.5,
-      "y": 61.5,
+      "x": 48.8,
+      "y": 65.2,
       "visible": true
     },
     {
       "id": "h3",
       "role": "healer",
-      "x": 51.5,
-      "y": 62,
+      "x": 51.2,
+      "y": 62.8,
       "visible": true
     },
     {
       "id": "h4",
       "role": "healer",
-      "x": 54,
-      "y": 63,
-      "visible": true
-    },
-    {
-      "id": "h5",
-      "role": "healer",
-      "x": 50,
-      "y": 66.2,
+      "x": 53.2,
+      "y": 65.2,
       "visible": true
     },
     {
@@ -1180,59 +1347,42 @@ export const HYJAL_WILD_KING_NARRATED_GUIDE: NarratedGuideConfig = {
     {
       "id": "r4",
       "role": "ranged",
-      "x": 50,
-      "y": 75,
-      "visible": true
-    },
-    {
-      "id": "r5",
-      "role": "ranged",
       "x": 57,
       "y": 73,
       "visible": true
     },
     {
-      "id": "r6",
+      "id": "r5",
       "role": "ranged",
       "x": 65,
       "y": 68,
       "visible": true
     },
     {
-      "id": "r7",
+      "id": "r6",
       "role": "ranged",
       "x": 69,
       "y": 61,
       "visible": true
     },
     {
-      "id": "cocoon1",
+      "id": "coc",
       "role": "add",
       "label": "Koza",
       "x": 46,
       "y": 61,
       "visible": false,
-      "scale": 0.5,
+      "scale": 0.55,
       "opacity": 0
     },
     {
-      "id": "cocoon2",
-      "role": "add",
-      "label": "Koza",
-      "x": 54,
-      "y": 61,
-      "visible": false,
-      "scale": 0.5,
-      "opacity": 0
-    },
-    {
-      "id": "spirit1",
+      "id": "sp",
       "role": "add",
       "label": "Spirit (14k)",
       "x": 69,
       "y": 61,
       "visible": false,
-      "scale": 0.65,
+      "scale": 0.68,
       "opacity": 0
     }
   ],
@@ -1240,353 +1390,410 @@ export const HYJAL_WILD_KING_NARRATED_GUIDE: NarratedGuideConfig = {
     {
       "id": "intro",
       "index": 1,
-      "title": "The Wild King (Final Boss)",
-      "shortSubtitle": "4. Bölge · 13. Boss · Hayvan Formları & %85/%65/%44",
+      "title": "The Wild King",
+      "shortSubtitle": "Final Boss · 3 rastgele form · %85/%65/%44",
+      "stepBannerTitle": "The Wild King",
       "startSec": 0,
-      "endSec": 18.22,
+      "endSec": 9.22,
       "fightTimeStartSec": 0,
-      "fightTimeEndSec": 12,
+      "fightTimeEndSec": 6,
       "bullets": [
-        "2 Tank · Kuzey portaldan merkeze çekilir (yüzü kuzeye, tüm raid güneyde).",
-        "Her ~40sn’de 30sn’lik rastgele Spider, Thunder Lizard veya Dread Raven formuna geçer; aralarda Cosmic Wrath (~6.400) atar (Grounding Totem yer!)."
+        "Kuzey portalından merkeze çekilir.",
+        "3 rastgele hayvan formu + 3 can eşiği fazı."
       ],
-      "transcript": "Hyjal Summit’in final karşılaşması The Wild King, kuzey portaldan merkeze çekilir ve savaş boyunca rastgele örümcek, kertenkele veya kuzgun formlarına dönüşür. Form aralarında tanka attığı altı bin dört yüzlük Cosmic Wrath büyülerini tank grubundaki Grounding Totem karşılar.",
+      "transcript": "Hyjal Summit finali The Wild King üç rastgele biçim ve yüzde seksen beş, altmış beş, kırk dört eşikleriyle ilerler.",
       "captions": [
         {
           "startSec": 0,
-          "endSec": 10.34,
-          "text": "Hyjal Summit’in final karşılaşması The Wild King, kuzey portaldan merkeze çekilir ve savaş boyunca rastgele örümcek, kertenkele veya kuzgun formlarına dönüşür."
-        },
-        {
-          "startSec": 10.34,
-          "endSec": 17.86,
-          "text": "Form aralarında tanka attığı altı bin dört yüzlük Cosmic Wrath büyülerini tank grubundaki Grounding Totem karşılar."
+          "endSec": 8.3,
+          "text": "Hyjal Summit finali The Wild King üç rastgele biçim ve yüzde seksen beş, altmış beş, kırk dört eşikleriyle ilerler."
         }
       ],
-      "popups": [
+      "keyframes": [
         {
-          "x": 50,
-          "y": 26,
-          "text": "Tank Grubunda Grounding Totem (~6.4k Wrath)",
-          "tone": "blue",
-          "startU": 0.45,
-          "endU": 0.95
+          "u": 0,
+          "camera": {
+            "x": 50,
+            "y": 48,
+            "zoom": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "positions",
+      "index": 2,
+      "title": "Pozisyonlar",
+      "shortSubtitle": "Merkezde tankla · MT kuzeyde, raid güneyde",
+      "stepBannerTitle": "Pozisyonlar",
+      "startSec": 9.22,
+      "endSec": 17.98,
+      "fightTimeStartSec": 0,
+      "fightTimeEndSec": 12,
+      "bullets": [
+        "2 tank; boss merkez mühürde sabitlenir.",
+        "Grounding Totem için tank grubunda Shaman şart."
+      ],
+      "transcript": "Bossu kuzey portalından merkeze çekin; tank kuzeyde, raid güneyde konumlanır ve tank grubunda Shaman bulunur.",
+      "captions": [
+        {
+          "startSec": 9.22,
+          "endSec": 17.06,
+          "text": "Bossu kuzey portalından merkeze çekin; tank kuzeyde, raid güneyde konumlanır ve tank grubunda Shaman bulunur."
+        }
+      ],
+      "arrows": [
+        {
+          "fromX": 50,
+          "fromY": 18,
+          "toX": 50,
+          "toY": 44,
+          "tone": "gold",
+          "label": "Portaldan Merkeze Çek",
+          "startU": 0.15,
+          "endU": 0.85
+        }
+      ],
+      "keyframes": [
+        {
+          "u": 0
+        }
+      ]
+    },
+    {
+      "id": "wrath",
+      "index": 3,
+      "title": "Cosmic Wrath",
+      "shortSubtitle": "Form araları ~6.400 · Grounding Totem yutar!",
+      "stepBannerTitle": "Cosmic Wrath",
+      "startSec": 17.98,
+      "endSec": 24.29,
+      "fightTimeStartSec": 12,
+      "fightTimeEndSec": 22,
+      "bullets": [
+        "Formlar arasında yüksek Nature tek darbe vurur.",
+        "Grounding Totem sırasıyla karşılanır."
+      ],
+      "transcript": "Formlar arasındaki Cosmic Wrath’ı tank grubundaki Grounding Totem tamamen emer.",
+      "captions": [
+        {
+          "startSec": 17.98,
+          "endSec": 23.38,
+          "text": "Formlar arasındaki Cosmic Wrath’ı tank grubundaki Grounding Totem tamamen emer."
+        }
+      ],
+      "keyframes": [
+        {
+          "u": 0,
+          "zones": [
+            {
+              "id": "gr",
+              "kind": "circle",
+              "x": 50,
+              "y": 36,
+              "r": 5.5,
+              "tone": "blue",
+              "label": "Grounding Totem (~6.4k)",
+              "startU": 0.15,
+              "endU": 0.9
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "spider",
+      "index": 4,
+      "title": "Spider Form",
+      "shortSubtitle": "10yd toplan · 2x poison · 5x 11k koza",
+      "stepBannerTitle": "Spider Form",
+      "startSec": 24.29,
+      "endSec": 31.32,
+      "fightTimeStartSec": 25,
+      "fightTimeEndSec": 40,
+      "bullets": [
+        "10yd stack olun; Malignancy poison silin.",
+        "5 kozayı Sapper Charge ve cleave ile kırın."
+      ],
+      "transcript": "Örümcek formunda on yard içinde toplanın, zehirleri silin ve beş kozayı hızla kırın.",
+      "captions": [
+        {
+          "startSec": 24.29,
+          "endSec": 30.41,
+          "text": "Örümcek formunda on yard içinde toplanın, zehirleri silin ve beş kozayı hızla kırın."
         }
       ],
       "keyframes": [
         {
           "u": 0,
           "actors": {
-            "boss": {
-              "x": 50,
-              "y": 20
-            },
-            "mt1": {
-              "x": 50,
-              "y": 15
-            }
-          }
-        },
-        {
-          "u": 0.45,
-          "actors": {
-            "boss": {
-              "x": 50,
-              "y": 46
-            },
-            "mt1": {
-              "x": 50,
-              "y": 36,
-              "glowing": "blue"
+            "coc": {
+              "visible": true,
+              "opacity": 1
             }
           },
           "zones": [
             {
-              "id": "grounding",
+              "id": "spz",
               "kind": "circle",
               "x": 50,
-              "y": 36,
-              "r": 6,
-              "tone": "blue",
-              "label": "Grounding Totem",
-              "opacity": 0.75
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "id": "spider-form",
-      "index": 2,
-      "title": "Spider Form (Stack, Cleanse & 5 Koza)",
-      "shortSubtitle": "10yd Stack · Malignancy Cure · 18sn’de Silken Tomb",
-      "startSec": 18.22,
-      "endSec": 29.69,
-      "fightTimeStartSec": 20,
-      "fightTimeEndSec": 50,
-      "bullets": [
-        "Herkes bossun ~10 yard içinde toplanır; iki kez gelen Malignancy zehri anında temizlenir.",
-        "~18. saniyede 5 oyuncuyu ~11.000 HP’lik Silken Tomb kozasına alır — dinamit ve Sapper ile hemen kır (Sapperı %65 sonrası örümceğe sakla!)."
-      ],
-      "transcript": "Spider formunda herkes bossun on yard içinde toplanır, Malignancy zehirleri hemen temizlenir ve on sekizinci saniyede çıkan beş kozayı dinamitle hızlıca kırarsınız.",
-      "captions": [
-        {
-          "startSec": 18.22,
-          "endSec": 29.33,
-          "text": "Spider formunda herkes bossun on yard içinde toplanır, Malignancy zehirleri hemen temizlenir ve on sekizinci saniyede çıkan beş kozayı dinamitle hızlıca kırarsınız."
-        }
-      ],
-      "popups": [
-        {
-          "x": 50,
-          "y": 58,
-          "text": "10yd Stack · Sapper & Cleave ile Koza Kır!",
-          "tone": "emerald",
-          "startU": 0.3,
-          "endU": 0.95
-        }
-      ],
-      "dispelBeams": [
-        {
-          "fromActorId": "h2",
-          "toActorId": "m2",
-          "tone": "emerald",
-          "startU": 0.35,
-          "endU": 0.7,
-          "label": "Malignancy Poison"
-        }
-      ],
-      "keyframes": [
-        {
-          "u": 0.2,
-          "actors": {
-            "cocoon1": {
-              "visible": true,
-              "opacity": 1
-            },
-            "cocoon2": {
-              "visible": true,
-              "opacity": 1
-            },
-            "r1": {
-              "x": 43,
-              "y": 60
-            },
-            "r2": {
-              "x": 45,
-              "y": 65
-            },
-            "r3": {
-              "x": 48,
-              "y": 67
-            },
-            "r4": {
-              "x": 51,
-              "y": 67
-            },
-            "r5": {
-              "x": 54,
-              "y": 65
-            },
-            "r6": {
-              "x": 57,
-              "y": 62
-            },
-            "r7": {
-              "x": 59,
-              "y": 58
-            }
-          },
-          "zones": [
-            {
-              "id": "sp-stack",
-              "kind": "circle",
-              "x": 50,
-              "y": 59,
-              "r": 10.5,
+              "y": 60,
+              "r": 10,
               "tone": "emerald",
-              "label": "Spider: 10yd Stack + Sapper",
               "dashed": true,
-              "opacity": 0.8
+              "label": "10yd Stack + Sapper",
+              "startU": 0.15,
+              "endU": 0.92
             }
           ]
         }
       ]
     },
     {
-      "id": "lizard-form",
-      "index": 3,
-      "title": "Thunder Lizard (Spread & Savage Slam)",
-      "shortSubtitle": "22yd Spread · Tanktan 10+yd Uzak · Slam’den 15yd Kaç",
-      "startSec": 29.69,
-      "endSec": 46.27,
-      "fightTimeStartSec": 50,
-      "fightTimeEndSec": 80,
+      "id": "lizard",
+      "index": 5,
+      "title": "Thunder Lizard Form",
+      "shortSubtitle": "22yd/5yd yayıl · Grounding döndür",
+      "stepBannerTitle": "Thunder Lizard Form",
+      "startSec": 31.32,
+      "endSec": 40.37,
+      "fightTimeStartSec": 42,
+      "fightTimeEndSec": 56,
       "bullets": [
-        "Ranged/healerlar 22yd geride 5yd ayrık durur; melee & OT aktif tanktan 10+ yard uzakta bekler.",
-        "3× Chain Lightning tanka gelir (10yd seker, Grounding Totem sırayla birini yer).",
-        "Savage Slam (2×): Rastgele oyuncuya sıçrar (3sn cast → 15yd ~3.350 + 4sn Stun) — yakındakiler koşarak çıkar, melee kovalamaz."
+        "Ranged 22yd geri/5yd ayrı; melee/OT 10+yd uzak.",
+        "3x Chain Lightning için Grounding döndürülür."
       ],
-      "transcript": "Thunder Lizard formunda ranged ve healerlar yirmi iki yard geride beş yard açılır; melee ve Off-Tank ise Zincir Şimşek sekmesin diye aktif tanktan on yard uzakta kalır. Boss Savage Slam için sıçradığında on beş yardlık daireden hemen dışarı çıkın.",
+      "transcript": "Thunder Lizard formunda ranged yirmi iki yarda yayılır, melee tanktan uzak durur ve şimşekler Grounding ile emilir.",
       "captions": [
         {
-          "startSec": 29.69,
-          "endSec": 40.27,
-          "text": "Thunder Lizard formunda ranged ve healerlar yirmi iki yard geride beş yard açılır; melee ve Off-Tank ise Zincir Şimşek sekmesin diye aktif tanktan on yard uzakta kalır."
-        },
-        {
-          "startSec": 40.27,
-          "endSec": 45.91,
-          "text": "Boss Savage Slam için sıçradığında on beş yardlık daireden hemen dışarı çıkın."
-        }
-      ],
-      "popups": [
-        {
-          "x": 50,
-          "y": 27,
-          "text": "Melee/OT 10+yd Uzak · 15yd Slam Kaç!",
-          "tone": "danger",
-          "startU": 0.3,
-          "endU": 0.92
+          "startSec": 31.32,
+          "endSec": 39.46,
+          "text": "Thunder Lizard formunda ranged yirmi iki yarda yayılır, melee tanktan uzak durur ve şimşekler Grounding ile emilir."
         }
       ],
       "keyframes": [
         {
-          "u": 0.2,
+          "u": 0,
           "actors": {
-            "cocoon1": {
+            "coc": {
               "visible": false,
               "opacity": 0
-            },
-            "cocoon2": {
-              "visible": false,
-              "opacity": 0
-            },
-            "ot1": {
-              "x": 35,
-              "y": 44
-            },
-            "m1": {
-              "x": 43,
-              "y": 55
-            },
-            "m2": {
-              "x": 47,
-              "y": 57
-            },
-            "m3": {
-              "x": 53,
-              "y": 57
-            },
-            "m4": {
-              "x": 57,
-              "y": 55
-            },
-            "r1": {
-              "x": 25,
-              "y": 59
-            },
-            "r2": {
-              "x": 31,
-              "y": 69
-            },
-            "r3": {
-              "x": 40,
-              "y": 76
-            },
-            "r4": {
-              "x": 50,
-              "y": 78
-            },
-            "r5": {
-              "x": 60,
-              "y": 76
-            },
-            "r6": {
-              "x": 69,
-              "y": 69
-            },
-            "r7": {
-              "x": 75,
-              "y": 59
             }
           },
           "zones": [
             {
-              "id": "slam",
+              "id": "lz",
+              "kind": "ring",
+              "x": 50,
+              "y": 68,
+              "r": 22,
+              "tone": "blue",
+              "dashed": true,
+              "label": "22yd/5yd Spread + Grounding",
+              "startU": 0.15,
+              "endU": 0.92
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "slam",
+      "index": 6,
+      "title": "Savage Slam",
+      "shortSubtitle": "2 kez 15yd sıçrama (~3.350 + 4sn stun)",
+      "stepBannerTitle": "Savage Slam",
+      "startSec": 40.37,
+      "endSec": 47.83,
+      "fightTimeStartSec": 56,
+      "fightTimeEndSec": 68,
+      "bullets": [
+        "15 yard dışına hızla kaçın."
+      ],
+      "transcript": "Sıçramalı Savage Slam on beş yard içine ağır hasar ve stun vurur; anında dışına kaçın.",
+      "captions": [
+        {
+          "startSec": 40.37,
+          "endSec": 46.92,
+          "text": "Sıçramalı Savage Slam on beş yard içine ağır hasar ve stun vurur; anında dışına kaçın."
+        }
+      ],
+      "arrows": [
+        {
+          "fromX": 50,
+          "fromY": 54,
+          "toX": 50,
+          "toY": 69,
+          "tone": "danger",
+          "dashed": true,
+          "label": "15yd Kaç!",
+          "startU": 0.25,
+          "endU": 0.9
+        }
+      ],
+      "keyframes": [
+        {
+          "u": 0,
+          "zones": [
+            {
+              "id": "sl",
               "kind": "circle",
               "x": 50,
               "y": 46,
               "r": 13.5,
               "tone": "danger",
-              "label": "15yd Savage Slam (Kaç!)",
-              "opacity": 0.78
+              "label": "15yd Savage Slam",
+              "startU": 0.15,
+              "endU": 0.9
             }
           ]
         }
       ]
     },
     {
-      "id": "raven-form",
-      "index": 4,
-      "title": "Dread Raven (Bleed Swap & Fear)",
-      "shortSubtitle": "Dire Laceration Swap · ~16sn Screech (Dispel / Tremor)",
-      "startSec": 46.27,
-      "endSec": 57.1,
-      "fightTimeStartSec": 80,
-      "fightTimeEndSec": 105,
+      "id": "raven",
+      "index": 7,
+      "title": "Dread Raven Form",
+      "shortSubtitle": "Dire Laceration swap · Screech korku sil",
+      "stepBannerTitle": "Dread Raven Form",
+      "startSec": 47.83,
+      "endSec": 56.21,
+      "fightTimeStartSec": 70,
+      "fightTimeEndSec": 84,
       "bullets": [
-        "Dire Laceration (30sn bleed + -%50 heal): Her vuruştan sonra tank swap!",
-        "~16. saniyede Screech (5 kişiye Magic Fear): Tremor Totem koy veya hemen Magic dispel at — üstünde Spirit varken korkuyla içine koşma."
+        "-%50 heal kanamasında hemen swap atın.",
+        "5x Screech korkusunu dispel/Tremor ile açın."
       ],
-      "transcript": "Dread Raven formunda Dire Laceration kanaması vuran tank hemen değişir ve on altıncı saniyedeki korkuyu Tremor Totem veya Magic dispelle bozarsınız.",
+      "transcript": "Kuzgun formunda Dire Laceration gelince hemen tank swap yapın; Screech korkularını Tremor ve dispelle temizleyin.",
       "captions": [
         {
-          "startSec": 46.27,
-          "endSec": 56.74,
-          "text": "Dread Raven formunda Dire Laceration kanaması vuran tank hemen değişir ve on altıncı saniyedeki korkuyu Tremor Totem veya Magic dispelle bozarsınız."
+          "startSec": 47.83,
+          "endSec": 55.3,
+          "text": "Kuzgun formunda Dire Laceration gelince hemen tank swap yapın; Screech korkularını Tremor ve dispelle temizleyin."
         }
       ],
-      "popups": [
+      "arrows": [
         {
-          "x": 50,
-          "y": 29,
-          "text": "Dire Laceration SWAP + Screech Dispel/Tremor!",
+          "fromX": 39,
+          "fromY": 44,
+          "toX": 50,
+          "toY": 36,
           "tone": "gold",
+          "label": "Laceration Swap!",
           "startU": 0.25,
-          "endU": 0.92
+          "endU": 0.9
         }
       ],
       "dispelBeams": [
         {
-          "fromActorId": "ot1",
-          "toActorId": "boss",
-          "tone": "gold",
-          "startU": 0.3,
-          "endU": 0.55,
-          "label": "Laceration Swap"
-        },
-        {
-          "fromActorId": "h3",
+          "fromActorId": "h2",
           "toActorId": "r4",
           "tone": "emerald",
-          "startU": 0.5,
-          "endU": 0.85,
-          "label": "Screech Dispel / Tremor"
+          "startU": 0.45,
+          "endU": 0.88,
+          "label": "Screech / Tremor"
         }
       ],
       "keyframes": [
         {
-          "u": 0.35,
+          "u": 0
+        }
+      ]
+    },
+    {
+      "id": "dreamfall",
+      "index": 8,
+      "title": "%85 Dreamfall",
+      "shortSubtitle": "Kalıcı ~110/2sn x 20 kişi",
+      "stepBannerTitle": "%85 Dreamfall",
+      "startSec": 56.21,
+      "endSec": 65.02,
+      "fightTimeStartSec": 90,
+      "fightTimeEndSec": 102,
+      "bullets": [
+        "Nature Resistance Totem/Aspect açık kalsın.",
+        "Healer mana döngüsü başlar."
+      ],
+      "transcript": "Yüzde seksen beşte Dreamfall tüm raide savaş sonuna kadar doğa hasarı vurmaya başlar; direnç auralarını açık tutun.",
+      "captions": [
+        {
+          "startSec": 56.21,
+          "endSec": 64.1,
+          "text": "Yüzde seksen beşte Dreamfall tüm raide savaş sonuna kadar doğa hasarı vurmaya başlar; direnç auralarını açık tutun."
+        }
+      ],
+      "healthBars": [
+        {
+          "title": "Wild King (%85 Dreamfall)",
+          "startPct": 87,
+          "endPct": 82,
+          "thresholdPct": 85,
+          "thresholdLabel": "%85: DoT",
+          "tone": "emerald",
+          "startU": 0.05,
+          "endU": 0.9
+        }
+      ],
+      "keyframes": [
+        {
+          "u": 0
+        }
+      ]
+    },
+    {
+      "id": "spirits",
+      "index": 9,
+      "title": "%65 Wild Spirits",
+      "shortSubtitle": "Her 8sn ~14k · Boss içinden kite’la!",
+      "stepBannerTitle": "%65 Wild Spirits",
+      "startSec": 65.02,
+      "endSec": 74.93,
+      "fightTimeStartSec": 110,
+      "fightTimeEndSec": 128,
+      "bullets": [
+        "Hedef yürüyerek ruhu boss içinden geçirir (cleave!).",
+        "Değerse 10yd ~3.400 patlar; durmadan yürüyün."
+      ],
+      "transcript": "Yüzde altmış beşte her sekiz saniyede bir ruh hedefe kitlenir. Değmeden yürüyüp bossun içinden geçirin ki cleave ile erisin.",
+      "captions": [
+        {
+          "startSec": 65.02,
+          "endSec": 74.02,
+          "text": "Yüzde altmış beşte her sekiz saniyede bir ruh hedefe kitlenir. Değmeden yürüyüp bossun içinden geçirin ki cleave ile erisin."
+        }
+      ],
+      "healthBars": [
+        {
+          "title": "Wild King (%65 Spirits)",
+          "startPct": 68,
+          "endPct": 62,
+          "thresholdPct": 65,
+          "thresholdLabel": "%65: Spirit",
+          "tone": "gold",
+          "startU": 0.05,
+          "endU": 0.9
+        }
+      ],
+      "arrows": [
+        {
+          "fromX": 69,
+          "fromY": 61,
+          "toX": 46,
+          "toY": 49,
+          "tone": "emerald",
+          "dashed": true,
+          "label": "Boss İçinden Kite!",
+          "startU": 0.2,
+          "endU": 0.92
+        }
+      ],
+      "keyframes": [
+        {
+          "u": 0,
           "actors": {
-            "mt1": {
-              "x": 39,
-              "y": 44,
-              "glowing": "crimson"
-            },
-            "ot1": {
-              "x": 50,
-              "y": 36,
+            "sp": {
+              "visible": true,
+              "opacity": 1,
               "glowing": "gold"
             }
           }
@@ -1594,118 +1801,128 @@ export const HYJAL_WILD_KING_NARRATED_GUIDE: NarratedGuideConfig = {
       ]
     },
     {
-      "id": "hp-phases",
-      "index": 5,
-      "title": "%85 Dreamfall · %65 Spirits · %44 Wild Form",
-      "shortSubtitle": "Ruhu Boss İçinden Kitelayarak Geç · Havuzdan Çık!",
-      "startSec": 57.1,
-      "endSec": 79.94,
-      "fightTimeStartSec": 110,
+      "id": "wildform",
+      "index": 10,
+      "title": "%44 Wild Form",
+      "shortSubtitle": "15sn dönüşüm · Assimilation havuzları",
+      "stepBannerTitle": "%44 Wild Form",
+      "startSec": 74.93,
+      "endSec": 85.37,
+      "fightTimeStartSec": 140,
       "fightTimeEndSec": 165,
       "bullets": [
-        "%85 Dreamfall: Savaş sonuna kadar 2sn’de bir tüm 20 kişiye ~110 Nature vurur (Nature Resistance yardımcı olur).",
-        "%65 Wild Spirits (her 8sn · 14.000 HP): Kime kitlenirse bossu teğet geçip yürümeye devam eder (melee cleave + ranged burn; değerse 10yd ~3.400 patlar!).",
-        "%44 Wild Form (15sn cast → Kill): Chain Lightning (13sn), Malignancy/Laceration (20sn), Screech, Spiritler ve 10sn’de bir Assimilation havuzları (~1.700 + bossu iyileştirir) — havuzdan anında çık!"
+        "Tüm form mekanikleri birleşir!",
+        "Assimilation havuzlarından (~1.700 + boss heal) hemen çekin."
       ],
-      "transcript": "Yüzde seksen beşte Dreamfall tüm raide sürekli doğa hasarı başlatır; yüzde altmış beşte ise her sekiz saniyede bir doğan Wild Spiritler hedeflerine kilitlenir. Hedeflenen oyuncu ruhu melee cleave’i için bossun içinden geçirip yürümeye devam eder; yüzde kırk dörtte Wild Form açılınca tüm mekaniklerle birlikte yeşil Assimilation havuzlarından çıkarak finali alırsınız.",
+      "transcript": "Yüzde kırk dörtte tüm biçim yetenekleri birleşir. Assimilation havuzları bossu iyileştirir; anında dışına çekin ve savaşı bitirin.",
       "captions": [
         {
-          "startSec": 57.1,
-          "endSec": 67.44,
-          "text": "Yüzde seksen beşte Dreamfall tüm raide sürekli doğa hasarı başlatır; yüzde altmış beşte ise her sekiz saniyede bir doğan Wild Spiritler hedeflerine kilitlenir."
-        },
+          "startSec": 74.93,
+          "endSec": 84.46,
+          "text": "Yüzde kırk dörtte tüm biçim yetenekleri birleşir. Assimilation havuzları bossu iyileştirir; anında dışına çekin ve savaşı bitirin."
+        }
+      ],
+      "healthBars": [
         {
-          "startSec": 67.44,
-          "endSec": 79.94,
-          "text": "Hedeflenen oyuncu ruhu melee cleave’i için bossun içinden geçirip yürümeye devam eder; yüzde kırk dörtte Wild Form açılınca tüm mekaniklerle birlikte yeşil Assimilation havuzlarından çıkarak finali alırsınız."
+          "title": "Wild King (%44 Final!)",
+          "startPct": 46,
+          "endPct": 40,
+          "thresholdPct": 44,
+          "thresholdLabel": "%44: Wild Form",
+          "tone": "danger",
+          "startU": 0.05,
+          "endU": 0.9
         }
       ],
       "castBar": {
-        "spellName": "%44 Wild Form (15sn Cast)",
+        "spellName": "Wild Form (15sn)",
         "durationSec": 15,
-        "startU": 0.45,
-        "endU": 0.85,
+        "startU": 0.15,
+        "endU": 0.72,
         "tone": "danger"
       },
-      "popups": [
-        {
-          "x": 64,
-          "y": 40,
-          "text": "%65 Spirit → Boss İçinden Kite (Cleave)!",
-          "tone": "emerald",
-          "startU": 0.1,
-          "endU": 0.52
-        },
-        {
-          "x": 48,
-          "y": 32,
-          "text": "%44 Assimilation Havuzundan Çek!",
-          "tone": "danger",
-          "startU": 0.55,
-          "endU": 0.96
-        }
-      ],
       "keyframes": [
         {
-          "u": 0.25,
+          "u": 0,
           "actors": {
-            "spirit1": {
-              "visible": true,
-              "x": 56,
-              "y": 50,
-              "opacity": 1,
-              "glowing": "gold"
-            },
-            "r7": {
-              "x": 42,
-              "y": 55,
-              "glowing": "emerald"
-            }
-          },
-          "zones": [
-            {
-              "id": "dream",
-              "kind": "ring",
-              "x": 50,
-              "y": 52,
-              "r": 22,
-              "tone": "emerald",
-              "label": "%85 Dreamfall · %65 Spirit Cleave-Kite",
-              "dashed": true,
-              "opacity": 0.7
-            }
-          ]
-        },
-        {
-          "u": 0.75,
-          "actors": {
-            "boss": {
-              "x": 61,
-              "y": 46,
-              "scale": 1.12,
-              "glowing": "crimson"
-            },
-            "mt1": {
-              "x": 65,
-              "y": 37
-            },
-            "spirit1": {
+            "sp": {
               "visible": false,
               "opacity": 0
+            },
+            "boss": {
+              "x": 60,
+              "y": 46
             }
           },
           "zones": [
             {
-              "id": "assim",
+              "id": "as",
               "kind": "circle",
               "x": 48,
               "y": 48,
               "r": 7.5,
               "tone": "danger",
-              "label": "Assimilation Havuzu (Çık!)",
-              "opacity": 0.82
+              "label": "Assimilation (Çık!)",
+              "startU": 0.25,
+              "endU": 0.95
             }
           ]
+        }
+      ]
+    },
+    {
+      "id": "summary",
+      "index": 11,
+      "title": "Savaş Özeti",
+      "shortSubtitle": "Grounding · Formlar · Spirit kite · %44",
+      "stepBannerTitle": "Savaş Özeti",
+      "startSec": 85.37,
+      "endSec": 94.2,
+      "fightTimeStartSec": 165,
+      "fightTimeEndSec": 165,
+      "bullets": [
+        "Tank grubunda Grounding Totem döndür.",
+        "Spider=10yd+Koza · Lizard=Yayıl+Slam kaç · Raven=Swap+Fear.",
+        "%65 Spirit boss içinden kite; %44 Assimilation havuzundan çık!"
+      ],
+      "transcript": "Özetle: Grounding döndürün, her forma uygun dizilin, ruhları boss içinden kite’layın ve kırk dörtte havuzlardan uzak durarak zaferi alın.",
+      "captions": [
+        {
+          "startSec": 85.37,
+          "endSec": 94.2,
+          "text": "Özetle: Grounding döndürün, her forma uygun dizilin, ruhları boss içinden kite’layın ve kırk dörtte havuzlardan uzak durarak zaferi alın."
+        }
+      ],
+      "summaryItems": [
+        {
+          "text": "Tank grubunda Grounding Totem döndür (~6.4k Wrath)",
+          "revealU": 0.06
+        },
+        {
+          "text": "Spider: 10yd stack + Sapper koza kır",
+          "revealU": 0.26
+        },
+        {
+          "text": "Lizard: 22yd/5yd yayıl + 15yd Slam kaç",
+          "revealU": 0.45
+        },
+        {
+          "text": "Raven: Dire Laceration swap + Screech/Tremor",
+          "revealU": 0.65
+        },
+        {
+          "text": "%65 Spirits boss içinden kite · %44 Assimilation havuzundan çık!",
+          "revealU": 0.84
+        }
+      ],
+      "keyframes": [
+        {
+          "u": 0,
+          "camera": {
+            "x": 50,
+            "y": 50,
+            "zoom": 1
+          }
         }
       ]
     }

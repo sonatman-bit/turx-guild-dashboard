@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900">
+  <defs>
+    <radialGradient id="arcBg" cx="50%" cy="50%" r="60%">
+      <stop offset="50%" stop-color="#141c2c" />
+      <stop offset="100%" stop-color="#070a12" />
+    </radialGradient>
+    <radialGradient id="chamberFloor" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#4e5c78" />
+      <stop offset="68%" stop-color="#374158" />
+      <stop offset="94%" stop-color="#283044" />
+      <stop offset="100%" stop-color="#1d2333" />
+    </radialGradient>
+  </defs>
+  <rect width="1600" height="900" fill="url(#arcBg)" />
+  <circle cx="800" cy="450" r="420" fill="#64748b" stroke="#1e293b" stroke-width="7" />
+  <circle cx="800" cy="450" r="402" fill="url(#chamberFloor)" />
+  <!-- Concentric raised light-stone central disc -->
+  <circle cx="800" cy="450" r="185" fill="#7c8aa3" opacity="0.58" stroke="#cbd5e1" stroke-width="4" />
+  <circle cx="800" cy="450" r="102" fill="#94a3b8" opacity="0.35" stroke="#93c5fd" stroke-width="2" stroke-dasharray="14 10" />
+  <!-- Stone chamber tile lines -->
+  <g stroke="#94a3b8" stroke-width="1.8" opacity="0.22">
+    <line x1="800" y1="48" x2="800" y2="852" />
+    <line x1="398" y1="450" x2="1202" y2="450" />
+    <line x1="515" y1="165" x2="1085" y2="735" />
+    <line x1="1085" y1="165" x2="515" y2="735" />
+  </g>
+</svg>

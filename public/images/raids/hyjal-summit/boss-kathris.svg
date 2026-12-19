@@ -37,9 +37,7 @@
     <rect x="-125" y="-34" width="250" height="62" rx="10" fill="#7c8284" stroke="#383e42" stroke-width="3.5" />
     <rect x="-105" y="-20" width="210" height="34" rx="5" fill="#999fa1" opacity="0.7" />
     <path d="M -88 -30 Q -40 -5 10 -28 Q 62 -6 95 -28" fill="none" stroke="#475c2c" stroke-width="11" opacity="0.75" />
-    <text x="0" y="-44" fill="#cbd5e1" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="700" text-anchor="middle" stroke="#0b1016" stroke-width="3.5" paint-order="stroke">
-      Kuzey Taş Kemer
-    </text>
+    
   </g>
 
   <!-- Smaller Mossy Stone Pillar NE (~1:45) -->
@@ -51,12 +49,12 @@
   <!-- Soul Rip Drop Zones Beyond the Stone Ring (30% Right, 20% Middle, 10% Left behind raid) -->
   <g font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" font-weight="700" text-anchor="middle">
     <circle cx="545" cy="210" r="34" fill="rgba(168, 85, 247, 0.14)" stroke="#c084fc" stroke-width="2" stroke-dasharray="6 4" />
-    <text x="545" y="214" fill="#e9d5ff">%10 Sol</text>
+    
 
     <circle cx="800" cy="205" r="34" fill="rgba(168, 85, 247, 0.14)" stroke="#c084fc" stroke-width="2" stroke-dasharray="6 4" />
-    <text x="800" y="209" fill="#e9d5ff">%20 Orta</text>
+    
 
     <circle cx="1055" cy="210" r="34" fill="rgba(168, 85, 247, 0.14)" stroke="#c084fc" stroke-width="2" stroke-dasharray="6 4" />
-    <text x="1055" y="214" fill="#e9d5ff">%30 Sağ</text>
+    
   </g>
 </svg>

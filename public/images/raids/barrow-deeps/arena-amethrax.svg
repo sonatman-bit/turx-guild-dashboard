@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900">
+  <defs>
+    <radialGradient id="crystalBg" cx="50%" cy="50%" r="60%">
+      <stop offset="50%" stop-color="#171229" />
+      <stop offset="100%" stop-color="#07050f" />
+    </radialGradient>
+    <radialGradient id="iceFloor" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ced8ea" />
+      <stop offset="68%" stop-color="#a8b7d4" />
+      <stop offset="94%" stop-color="#7d8fb3" />
+      <stop offset="100%" stop-color="#4e5e80" />
+    </radialGradient>
+  </defs>
+  <rect width="1600" height="900" fill="url(#crystalBg)" />
+  <circle cx="800" cy="450" r="420" fill="#3a3357" stroke="#1e1833" stroke-width="6" />
+  <circle cx="800" cy="450" r="404" fill="url(#iceFloor)" />
+  <circle cx="800" cy="450" r="320" fill="none" stroke="#8f72c7" stroke-width="2" stroke-dasharray="18 14" opacity="0.32" />
+  <!-- Huge glowing purple crystal clusters along north wall -->
+  <g stroke="#2e1065" stroke-width="3">
+    <polygon points="640,95 668,42 702,92 678,125" fill="#9333ea" />
+    <polygon points="710,70 742,26 772,74 745,105" fill="#a855f7" />
+    <polygon points="815,65 852,22 885,72 848,108" fill="#c084fc" />
+    <polygon points="905,92 940,48 972,96 935,130" fill="#7e22ce" />
+    <!-- Bottom-left crystal outcrop -->
+    <polygon points="480,695 515,645 552,690 525,738" fill="#9333ea" />
+    <polygon points="535,725 568,690 595,730 562,762" fill="#c084fc" />
+  </g>
+</svg>

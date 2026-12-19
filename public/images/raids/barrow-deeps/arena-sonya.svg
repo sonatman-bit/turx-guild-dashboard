@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900">
+  <defs>
+    <radialGradient id="sonyaBg" cx="50%" cy="50%" r="60%">
+      <stop offset="50%" stop-color="#14111c" />
+      <stop offset="100%" stop-color="#06050a" />
+    </radialGradient>
+    <radialGradient id="sanctumFloor" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#3c374b" />
+      <stop offset="72%" stop-color="#2c2838" />
+      <stop offset="100%" stop-color="#1e1b26" />
+    </radialGradient>
+  </defs>
+  <rect width="1600" height="900" fill="url(#sonyaBg)" />
+  <circle cx="800" cy="450" r="420" fill="#474159" stroke="#181421" stroke-width="7" />
+  <circle cx="800" cy="450" r="402" fill="url(#sanctumFloor)" />
+  <!-- Solid stone anchor wall along north edge (back-to-wall tanking) -->
+  <rect x="520" y="64" width="560" height="36" rx="8" fill="#645e73" stroke="#1d1a26" stroke-width="4" />
+  <!-- Clean subtle tile grid for Shadow Barrage trap reference -->
+  <g stroke="#7c7394" stroke-width="1.5" opacity="0.2">
+    <line x1="560" y1="100" x2="560" y2="800" />
+    <line x1="720" y1="100" x2="720" y2="800" />
+    <line x1="880" y1="100" x2="880" y2="800" />
+    <line x1="1040" y1="100" x2="1040" y2="800" />
+    <line x1="420" y1="250" x2="1180" y2="250" />
+    <line x1="400" y1="450" x2="1200" y2="450" />
+    <line x1="420" y1="650" x2="1180" y2="650" />
+  </g>
+  <!-- Two Guardian Effigy pedestals (NW & NE) -->
+  <g fill="#5b546e" stroke="#a855f7" stroke-width="3">
+    <circle cx="515" cy="245" r="24" />
+    <circle cx="1085" cy="245" r="24" />
+  </g>
+</svg>

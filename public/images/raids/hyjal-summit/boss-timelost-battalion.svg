@@ -29,9 +29,7 @@
     <rect x="344" y="390" width="66" height="32" rx="4" fill="#b3ae9e" />
     <rect x="344" y="510" width="66" height="32" rx="4" fill="#b3ae9e" />
   </g>
-  <text x="378" y="472" fill="#fde68a" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="800" text-anchor="middle" stroke="#0b1008" stroke-width="4" paint-order="stroke">
-    Batı Geçidi
-  </text>
+  
 
   <!-- Central Grassy Island with East-Center Stone Pedestal & Statue -->
   <ellipse cx="835" cy="465" rx="235" ry="155" fill="#3a4c26" stroke="#4c6134" stroke-width="3" />
@@ -49,9 +47,7 @@
     <circle cx="675" cy="95" r="88" fill="url(#pineTop)" />
     <circle cx="810" cy="108" r="82" fill="url(#pineTop)" />
     <circle cx="945" cy="120" r="74" fill="url(#pineTop)" />
-    <text x="645" y="185" fill="#fb923c" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="800" text-anchor="middle" stroke="#0b1008" stroke-width="3.5" paint-order="stroke">
-      Kuzey (Fel Fire Alanı)
-    </text>
+    
   </g>
 
   <!-- Outer Forest Perimeter -->

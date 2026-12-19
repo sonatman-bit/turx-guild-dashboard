@@ -88,9 +88,9 @@
 
   <!-- Subtle Clockwise Edge Landmarks -->
   <g font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="700" fill="#d9f99d" opacity="0.55" text-anchor="middle">
-    <text x="1035" y="138">1. Nokta (KD)</text>
-    <text x="1195" y="450">2. Nokta (D)</text>
-    <text x="955" y="795">3. Nokta (GD)</text>
-    <text x="415" y="615">4. Nokta (GB)</text>
+    
+    
+    
+    
   </g>
 </svg>

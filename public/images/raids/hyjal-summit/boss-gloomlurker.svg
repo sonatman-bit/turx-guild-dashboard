@@ -42,9 +42,7 @@
     <polygon points="650,122 795,95 835,162 695,172" fill="#463f30" opacity="0.78" />
     <polygon points="835,105 975,132 955,192 842,165" fill="#635943" opacity="0.68" />
     <path d="M 455 292 C 555 202 720 158 925 186" fill="none" stroke="#8b7d5e" stroke-width="3" stroke-dasharray="14 8" opacity="0.55" />
-    <text x="755" y="138" fill="#fde68a" font-family="ui-sans-serif, system-ui, sans-serif" font-size="18" font-weight="800" text-anchor="middle" stroke="#0b1008" stroke-width="4" paint-order="stroke">
-      DAĞ DUVARI (MT SIRTI · KNOCKBACK KORUMASI)
-    </text>
+    
   </g>
 
   <!-- Tree stumps & mossy boulders along WNW and NNE rim -->

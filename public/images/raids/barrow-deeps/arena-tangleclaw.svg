@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900">
+  <defs>
+    <radialGradient id="marshBg" cx="50%" cy="50%" r="60%">
+      <stop offset="50%" stop-color="#121e14" />
+      <stop offset="100%" stop-color="#060c07" />
+    </radialGradient>
+    <radialGradient id="stoneMoss" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#5d6e43" />
+      <stop offset="65%" stop-color="#485733" />
+      <stop offset="94%" stop-color="#354126" />
+      <stop offset="100%" stop-color="#2a341f" />
+    </radialGradient>
+  </defs>
+  <rect width="1600" height="900" fill="url(#marshBg)" />
+  <circle cx="800" cy="450" r="420" fill="#3a4032" stroke="#1f2419" stroke-width="6" />
+  <circle cx="800" cy="450" r="404" fill="url(#stoneMoss)" />
+  <!-- Subtle concentric stone tiles -->
+  <circle cx="800" cy="450" r="290" fill="none" stroke="#6f7f58" stroke-width="3" stroke-dasharray="32 10" opacity="0.45" />
+  <circle cx="800" cy="450" r="165" fill="none" stroke="#7c8a65" stroke-width="3" stroke-dasharray="22 8" opacity="0.45" />
+  <!-- Mossy rim stones -->
+  <g fill="#505b42" stroke="#2c3323" stroke-width="3">
+    <ellipse cx="455" cy="310" rx="42" ry="26" />
+    <ellipse cx="465" cy="605" rx="38" ry="24" />
+    <ellipse cx="1115" cy="610" rx="40" ry="28" />
+    <ellipse cx="785" cy="825" rx="48" ry="22" />
+  </g>
+  <!-- Large wooden/rope-wrapped well structure upper-right -->
+  <g transform="translate(1075 235)">
+    <circle cx="0" cy="0" r="56" fill="#5c4028" stroke="#2b1d11" stroke-width="4" />
+    <circle cx="0" cy="0" r="42" fill="#1e3c3c" stroke="#85603e" stroke-width="5" />
+    <circle cx="0" cy="0" r="26" fill="#124e56" opacity="0.85" />
+    <line x1="-54" y1="0" x2="54" y2="0" stroke="#a67c52" stroke-width="7" />
+  </g>
+</svg>

@@ -54,9 +54,7 @@
       <polygon points="-116,-116 0,-60 116,-116 60,0 116,116 0,60 -116,116 -60,0" />
       <circle r="68" />
     </g>
-    <text x="0" y="8" fill="#d9f99d" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="800" text-anchor="middle" opacity="0.75" stroke="#182010" stroke-width="3.5" paint-order="stroke">
-      Batı Platform (Sendariel Kite Halkası)
-    </text>
+    
   </g>
 
   <!-- NE & SE Hollow Octagonal Stone Pillars on East Rim (Starsong LOS Pillar at SE!) -->
@@ -69,8 +67,6 @@
     <circle r="40" fill="#3a372f" stroke="#221f1a" stroke-width="3" />
     <circle r="32" fill="#a8a393" stroke="#fbbf24" stroke-width="3" />
     <circle r="16" fill="#23201b" />
-    <text x="0" y="58" fill="#fde68a" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="800" text-anchor="middle" stroke="#060b12" stroke-width="4" paint-order="stroke">
-      GD Sütunu (Starsurge LOS)
-    </text>
+    
   </g>
 </svg>

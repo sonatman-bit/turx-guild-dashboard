@@ -23,9 +23,7 @@
     <circle r="138" fill="#828277" stroke="#3f4237" stroke-width="4" opacity="0.88" />
     <circle r="112" fill="none" stroke="#535748" stroke-width="3" />
     <polygon points="0,-96 24,-24 96,0 24,24 0,96 -24,24 -96,0 -24,-24" fill="none" stroke="#484b3e" stroke-width="2.5" opacity="0.65" />
-    <text x="0" y="5" fill="#7dd3fc" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="800" text-anchor="middle" opacity="0.85" stroke="#181c14" stroke-width="3.5" paint-order="stroke">
-      GD Madalyon (1–2 Uzak Ranged Bait)
-    </text>
+    
   </g>
 
   <!-- NW Cluster of Giant Gnarled Brown Tree Trunks & Thick Roots framing Stationary Nythus -->
@@ -47,7 +45,5 @@
   </g>
 
   <!-- Subtle Hitbox Guide Labels -->
-  <text x="800" y="102" fill="#cbd5e1" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="700" text-anchor="middle" opacity="0.55">
-    Kuzey
-  </text>
+  
 </svg>

@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900">
+  <defs>
+    <radialGradient id="spiderBg" cx="50%" cy="50%" r="60%">
+      <stop offset="50%" stop-color="#191614" />
+      <stop offset="100%" stop-color="#090707" />
+    </radialGradient>
+    <radialGradient id="marshSand" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#6e654b" />
+      <stop offset="68%" stop-color="#534d39" />
+      <stop offset="94%" stop-color="#3b3629" />
+      <stop offset="100%" stop-color="#2c281e" />
+    </radialGradient>
+  </defs>
+  <rect width="1600" height="900" fill="url(#spiderBg)" />
+  <circle cx="800" cy="450" r="420" fill="#2d2922" stroke="#181511" stroke-width="6" />
+  <circle cx="800" cy="450" r="404" fill="url(#marshSand)" />
+  <!-- Subtle cobwebs around perimeter -->
+  <g stroke="#e2e8f0" stroke-width="1.6" fill="none" opacity="0.24">
+    <path d="M 480 205 L 545 255 M 510 185 L 550 250 M 465 240 L 540 265 M 482 218 Q 515 225 520 255" />
+    <path d="M 1110 215 L 1045 265 M 1085 190 L 1042 260 M 1125 248 L 1052 272 M 1105 226 Q 1075 235 1068 265" />
+    <path d="M 485 695 L 550 645 M 518 715 L 556 648 M 470 660 L 546 635" />
+    <path d="M 1115 685 L 1050 635 M 1088 708 L 1048 640 M 1130 652 L 1056 628" />
+  </g>
+  <circle cx="800" cy="450" r="185" fill="#464030" opacity="0.35" />
+</svg>

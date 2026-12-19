@@ -15,6 +15,10 @@ export type NarratedBossVariant =
   | 'elder-druid'
   | 'dragon'
   | 'wild-king'
+  | 'yeti'
+  | 'spider'
+  | 'crystal-golem'
+  | 'water-well'
   | 'default'
 
 export interface NarratedActorState {
@@ -169,6 +173,7 @@ export interface NarratedGuideConfig {
   totalDurationSec: number
   externalWowfUrl?: string
   tokenScale?: number
+  initialStepIndex?: number
   baseActors: NarratedActorState[]
   steps: NarratedStep[]
 }

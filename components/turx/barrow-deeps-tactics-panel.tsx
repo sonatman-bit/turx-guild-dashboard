@@ -19,6 +19,7 @@ import {
   Maximize2,
   Package,
   Pencil,
+  PlayCircle,
   Plus,
   RotateCcw,
   Save,
@@ -43,6 +44,7 @@ import {
 } from '@/lib/barrow-deeps-guide'
 import { authHeaders } from '@/lib/client-session'
 import { CLASS_COLORS } from '@/lib/guild-data'
+import { getNarratedGuide } from '@/lib/narrated-guides'
 import type { RaidEvent, RaidRoleType, RaidSubRoster } from '@/lib/raid-loot-system'
 import type {
   StoredBossAbilityOverride,
@@ -52,6 +54,7 @@ import type {
 } from '@/lib/turx-store'
 import { useRaidSystem } from '@/lib/use-raid-system'
 import { cn } from '@/lib/utils'
+import { NarratedTacticsPlayer } from './narrated-tactics-player'
 import { useToast } from './toast'
 import { Badge, Modal, inputClass } from './ui'
 
@@ -806,6 +809,15 @@ export function BarrowDeepsTacticsPanel() {
     [selectedBossId],
   )
 
+  const narratedGuide = useMemo(() => getNarratedGuide(boss.id), [boss.id])
+  const [arenaViewMode, setArenaViewMode] = useState<'narrated' | 'board'>(() =>
+    getNarratedGuide(BARROW_BOSS_GUIDES[0].id) ? 'narrated' : 'board',
+  )
+
+  useEffect(() => {
+    setArenaViewMode(narratedGuide ? 'narrated' : 'board')
+  }, [boss.id, narratedGuide])
+
   const placedPlayers = useMemo(
     () => placeRosterOnBoss(boss.slots, activePlayers),
     [boss.slots, activePlayers],
@@ -1395,7 +1407,11 @@ export function BarrowDeepsTacticsPanel() {
                         <span className="shrink-0 font-mono text-[10px] opacity-70">#{b.order}</span>
                         <span className="truncate">{b.name}</span>
                       </span>
-                      {!isPublished && <span className="shrink-0 text-[9px] opacity-75">Yakında</span>}
+                      {getNarratedGuide(b.id) ? (
+                        <PlayCircle className="size-3.5 shrink-0 text-gold" />
+                      ) : !isPublished ? (
+                        <span className="shrink-0 text-[9px] opacity-75">Yakında</span>
+                      ) : null}
                     </button>
                   )
                 })}
@@ -1434,7 +1450,9 @@ export function BarrowDeepsTacticsPanel() {
                         <span className="shrink-0 font-mono text-[10px] opacity-70">#{b.order}</span>
                         <span className="truncate">{b.name}</span>
                       </span>
-                      {isPublished ? (
+                      {getNarratedGuide(b.id) ? (
+                        <PlayCircle className="size-3.5 shrink-0 text-gold" />
+                      ) : isPublished ? (
                         <span className="shrink-0 rounded bg-amber-500/20 px-1 py-0.5 font-mono text-[8px] font-bold text-amber-300">
                           KAPI
                         </span>
@@ -1756,47 +1774,88 @@ export function BarrowDeepsTacticsPanel() {
                   <Crosshair className="size-4" />
                   Taktik Arena Görseli & {activeRoster?.rosterName || 'Kırmızı Takım'} Dizilimi
                 </h5>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {saveState === 'saving' && (
-                    <Badge className="border-neon/40 bg-neon/10 text-[10px] text-neon">
-                      <Save className="size-3 animate-pulse" />
-                      Kaydediliyor...
-                    </Badge>
+                <div className="flex flex-wrap items-center gap-2">
+                  {(!narratedGuide || arenaViewMode === 'board') && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {saveState === 'saving' && (
+                        <Badge className="border-neon/40 bg-neon/10 text-[10px] text-neon">
+                          <Save className="size-3 animate-pulse" />
+                          Kaydediliyor...
+                        </Badge>
+                      )}
+                      {saveState === 'saved' && (
+                        <Badge className="border-emerald-500/50 bg-emerald-500/15 text-[10px] text-emerald-300">
+                          <Check className="size-3" />
+                          Kaydedildi
+                        </Badge>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setShowOverlays((v) => !v)}
+                        className="rounded-lg border border-border bg-[#071422] px-2.5 py-1 text-[11px] text-silver transition hover:border-neon/40 hover:text-neon"
+                      >
+                        {showOverlays ? 'Ok/Alan Gizle' : 'Ok/Alan Göster'}
+                      </button>
+                      {hasCustomPositions && allowDrag && (
+                        <button
+                          type="button"
+                          onClick={handleResetPositions}
+                          className="inline-flex items-center gap-1 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-1 text-[11px] text-amber-300 transition hover:bg-amber-500/20"
+                        >
+                          <RotateCcw className="size-3" />
+                          Sıfırla
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setFullscreenOpen(true)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-gold/40 bg-gold/10 px-2.5 py-1 text-[11px] font-semibold text-gold transition hover:bg-gold/20"
+                      >
+                        <Maximize2 className="size-3" />
+                        Tam Ekran
+                      </button>
+                    </div>
                   )}
-                  {saveState === 'saved' && (
-                    <Badge className="border-emerald-500/50 bg-emerald-500/15 text-[10px] text-emerald-300">
-                      <Check className="size-3" />
-                      Kaydedildi
-                    </Badge>
+                  {narratedGuide && (
+                    <div className="grid shrink-0 grid-cols-2 gap-1 rounded-lg border border-border/80 bg-[#050d17] p-0.5 sm:w-[368px]">
+                      <button
+                        type="button"
+                        onClick={() => setArenaViewMode('narrated')}
+                        className={cn(
+                          'inline-flex w-full items-center justify-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap transition',
+                          arenaViewMode === 'narrated'
+                            ? 'bg-gold/15 text-gold ring-1 ring-gold/50'
+                            : 'text-muted-foreground hover:text-foreground',
+                        )}
+                      >
+                        <PlayCircle className="size-3.5 shrink-0" />
+                        2D Sesli Anlatım
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setArenaViewMode('board')}
+                        className={cn(
+                          'inline-flex w-full items-center justify-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap transition',
+                          arenaViewMode === 'board'
+                            ? 'bg-neon/15 text-neon ring-1 ring-neon/50'
+                            : 'text-muted-foreground hover:text-foreground',
+                        )}
+                      >
+                        Sürükle-Bırak Pano
+                      </button>
+                    </div>
                   )}
-                  <button
-                    type="button"
-                    onClick={() => setShowOverlays((v) => !v)}
-                    className="rounded-lg border border-border bg-[#071422] px-2.5 py-1 text-[11px] text-silver transition hover:border-neon/40 hover:text-neon"
-                  >
-                    {showOverlays ? 'Ok/Alan Gizle' : 'Ok/Alan Göster'}
-                  </button>
-                  {hasCustomPositions && allowDrag && (
-                    <button
-                      type="button"
-                      onClick={handleResetPositions}
-                      className="inline-flex items-center gap-1 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-1 text-[11px] text-amber-300 transition hover:bg-amber-500/20"
-                    >
-                      <RotateCcw className="size-3" />
-                      Sıfırla
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setFullscreenOpen(true)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-gold/40 bg-gold/10 px-2.5 py-1 text-[11px] font-semibold text-gold transition hover:bg-gold/20"
-                  >
-                    <Maximize2 className="size-3" />
-                    Tam Ekran
-                  </button>
                 </div>
               </div>
 
+              {narratedGuide && arenaViewMode === 'narrated' ? (
+                <NarratedTacticsPlayer
+                  guide={narratedGuide}
+                  rosterCount={activePlayers.length}
+                  rosterLabel={activeRoster?.rosterName}
+                />
+              ) : (
+                <>
               {/* GM / Officer Quick Raid Marker Palette */}
               {allowDrag && (
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/80 bg-[#071422] px-3 py-2">
@@ -1898,6 +1957,8 @@ export function BarrowDeepsTacticsPanel() {
                     Seçimi Kaldır
                   </button>
                 </div>
+              )}
+                </>
               )}
             </div>
 

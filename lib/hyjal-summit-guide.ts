@@ -31,7 +31,7 @@ export const HYJAL_BOSS_GUIDES: RaidBossGuide[] = [
     summary:
       'Rootspire platformundaki ilk karşılaşma sabit ~60 saniyelik bir döngüyle ilerler; faz geçişi veya enrage yoktur. Ana Tank Bandalar’ı platformun doğu kenarına çeker ve yüzünü dışa çevirir. Melee, Healer ve Off-Tank bossun arkasında sıkı toplanırken Ranged DPS batı tarafında birbirinden en az 10 yard ayrık dizilerek neredeyse hiç hareket etmeden hasar çıkarır.',
     mapPin: { x: 16, y: 80 },
-    arenaImage: '/images/raids/hyjal-summit/boss-bandalar.svg?v=2',
+    arenaImage: '/images/raids/hyjal-summit/boss-bandalar.svg?v=3',
     arenaLegend: 'Wild Slash (0:14 · 15yd Doğu) · Force of Nature (0:20 · 7 Treant) · Roots (0:49 · 5 Kök) → Heaven’s Wrath (0:52 · 3 Bomba 10yd)',
     fightLoop: {
       title: 'Sabit 60 Saniyelik Savaş Döngüsü (1 → 2 → 3 → 4)',
@@ -257,7 +257,7 @@ export const HYJAL_BOSS_GUIDES: RaidBossGuide[] = [
     abilitiesIntro:
       'Ancient of Decay’in 4 temel yeteneği ve referans videodaki birebir zamanlamaları aşağıdadır:',
     mapPin: { x: 24, y: 65 },
-    arenaImage: '/images/raids/hyjal-summit/boss-ancient-of-decay.svg?v=2',
+    arenaImage: '/images/raids/hyjal-summit/boss-ancient-of-decay.svg?v=3',
     arenaLegend: 'Kenarda Tankla (Asla Ortaya Çekme) · Rotting Breath Swap · Mycosis Arkada Manuel Dispel · Putrefaction Saat Yönü',
     abilities: [
       {
@@ -427,7 +427,7 @@ export const HYJAL_BOSS_GUIDES: RaidBossGuide[] = [
     abilitiesIntro:
       'Time-Lost Battalion konseyinin 3 bossu, çağırılan birlikler ve 2 turlu mekanikleri:',
     mapPin: { x: 34, y: 76 },
-    arenaImage: '/images/raids/hyjal-summit/boss-timelost-battalion.svg?v=2',
+    arenaImage: '/images/raids/hyjal-summit/boss-timelost-battalion.svg?v=3',
     arenaLegend: 'Batı Boşluğunda Tankla · Chaos Brand Kuzeye Koş · Boulder Yüzüne Dikkat · Arcane Bloom Dispel + Aegis 60k Burn',
     abilities: [
       {
@@ -597,7 +597,7 @@ export const HYJAL_BOSS_GUIDES: RaidBossGuide[] = [
     abilitiesIntro:
       'Sylvestris & Stormwraith’in 3 HP fazındaki birebir mekanikleri:',
     mapPin: { x: 42, y: 60 },
-    arenaImage: '/images/raids/hyjal-summit/boss-sylvestris.svg?v=2',
+    arenaImage: '/images/raids/hyjal-summit/boss-sylvestris.svg?v=3',
     arenaLegend: '%100–80 Sylvestris (Ranged 25yd/10yd Spread) · %80–60 Stormwraith (Ruination Decurse!) · %60–0 Binek 2 Tank Threat',
     abilities: [
       {
@@ -761,7 +761,7 @@ export const HYJAL_BOSS_GUIDES: RaidBossGuide[] = [
     abilitiesIntro:
       'Old Gloomlurker’ın 5 temel mekaniği ve 44 saniyelik Horror zamanlamaları:',
     mapPin: { x: 18, y: 36 },
-    arenaImage: '/images/raids/hyjal-summit/boss-gloomlurker.svg?v=2',
+    arenaImage: '/images/raids/hyjal-summit/boss-gloomlurker.svg?v=3',
     arenaLegend: 'MT Sırtı KB Dağ Yamacına · Raid Arka Kare Stack · OT Foglurker + Horror İşaret (30yd Dışında Kes)',
     abilities: [
       {
@@ -1096,7 +1096,7 @@ export const HYJAL_BOSS_GUIDES: RaidBossGuide[] = [
     abilitiesIntro:
       'Kathris the Haunted’ın %40’tan %0’a birebir oyun içi mekanikleri:',
     mapPin: { x: 42, y: 35 },
-    arenaImage: '/images/raids/hyjal-summit/boss-kathris.svg?v=2',
+    arenaImage: '/images/raids/hyjal-summit/boss-kathris.svg?v=3',
     arenaLegend: '1 Tank Ortada · Shriek 2 Kick Ekibi · Tortured Mind Decurse · Tether: %30 Sağ · %20 Orta · %10 Sol (Holy Wrath Stun!)',
     abilities: [
       {
@@ -1269,7 +1269,7 @@ export const HYJAL_BOSS_GUIDES: RaidBossGuide[] = [
     abilitiesIntro:
       'Anara Chillwind’in Lunar, Umbral ve tekrarlayan Singularity mekanikleri:',
     mapPin: { x: 62, y: 76 },
-    arenaImage: '/images/raids/hyjal-summit/boss-anara.svg?v=2',
+    arenaImage: '/images/raids/hyjal-summit/boss-anara.svg?v=3',
     arenaLegend: 'Lunar: Mark Kenarda Yakın ama Ayrık · ~1:03 Ortada Umbral Taraf · Umbral: Mark Düz Çizgi (Black Hole) · ~2:20 Singularity Tekrar',
     abilities: [
       {
@@ -1432,7 +1432,7 @@ export const HYJAL_BOSS_GUIDES: RaidBossGuide[] = [
     abilitiesIntro:
       'Faz 1 Add Yönetimi + Ala’ro İyileştirme ve Faz 2 Elder Minderel Yetenekleri:',
     mapPin: { x: 75, y: 82 },
-    arenaImage: '/images/raids/hyjal-summit/boss-minderel.svg?v=2',
+    arenaImage: '/images/raids/hyjal-summit/boss-minderel.svg?v=3',
     arenaLegend: 'Faz 1: Sylandris → Aelandra (%50 Swap) & Ala’ro %100 Heal · KB/KD Adalarda Talons · Faz 2: Crystallize Fire Burn & Enfeeble Decurse',
     abilities: [
       {
@@ -1605,7 +1605,7 @@ export const HYJAL_BOSS_GUIDES: RaidBossGuide[] = [
     abilitiesIntro:
       'Tracker Stillwind’in 46 saniyelik Fire & Frost rotasyonu:',
     mapPin: { x: 84, y: 64 },
-    arenaImage: '/images/raids/hyjal-summit/boss-stillwind.svg?v=2',
+    arenaImage: '/images/raids/hyjal-summit/boss-stillwind.svg?v=3',
     arenaLegend: '46sn Fire ↔ Frost Döngüsü (~4:30 Enrage) · Multi-Shot Yan Adım · Howling Wind = Rüzgara Yürü & Frost Yama Tut!',
     abilities: [
       {
@@ -1768,7 +1768,7 @@ export const HYJAL_BOSS_GUIDES: RaidBossGuide[] = [
     abilitiesIntro:
       '4 Druid’in iki platforma ayrılmış birebir mekanikleri:',
     mapPin: { x: 63, y: 38 },
-    arenaImage: '/images/raids/hyjal-summit/boss-council-of-thorns.svg?v=2',
+    arenaImage: '/images/raids/hyjal-summit/boss-council-of-thorns.svg?v=3',
     arenaLegend: 'Batı: Sendariel + Treant Frost Kite (Öldürme!) · Doğu (60yd): Mave Tranquility KICK! · Baelin Bear CD · Starsong GD Sütun LOS',
     abilities: [
       {
@@ -1936,7 +1936,7 @@ export const HYJAL_BOSS_GUIDES: RaidBossGuide[] = [
     abilitiesIntro:
       'Nythus the Dreambound’un ~1:26 Dreamless Waking bitirişli 5 mekaniği:',
     mapPin: { x: 73, y: 24 },
-    arenaImage: '/images/raids/hyjal-summit/boss-nythus.svg?v=2',
+    arenaImage: '/images/raids/hyjal-summit/boss-nythus.svg?v=3',
     arenaLegend: 'Nythus KB Sabit · Tanklar Güney · Raid Doğu Tek Stack (Brambles Cleave) · 1–2 Ranged GD >=13yd Yem · ~1:26 2x Hasar → %10 Zafer',
     abilities: [
       {
@@ -2103,7 +2103,7 @@ export const HYJAL_BOSS_GUIDES: RaidBossGuide[] = [
     abilitiesIntro:
       'The Wild King’in Form Araları, 3 Rastgele Biçimi ve %85 / %65 / %44 Eşik Mekanikleri:',
     mapPin: { x: 82, y: 18 },
-    arenaImage: '/images/raids/hyjal-summit/boss-wild-king.svg?v=2',
+    arenaImage: '/images/raids/hyjal-summit/boss-wild-king.svg?v=3',
     arenaLegend: 'Merkezde Tankla · Grounding Totem! · Spider (10yd+Koza) · Lizard (22yd/5yd Spread) · Raven (Laceration Swap+Fear) · %65 Spirit Boss Üstünde Kite · %44 Wild Form',
     abilities: [
       {

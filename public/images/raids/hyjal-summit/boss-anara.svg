@@ -32,9 +32,7 @@
   <!-- Raised Circular Stone Ring Dead Center (Singularity / Cascade Anchor) -->
   <circle cx="800" cy="450" r="102" fill="#3b495c" stroke="#93c5fd" stroke-width="3.5" opacity="0.65" />
   <circle cx="800" cy="450" r="76" fill="#2b3748" stroke="#64748b" stroke-width="3" />
-  <text x="800" y="454" fill="#e0f2fe" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="700" text-anchor="middle" opacity="0.6">
-    Merkez Taş Halka
-  </text>
+  
 
   <!-- Opposing North (~12:00) & South (~6:00) Stone Archways -->
   <g transform="translate(800 84)">

@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900">
+  <defs>
+    <radialGradient id="onyBg" cx="50%" cy="50%" r="60%">
+      <stop offset="48%" stop-color="#22120b" />
+      <stop offset="100%" stop-color="#0b0503" />
+    </radialGradient>
+    <radialGradient id="cavernFloor" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#5a3b2c" />
+      <stop offset="68%" stop-color="#40291f" />
+      <stop offset="94%" stop-color="#2e1d16" />
+      <stop offset="100%" stop-color="#20130f" />
+    </radialGradient>
+  </defs>
+  <rect width="1600" height="900" fill="url(#onyBg)" />
+  <!-- Main circular volcanic chamber -->
+  <ellipse cx="800" cy="450" rx="560" ry="395" fill="#2d1c14" stroke="#160c08" stroke-width="8" />
+  <ellipse cx="800" cy="450" rx="538" ry="374" fill="url(#cavernFloor)" />
+  <!-- Southern entrance corridor (Lair Guards spawn) -->
+  <rect x="690" y="795" width="220" height="105" fill="#3a251c" stroke="#160c08" stroke-width="6" />
+  <!-- West & East Whelp Egg Side Caves -->
+  <ellipse cx="220" cy="465" rx="95" ry="125" fill="#180d09" stroke="#3d2419" stroke-width="5" />
+  <ellipse cx="1380" cy="465" rx="95" ry="125" fill="#180d09" stroke="#3d2419" stroke-width="5" />
+  <!-- Pale egg clusters inside caves -->
+  <g fill="#d6c8b0" opacity="0.65">
+    <circle cx="205" cy="435" r="9" /><circle cx="225" cy="448" r="8" /><circle cx="200" cy="468" r="9" /><circle cx="222" cy="488" r="8" />
+    <circle cx="1395" cy="435" r="9" /><circle cx="1375" cy="448" r="8" /><circle cx="1400" cy="468" r="9" /><circle cx="1378" cy="488" r="8" />
+  </g>
+  <!-- North curved MT tanking wall accent -->
+  <path d="M 605 110 Q 800 58 995 110" fill="none" stroke="#855a44" stroke-width="10" stroke-linecap="round" opacity="0.7" />
+  <!-- Subtle lava cracks across central chamber floor -->
+  <g fill="none" stroke="#f97316" stroke-width="3.2" stroke-linecap="round" opacity="0.45">
+    <path d="M 520 340 L 635 385 L 705 350 L 790 420 L 895 370 L 995 410" />
+    <path d="M 600 565 L 700 520 L 770 595 L 885 555 L 980 615" />
+    <path d="M 790 420 L 770 595" />
+  </g>
+</svg>

@@ -783,7 +783,8 @@ export function BankView() {
           <div className="flex flex-col gap-4">
             <p className="text-xs text-silver/90">
               TURX lonca kasasına malzeme ve altın bağışlayarak tüm raid ekibimizi sırtlayan en büyük destekçilerimize
-              yürekten teşekkür ederiz!
+              yürekten teşekkür ederiz!{' '}
+              <span className="text-muted-foreground">(Guild Master ve Officer karakterleri sıralamadan muaftır.)</span>
             </p>
 
             <div className="grid gap-4 md:grid-cols-3">

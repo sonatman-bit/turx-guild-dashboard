@@ -6,10 +6,54 @@ import { blobConfigured, loadGuildStore, mutateGuildStore, type StoredBankReques
 
 export const dynamic = 'force-dynamic'
 
+function isOfficerOrGmAccount(user: Awaited<ReturnType<typeof loadGuildStore>>['users'][number]) {
+  return (
+    isGuildMasterEmail(user.email) ||
+    user.role === 'Guild Master' ||
+    user.role === 'Görevli' ||
+    user.role === 'Officer'
+  )
+}
+
 function isOfficerOrGm(username: string, store: Awaited<ReturnType<typeof loadGuildStore>>) {
   const user = store.users.find((u) => u.username.toLowerCase() === username.toLowerCase())
   if (!user) return false
-  return isGuildMasterEmail(user.email) || user.role === 'Guild Master' || user.role === 'Görevli' || user.role === 'Officer'
+  return isOfficerOrGmAccount(user)
+}
+
+function collectStaffCharacterNames(store: Awaited<ReturnType<typeof loadGuildStore>>): string[] {
+  const names: string[] = []
+  for (const user of store.users) {
+    if (!isOfficerOrGmAccount(user)) continue
+    if (user.username) names.push(user.username)
+    const profile = user.profile as Record<string, unknown> | null | undefined
+    if (profile) {
+      for (const field of ['characterName', 'mainCharName', 'mainCharacter', 'ingameName']) {
+        const val = profile[field]
+        if (typeof val === 'string' && val.trim()) names.push(val.trim())
+      }
+    }
+    if (Array.isArray(user.characters)) {
+      for (const ch of user.characters) {
+        if (!ch || typeof ch !== 'object') continue
+        const rec = ch as Record<string, unknown>
+        const first = typeof rec.firstName === 'string' ? rec.firstName.trim() : ''
+        const last = typeof rec.lastName === 'string' ? rec.lastName.trim() : ''
+        const name = typeof rec.name === 'string' ? rec.name.trim() : ''
+        if (first) names.push(first)
+        if (first && last) {
+          names.push(`${first} ${last}`)
+          names.push(`${first}${last}`)
+        }
+        if (name) names.push(name)
+      }
+    }
+  }
+  const scannedBy = store.bankSnapshot?.scannedBy?.trim()
+  if (scannedBy && !/^baganator\b|^addon\b|^otomatik\b/i.test(scannedBy)) {
+    names.push(scannedBy)
+  }
+  return names
 }
 
 export async function GET(request: Request) {
@@ -34,7 +78,8 @@ export async function GET(request: Request) {
     const store = await loadGuildStore()
     const staff = isOfficerOrGm(session.username, store)
     const history = mergeBankHistory(store.bankHistory, store.bankSnapshot?.recentLogs, 500)
-    const contributors = computeBankContributors(history)
+    const staffNames = collectStaffCharacterNames(store)
+    const contributors = computeBankContributors(history, { excludePlayers: staffNames })
     return NextResponse.json(
       {
         requests: store.bankRequests || [],

@@ -1031,11 +1031,33 @@ export function mergeBankHistory(
   return result.slice(0, maxEntries)
 }
 
+function normalizePlayerMatchKeys(raw: string): string[] {
+  const cleaned = (raw || '').trim().toLowerCase()
+  if (!cleaned) return []
+  const withoutRealm = cleaned.split('-')[0].trim()
+  const firstWord = withoutRealm.split(/\s+/)[0].trim()
+  const compact = withoutRealm.replace(/\s+/g, '')
+  return [...new Set([cleaned, withoutRealm, firstWord, compact].filter(Boolean))]
+}
+
 /**
  * Aggregates Guild Bank deposits (items + gold) to rank top contributors.
+ * Supports excluding staff (GM & Officers) characters so recognition stays focused on guild members.
  */
-export function computeBankContributors(history: StoredBankLogEntry[] | undefined): BankContributorSummary[] {
+export function computeBankContributors(
+  history: StoredBankLogEntry[] | undefined,
+  options?: { excludePlayers?: Iterable<string> },
+): BankContributorSummary[] {
   if (!Array.isArray(history) || history.length === 0) return []
+
+  const excluded = new Set<string>()
+  if (options?.excludePlayers) {
+    for (const raw of options.excludePlayers) {
+      for (const k of normalizePlayerMatchKeys(raw)) {
+        excluded.add(k)
+      }
+    }
+  }
 
   const byPlayer = new Map<
     string,
@@ -1053,6 +1075,10 @@ export function computeBankContributors(history: StoredBankLogEntry[] | undefine
     if (entry.type !== 'deposit' && entry.type !== 'money_deposit') continue
     const rawName = (entry.player || '').trim()
     if (!rawName || rawName === 'Bilinmiyor') continue
+
+    const matchKeys = normalizePlayerMatchKeys(rawName)
+    if (excluded.size > 0 && matchKeys.some((k) => excluded.has(k))) continue
+
     const key = rawName.toLowerCase()
 
     let acc = byPlayer.get(key)

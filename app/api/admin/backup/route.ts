@@ -159,6 +159,7 @@ export async function POST(request: Request) {
       current.messages = merged.messages
       current.anonymousMessages = merged.anonymousMessages
       current.deletedAnonymousMessageIds = merged.deletedAnonymousMessageIds
+      current.deletedApplicationIds = merged.deletedApplicationIds
       return {
         users: current.users.length,
         applications: current.applications.length,

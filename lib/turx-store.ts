@@ -518,6 +518,7 @@ export type GuildStore = {
   users: StoredAccount[]
   deletedUsers?: Record<string, string>
   applications: StoredApplication[]
+  deletedApplicationIds?: Record<string, string>
   polls: StoredPoll[]
   recruitmentNeeds: StoredRecruitNeed[]
   streamNotices: StreamNotice[]
@@ -573,6 +574,7 @@ export function emptyStore(): GuildStore {
     users: [],
     deletedUsers: {},
     applications: [],
+    deletedApplicationIds: {},
     polls: [],
     recruitmentNeeds: [],
     streamNotices: [],
@@ -598,6 +600,171 @@ export function emptyStore(): GuildStore {
     siteCopy: {},
     mainChangeRequests: [],
   }
+}
+
+function normalizeApplicationDiscord(discord: unknown): string {
+  return String(discord || '')
+    .trim()
+    .replace(/^@+/, '')
+    .toLowerCase()
+}
+
+function normalizeApplicationStatus(status: unknown): StoredApplication['status'] {
+  if (status === 'APPROVED' || status === 'REJECTED' || status === 'PENDING') {
+    return status
+  }
+  return 'PENDING'
+}
+
+function isMeaningfulLogsValue(logs: unknown): boolean {
+  if (typeof logs !== 'string') return false
+  const trimmed = logs.trim()
+  return Boolean(trimmed && trimmed.toLowerCase() !== 'belirtilmemiş' && trimmed.toLowerCase() !== 'belirtilmedi')
+}
+
+function applicationFingerprint(
+  a: Pick<StoredApplication, 'charName' | 'charSurname' | 'discord' | 'characterClass' | 'spec'>,
+): string {
+  const fullName = `${formatCharacterNamePart(a.charName)} ${formatCharacterNamePart(a.charSurname)}`
+    .trim()
+    .toLowerCase()
+  const discord = normalizeApplicationDiscord(a.discord)
+  if (!fullName || !discord) return ''
+  const cls = String(a.characterClass || '').trim().toLowerCase()
+  const spec = String(a.spec || '').trim().toLowerCase()
+  return `${fullName}|${discord}|${cls}|${spec}`
+}
+
+function areApplicationsDuplicates(a: StoredApplication, b: StoredApplication): boolean {
+  if (a.id && b.id && a.id === b.id) return true
+  const fpA = applicationFingerprint(a)
+  const fpB = applicationFingerprint(b)
+  if (!fpA || fpA !== fpB) return false
+
+  const dateA = String(a.date || '').trim()
+  const dateB = String(b.date || '').trim()
+  if (dateA && dateB && dateA === dateB) return true
+
+  const numA = Number(a.id)
+  const numB = Number(b.id)
+  if (
+    Number.isFinite(numA) &&
+    Number.isFinite(numB) &&
+    numA > 1_000_000_000_000 &&
+    numB > 1_000_000_000_000 &&
+    Math.abs(numA - numB) <= 10 * 60_000
+  ) {
+    return true
+  }
+
+  const expA = String(a.experience || '').trim().toLowerCase()
+  const expB = String(b.experience || '').trim().toLowerCase()
+  if (expA && expB && expA === expB && (a.status === 'PENDING' || b.status === 'PENDING')) {
+    return true
+  }
+
+  return false
+}
+
+function mergeDuplicateApplications(
+  primary: StoredApplication,
+  duplicate: StoredApplication,
+): StoredApplication {
+  const preferDuplicateDecision = primary.status === 'PENDING' && duplicate.status !== 'PENDING'
+  const winner = preferDuplicateDecision ? duplicate : primary
+  const fallback = preferDuplicateDecision ? primary : duplicate
+
+  const pickNonEmpty = (a: unknown, b: unknown): string => {
+    const strA = typeof a === 'string' ? a.trim() : ''
+    if (strA) return strA
+    return typeof b === 'string' ? b.trim() : ''
+  }
+
+  const mergedLogs = isMeaningfulLogsValue(winner.logs)
+    ? winner.logs.trim()
+    : isMeaningfulLogsValue(fallback.logs)
+      ? fallback.logs.trim()
+      : pickNonEmpty(winner.logs, fallback.logs) || 'Belirtilmemiş'
+
+  return {
+    id: winner.id || fallback.id,
+    accountName: pickNonEmpty(winner.accountName, fallback.accountName),
+    charName: formatCharacterNamePart(pickNonEmpty(winner.charName, fallback.charName)),
+    charSurname: formatCharacterNamePart(pickNonEmpty(winner.charSurname, fallback.charSurname)),
+    discord: pickNonEmpty(winner.discord, fallback.discord),
+    race: pickNonEmpty(winner.race, fallback.race),
+    characterClass: pickNonEmpty(winner.characterClass, fallback.characterClass) || 'Warrior',
+    spec: pickNonEmpty(winner.spec, fallback.spec),
+    logs: mergedLogs,
+    experience: pickNonEmpty(winner.experience, fallback.experience),
+    previousGuilds: pickNonEmpty(winner.previousGuilds, fallback.previousGuilds),
+    status: winner.status,
+    date: pickNonEmpty(winner.date, fallback.date),
+  }
+}
+
+export function deduplicateApplications(
+  rawApps: StoredApplication[],
+  deletedIds?: Record<string, string>,
+): StoredApplication[] {
+  const deleted = deletedIds || {}
+  const result: StoredApplication[] = []
+
+  for (let idx = 0; idx < rawApps.length; idx++) {
+    const raw = rawApps[idx]
+    if (!raw || typeof raw !== 'object') continue
+
+    const charName = formatCharacterNamePart(raw.charName)
+    const charSurname = formatCharacterNamePart(raw.charSurname)
+    const discord = typeof raw.discord === 'string' ? raw.discord.trim() : String(raw.discord ?? '').trim()
+    const characterClass =
+      typeof raw.characterClass === 'string' && raw.characterClass.trim() ? raw.characterClass.trim() : 'Warrior'
+    const spec = typeof raw.spec === 'string' ? raw.spec.trim() : ''
+    const fp = applicationFingerprint({ charName, charSurname, discord, characterClass, spec })
+    const rawId = raw.id !== undefined && raw.id !== null ? String(raw.id).trim() : ''
+    const id = rawId || `app_${idx}_${(fp || 'entry').replace(/[^a-z0-9]+/g, '_')}`
+
+    if (deleted[id]) continue
+
+    const normalized: StoredApplication = {
+      id,
+      accountName: typeof raw.accountName === 'string' ? raw.accountName.trim() : '',
+      charName,
+      charSurname,
+      discord,
+      race: typeof raw.race === 'string' ? raw.race.trim() : '',
+      characterClass,
+      spec,
+      logs: typeof raw.logs === 'string' && raw.logs.trim() ? raw.logs.trim() : 'Belirtilmemiş',
+      experience: typeof raw.experience === 'string' ? raw.experience.trim() : '',
+      previousGuilds: typeof raw.previousGuilds === 'string' ? raw.previousGuilds.trim() : '',
+      status: normalizeApplicationStatus(raw.status),
+      date: typeof raw.date === 'string' ? raw.date.trim() : '',
+    }
+
+    const dupIndex = result.findIndex((existing) => areApplicationsDuplicates(existing, normalized))
+    if (dupIndex >= 0) {
+      result[dupIndex] = mergeDuplicateApplications(result[dupIndex], normalized)
+    } else {
+      result.push(normalized)
+    }
+  }
+
+  return result
+}
+
+export function findMatchingDuplicateApplication(
+  applications: StoredApplication[],
+  incoming: StoredApplication,
+): StoredApplication | undefined {
+  const incomingFp = applicationFingerprint(incoming)
+  return applications.find((existing) => {
+    if (areApplicationsDuplicates(existing, incoming)) return true
+    if (incomingFp && existing.status === 'PENDING' && applicationFingerprint(existing) === incomingFp) {
+      return true
+    }
+    return false
+  })
 }
 
 function normalizeStore(data: Partial<GuildStore> | null | undefined): GuildStore {
@@ -671,16 +838,18 @@ function normalizeStore(data: Partial<GuildStore> | null | undefined): GuildStor
       }
     }
   }
+  const deletedApplicationIds: Record<string, string> =
+    data.deletedApplicationIds && typeof data.deletedApplicationIds === 'object'
+      ? { ...data.deletedApplicationIds }
+      : {}
   return {
     users,
     deletedUsers,
-    applications: Array.isArray(data.applications)
-      ? data.applications.map((a) => ({
-          ...a,
-          charName: formatCharacterNamePart(a.charName),
-          charSurname: formatCharacterNamePart(a.charSurname),
-        }))
-      : [],
+    applications: deduplicateApplications(
+      Array.isArray(data.applications) ? data.applications : [],
+      deletedApplicationIds,
+    ),
+    deletedApplicationIds,
     polls: Array.isArray(data.polls) ? data.polls : [],
     recruitmentNeeds: Array.isArray(data.recruitmentNeeds) ? data.recruitmentNeeds : [],
     streamNotices: Array.isArray(data.streamNotices) ? data.streamNotices : [],
@@ -1062,13 +1231,19 @@ export function mergeGuildStores(current: GuildStore, incoming: Partial<GuildSto
     }
   }
 
-  // Merge applications by id (keep newest first)
+  // Merge applications by id (respect deleted tombstones, deduplicate, keep newest first)
+  const deletedApplicationIds: Record<string, string> = {
+    ...(base.deletedApplicationIds || {}),
+    ...(target.deletedApplicationIds || {}),
+  }
   const appMap = new Map<string, StoredApplication>()
   for (const a of [...base.applications, ...target.applications]) {
-    if (a?.id) appMap.set(a.id, a)
+    if (!a?.id || deletedApplicationIds[a.id]) continue
+    appMap.set(a.id, a)
   }
-  const mergedApplications = [...appMap.values()].sort(
-    (a, b) => (Number(b.id) || 0) - (Number(a.id) || 0),
+  const mergedApplications = deduplicateApplications(
+    [...appMap.values()].sort((a, b) => (Number(b.id) || 0) - (Number(a.id) || 0)),
+    deletedApplicationIds,
   )
 
   // Merge polls by id
@@ -1176,6 +1351,7 @@ export function mergeGuildStores(current: GuildStore, incoming: Partial<GuildSto
     users: [...userMap.values()],
     deletedUsers,
     applications: mergedApplications,
+    deletedApplicationIds,
     polls: [...pollMap.values()],
     recruitmentNeeds:
       target.recruitmentNeeds.length > 0 ? target.recruitmentNeeds : base.recruitmentNeeds,

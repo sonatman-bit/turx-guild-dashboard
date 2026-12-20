@@ -541,6 +541,7 @@ interface AdminMainChangeRequestDto {
 
   // 2. Başvuru Yönetimi (Detaylı görünüm - Sadece GM ve Officer burada tüm detayları görür)
   const [applications, setApplications] = useState<AdminApplication[]>([])
+  const [busyAppId, setBusyAppId] = useState<string | null>(null)
   const [pollResults, setPollResults] = useState<{
     question: string
     total: number
@@ -680,7 +681,7 @@ interface AdminMainChangeRequestDto {
     reloadMembersList()
     loadMainChangeRequests()
 
-    fetch('/api/applications')
+    fetch('/api/applications', { cache: 'no-store' })
       .then(async (response) => {
         const data = (await response.json().catch(() => ({}))) as { applications?: AdminApplication[] }
         if (response.ok) setApplications(data.applications || [])
@@ -1022,21 +1023,94 @@ interface AdminMainChangeRequestDto {
   }
 
   const handleAppAction = async (appId: string, status: 'APPROVED' | 'REJECTED') => {
-    const response = await fetch('/api/applications', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id: appId, status }),
-    })
-    if (!response.ok) {
-      toast({ title: 'Güncellenemedi', description: 'Başvuru durumu kaydedilemedi.' })
+    if (busyAppId === appId) return
+    setBusyAppId(appId)
+    try {
+      const response = await fetch('/api/applications', {
+        method: 'PATCH',
+        credentials: 'same-origin',
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ id: appId, status }),
+      })
+      const data = (await response.json().catch(() => ({}))) as {
+        error?: string
+        applications?: AdminApplication[]
+      }
+      if (!response.ok) {
+        toast({
+          variant: 'error',
+          title: 'Güncellenemedi',
+          description: data.error || 'Başvuru durumu kaydedilemedi.',
+        })
+        return
+      }
+      if (Array.isArray(data.applications)) {
+        setApplications(data.applications)
+      } else {
+        setApplications((prev) => prev.map((a) => (a.id === appId ? { ...a, status } : a)))
+      }
+      window.dispatchEvent(new CustomEvent('turx:admin-tasks-updated'))
+      toast({
+        title: status === 'APPROVED' ? 'Başvuru Onaylandı' : 'Başvuru Reddedildi',
+        description: `Başvuru durumu güncellendi.`,
+      })
+    } catch {
+      toast({
+        variant: 'error',
+        title: 'Bağlantı Hatası',
+        description: 'Sunucuya ulaşılamadı.',
+      })
+    } finally {
+      setBusyAppId(null)
+    }
+  }
+
+  const handleAppDelete = async (app: AdminApplication) => {
+    if (busyAppId === app.id) return
+    if (
+      typeof window !== 'undefined' &&
+      !window.confirm(`${app.charName} ${app.charSurname} başvurusunu kalıcı olarak silmek istiyor musunuz?`)
+    ) {
       return
     }
-    setApplications((prev) => prev.map((a) => (a.id === appId ? { ...a, status } : a)))
-    window.dispatchEvent(new CustomEvent('turx:admin-tasks-updated'))
-    toast({
-      title: status === 'APPROVED' ? 'Başvuru Onaylandı' : 'Başvuru Reddedildi',
-      description: `Başvuru durumu güncellendi.`,
-    })
+    setBusyAppId(app.id)
+    try {
+      const response = await fetch(`/api/applications?id=${encodeURIComponent(app.id)}`, {
+        method: 'DELETE',
+        credentials: 'same-origin',
+        headers: authHeaders(),
+      })
+      const data = (await response.json().catch(() => ({}))) as {
+        error?: string
+        applications?: AdminApplication[]
+      }
+      if (!response.ok) {
+        toast({
+          variant: 'error',
+          title: 'Silinemedi',
+          description: data.error || 'Başvuru silinemedi.',
+        })
+        return
+      }
+      if (Array.isArray(data.applications)) {
+        setApplications(data.applications)
+      } else {
+        setApplications((prev) => prev.filter((a) => a.id !== app.id))
+      }
+      window.dispatchEvent(new CustomEvent('turx:admin-tasks-updated'))
+      toast({
+        title: 'Başvuru Silindi',
+        description: `${app.charName} ${app.charSurname} başvurusu kaldırıldı.`,
+      })
+    } catch {
+      toast({
+        variant: 'error',
+        title: 'Bağlantı Hatası',
+        description: 'Sunucuya ulaşılamadı.',
+      })
+    } finally {
+      setBusyAppId(null)
+    }
   }
 
   const handleRecruitNeedChange = async (wowClass: WowClass, spec: string, need: RecruitNeed) => {
@@ -2446,10 +2520,18 @@ interface AdminMainChangeRequestDto {
 
                         {app.status === 'PENDING' ? (
                           <>
-                            <GoldButton onClick={() => handleAppAction(app.id, 'APPROVED')} className="text-xs py-1.5 px-3">
+                            <GoldButton
+                              onClick={() => handleAppAction(app.id, 'APPROVED')}
+                              disabled={busyAppId === app.id}
+                              className="text-xs py-1.5 px-3"
+                            >
                               <CheckCircle2 className="size-3.5 mr-1" /> Onayla
                             </GoldButton>
-                            <GhostButton onClick={() => handleAppAction(app.id, 'REJECTED')} className="text-xs py-1.5 px-3 text-destructive hover:bg-destructive/10">
+                            <GhostButton
+                              onClick={() => handleAppAction(app.id, 'REJECTED')}
+                              disabled={busyAppId === app.id}
+                              className="text-xs py-1.5 px-3 text-destructive hover:bg-destructive/10"
+                            >
                               <XCircle className="size-3.5 mr-1" /> Reddet
                             </GhostButton>
                           </>
@@ -2458,6 +2540,14 @@ interface AdminMainChangeRequestDto {
                             {app.status === 'APPROVED' ? 'Onaylandı' : 'Reddedildi'}
                           </Badge>
                         )}
+                        <GhostButton
+                          onClick={() => handleAppDelete(app)}
+                          disabled={busyAppId === app.id}
+                          className="text-xs py-1.5 px-2.5 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                          title="Başvuruyu Sil"
+                        >
+                          <Trash2 className="size-3.5 mr-1" /> Sil
+                        </GhostButton>
                       </div>
                     </div>
 

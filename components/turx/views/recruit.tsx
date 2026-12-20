@@ -18,10 +18,12 @@ import {
   Shield,
   ShieldCheck,
   Swords,
+  Trash2,
   UserPlus,
   XCircle,
 } from 'lucide-react'
 import { useEffect, useState, useRef } from 'react'
+import { authHeaders } from '@/lib/client-session'
 import { ALLIANCE_RACES, CLASS_COLORS, classesForRace, type WowClass } from '@/lib/guild-data'
 import { DEFAULT_RECRUITMENT_MATRIX, type RecruitClassNeed } from '@/lib/recruitment'
 import { canAccessAdminPanel } from '@/lib/turx-identity'
@@ -183,6 +185,8 @@ export function RecruitView({ onNavigate, canOpenRoadmap = true }: RecruitViewPr
   const [selectedRace, setSelectedRace] = useState<string>('')
   const [selectedClass, setSelectedClass] = useState<WowClass | ''>('')
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const submittingRef = useRef(false)
+  const [busyAppId, setBusyAppId] = useState<string | null>(null)
   const [expandedAppId, setExpandedAppId] = useState<string | null>(null) // Officer detay aç/kapat
 
   const isAuthorized = canAccessAdminPanel(user?.role)
@@ -204,7 +208,7 @@ export function RecruitView({ onNavigate, canOpenRoadmap = true }: RecruitViewPr
   const [rosterSummary, setRosterSummary] = useState<RosterSummaryStats>(() => emptyRosterSummary())
 
   const loadApplications = async () => {
-    const response = await fetch('/api/applications')
+    const response = await fetch('/api/applications', { cache: 'no-store' })
     const data = (await response.json().catch(() => ({}))) as { applications?: ApplicationItem[]; error?: string }
     if (!response.ok) {
       throw new Error(data.error || 'Başvurular yüklenemedi.')
@@ -233,24 +237,100 @@ export function RecruitView({ onNavigate, canOpenRoadmap = true }: RecruitViewPr
   }, [])
 
   const handleStatusChange = async (id: string, newStatus: 'APPROVED' | 'REJECTED') => {
-    const response = await fetch('/api/applications', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id, status: newStatus }),
-    })
-    if (!response.ok) {
-      toast({ title: 'Güncellenemedi', description: 'Başvuru durumu kaydedilemedi.' })
+    if (busyAppId === id) return
+    setBusyAppId(id)
+    try {
+      const response = await fetch('/api/applications', {
+        method: 'PATCH',
+        credentials: 'same-origin',
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ id, status: newStatus }),
+      })
+      const data = (await response.json().catch(() => ({}))) as {
+        error?: string
+        applications?: ApplicationItem[]
+      }
+      if (!response.ok) {
+        toast({
+          variant: 'error',
+          title: 'Güncellenemedi',
+          description: data.error || 'Başvuru durumu kaydedilemedi.',
+        })
+        return
+      }
+      if (Array.isArray(data.applications)) {
+        setApplications(data.applications)
+      } else {
+        setApplications((prev) => prev.map((app) => (app.id === id ? { ...app, status: newStatus } : app)))
+      }
+      window.dispatchEvent(new CustomEvent('turx:admin-tasks-updated'))
+      toast({
+        title: newStatus === 'APPROVED' ? 'Başvuru Onaylandı!' : 'Başvuru Reddedildi',
+        description: `Başvuru durumu sistem üzerinde güncellendi.`,
+      })
+    } catch {
+      toast({
+        variant: 'error',
+        title: 'Bağlantı Hatası',
+        description: 'Sunucuya ulaşılamadı. Lütfen tekrar deneyin.',
+      })
+    } finally {
+      setBusyAppId(null)
+    }
+  }
+
+  const handleDeleteApplication = async (app: ApplicationItem) => {
+    if (busyAppId === app.id) return
+    if (
+      typeof window !== 'undefined' &&
+      !window.confirm(`${app.charName} ${app.charSurname} başvurusunu kalıcı olarak silmek istiyor musunuz?`)
+    ) {
       return
     }
-    setApplications((prev) => prev.map((app) => (app.id === id ? { ...app, status: newStatus } : app)))
-    toast({
-      title: newStatus === 'APPROVED' ? 'Başvuru Onaylandı!' : 'Başvuru Reddedildi',
-      description: `Başvuru durumu sistem üzerinde güncellendi.`,
-    })
+    setBusyAppId(app.id)
+    try {
+      const response = await fetch(`/api/applications?id=${encodeURIComponent(app.id)}`, {
+        method: 'DELETE',
+        credentials: 'same-origin',
+        headers: authHeaders(),
+      })
+      const data = (await response.json().catch(() => ({}))) as {
+        error?: string
+        applications?: ApplicationItem[]
+      }
+      if (!response.ok) {
+        toast({
+          variant: 'error',
+          title: 'Silinemedi',
+          description: data.error || 'Başvuru silinemedi.',
+        })
+        return
+      }
+      if (Array.isArray(data.applications)) {
+        setApplications(data.applications)
+      } else {
+        setApplications((prev) => prev.filter((item) => item.id !== app.id))
+      }
+      window.dispatchEvent(new CustomEvent('turx:admin-tasks-updated'))
+      toast({
+        title: 'Başvuru Silindi',
+        description: `${app.charName} ${app.charSurname} başvurusu kaldırıldı.`,
+      })
+    } catch {
+      toast({
+        variant: 'error',
+        title: 'Bağlantı Hatası',
+        description: 'Sunucuya ulaşılamadı. Lütfen tekrar deneyin.',
+      })
+    } finally {
+      setBusyAppId(null)
+    }
   }
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
+    if (submittingRef.current) return
+    submittingRef.current = true
     setIsSubmitting(true)
 
     const formData = new FormData(e.currentTarget)
@@ -277,43 +357,58 @@ export function RecruitView({ onNavigate, canOpenRoadmap = true }: RecruitViewPr
           accountName: user?.username || '',
         }),
       })
-      const savedData = (await saved.json().catch(() => ({}))) as { error?: string; application?: ApplicationItem }
+      const savedData = (await saved.json().catch(() => ({}))) as {
+        error?: string
+        application?: ApplicationItem
+        deduplicated?: boolean
+      }
       if (!saved.ok) {
         throw new Error(savedData.error || 'Başvuru kaydedilemedi.')
       }
-      setApplications((prev) => [savedData.application || newApp, ...prev.filter((item) => item.id !== newApp.id)])
+      const persistedApp = savedData.application || newApp
+      setApplications((prev) => [
+        persistedApp,
+        ...prev.filter((item) => item.id !== persistedApp.id && item.id !== newApp.id),
+      ])
 
-      await fetch('/api/apply', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          id: newApp.id,
-          accountName: user?.username || '',
-          charFirstName: newApp.charName,
-          charSurname: newApp.charSurname,
-          charName: `${newApp.charName} ${newApp.charSurname}`.trim(),
-          race: newApp.race,
-          discord: newApp.discord,
-          characterClass: newApp.characterClass,
-          spec: newApp.spec,
-          logs: newApp.logs,
-          experience: newApp.experience,
-          date: newApp.date,
-        }),
-      }).catch(() => undefined)
+      if (!savedData.deduplicated) {
+        await fetch('/api/apply', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            id: persistedApp.id,
+            accountName: user?.username || '',
+            charFirstName: newApp.charName,
+            charSurname: newApp.charSurname,
+            charName: `${newApp.charName} ${newApp.charSurname}`.trim(),
+            race: newApp.race,
+            discord: newApp.discord,
+            characterClass: newApp.characterClass,
+            spec: newApp.spec,
+            logs: newApp.logs,
+            experience: newApp.experience,
+            date: newApp.date,
+          }),
+        }).catch(() => undefined)
+      }
 
       await loadApplications()
+      window.dispatchEvent(new CustomEvent('turx:admin-tasks-updated'))
       setOpen(false)
       toast({
-        title: 'Başvurunuz Alındı!',
-        description: 'Başvuru kaydedildi. Sayfa yenilense de listede kalır.',
+        title: savedData.deduplicated ? 'Başvurunuz Zaten Kayıtlı' : 'Başvurunuz Alındı!',
+        description: savedData.deduplicated
+          ? 'Aynı karakter için aktif başvurunuz sistemde zaten bulunuyor.'
+          : 'Başvuru kaydedildi. Sayfa yenilense de listede kalır.',
       })
     } catch (error) {
       toast({
+        variant: 'error',
         title: 'Hata!',
         description: error instanceof Error ? error.message : 'Sunucuya ulaşılamadı. Lütfen tekrar deneyin.',
       })
     } finally {
+      submittingRef.current = false
       setIsSubmitting(false)
     }
   }
@@ -602,20 +697,38 @@ export function RecruitView({ onNavigate, canOpenRoadmap = true }: RecruitViewPr
                   </span>
                   <div className="flex items-center gap-2">
                     {isAuthorized ? (
-                      app.status === 'PENDING' ? (
-                        <>
-                          <GoldButton onClick={() => handleStatusChange(app.id, 'APPROVED')} className="text-xs py-1.5 px-3 cursor-pointer">
-                            <CheckCircle2 className="size-3.5 mr-1" /> Onayla
-                          </GoldButton>
-                          <GhostButton onClick={() => handleStatusChange(app.id, 'REJECTED')} className="text-xs py-1.5 px-3 text-destructive hover:bg-destructive/10 cursor-pointer">
-                            <XCircle className="size-3.5 mr-1" /> Reddet
-                          </GhostButton>
-                        </>
-                      ) : (
-                        <span className="text-xs text-muted-foreground flex items-center gap-1">
-                          <Clock className="size-3.5" /> Karar Verildi
-                        </span>
-                      )
+                      <>
+                        {app.status === 'PENDING' ? (
+                          <>
+                            <GoldButton
+                              onClick={() => handleStatusChange(app.id, 'APPROVED')}
+                              disabled={busyAppId === app.id}
+                              className="text-xs py-1.5 px-3 cursor-pointer"
+                            >
+                              <CheckCircle2 className="size-3.5 mr-1" /> Onayla
+                            </GoldButton>
+                            <GhostButton
+                              onClick={() => handleStatusChange(app.id, 'REJECTED')}
+                              disabled={busyAppId === app.id}
+                              className="text-xs py-1.5 px-3 text-destructive hover:bg-destructive/10 cursor-pointer"
+                            >
+                              <XCircle className="size-3.5 mr-1" /> Reddet
+                            </GhostButton>
+                          </>
+                        ) : (
+                          <span className="text-xs text-muted-foreground flex items-center gap-1">
+                            <Clock className="size-3.5" /> Karar Verildi
+                          </span>
+                        )}
+                        <GhostButton
+                          onClick={() => handleDeleteApplication(app)}
+                          disabled={busyAppId === app.id}
+                          className="text-xs py-1.5 px-2.5 text-muted-foreground hover:text-destructive hover:bg-destructive/10 cursor-pointer"
+                          title="Başvuruyu Sil"
+                        >
+                          <Trash2 className="size-3.5 mr-1" /> Sil
+                        </GhostButton>
+                      </>
                     ) : (
                       <span className="text-xs text-muted-foreground italic">
                         {app.status === 'PENDING' ? 'Subay incelemesinde...' : 'Sonuçlandı'}

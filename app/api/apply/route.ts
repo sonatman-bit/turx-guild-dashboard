@@ -1,7 +1,12 @@
 import { NextResponse } from 'next/server'
 import { CLASS_COLORS, type WowClass } from '@/lib/guild-data'
-import { formatCharacterFullName, formatCharacterNamePart } from '@/lib/name-format'
-import { blobConfigured, mutateGuildStore, type StoredApplication } from '@/lib/turx-store'
+import { formatCharacterNamePart } from '@/lib/name-format'
+import {
+  blobConfigured,
+  findMatchingDuplicateApplication,
+  mutateGuildStore,
+  type StoredApplication,
+} from '@/lib/turx-store'
 
 const TURX_GOLD = 0xd4af37
 
@@ -35,31 +40,25 @@ export async function POST(request: Request) {
         const appId = typeof body.id === 'string' && body.id.trim() ? body.id.trim() : Date.now().toString()
 
         await mutateGuildStore((store) => {
-          const exists = store.applications.some(
-            (a) =>
-              a.id === appId ||
-              (a.discord.toLowerCase() === String(discordName).trim().toLowerCase() &&
-                `${a.charName} ${a.charSurname}`.trim().toLowerCase() === String(characterName).trim().toLowerCase()),
-          )
-          if (!exists) {
-            const fallbackApp: StoredApplication = {
-              id: appId,
-              accountName: typeof body.accountName === 'string' ? body.accountName.trim() : '',
-              charName: charFirst,
-              charSurname: charLast,
-              discord: String(discordName).trim(),
-              race: typeof body.race === 'string' ? body.race : '',
-              characterClass: typeof characterClass === 'string' && characterClass ? characterClass : 'Warrior',
-              spec: typeof spec === 'string' ? spec : '',
-              logs: typeof logs === 'string' && logs.trim() ? logs.trim() : 'Belirtilmemiş',
-              experience: typeof motivation === 'string' ? motivation : '',
-              previousGuilds: '',
-              status: 'PENDING',
-              date:
-                typeof body.date === 'string' && body.date.trim()
-                  ? body.date.trim()
-                  : new Date().toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' }),
-            }
+          const fallbackApp: StoredApplication = {
+            id: appId,
+            accountName: typeof body.accountName === 'string' ? body.accountName.trim() : '',
+            charName: charFirst,
+            charSurname: charLast,
+            discord: String(discordName).trim(),
+            race: typeof body.race === 'string' ? body.race : '',
+            characterClass: typeof characterClass === 'string' && characterClass ? characterClass : 'Warrior',
+            spec: typeof spec === 'string' ? spec : '',
+            logs: typeof logs === 'string' && logs.trim() ? logs.trim() : 'Belirtilmemiş',
+            experience: typeof motivation === 'string' ? motivation : '',
+            previousGuilds: '',
+            status: 'PENDING',
+            date:
+              typeof body.date === 'string' && body.date.trim()
+                ? body.date.trim()
+                : new Date().toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' }),
+          }
+          if (!findMatchingDuplicateApplication(store.applications, fallbackApp)) {
             store.applications.unshift(fallbackApp)
           }
         })

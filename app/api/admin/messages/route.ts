@@ -32,7 +32,7 @@ export async function GET(request: Request) {
       return json({ error: 'Bu alana erişim yetkiniz yok.' }, 403)
     }
 
-    const allMessages = store.messages || []
+    const allMessages = [...(store.messages || [])]
     allMessages.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
 
     // Build read report for each message

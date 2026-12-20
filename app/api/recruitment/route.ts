@@ -13,15 +13,19 @@ import { blobConfigured, loadGuildStore, mutateGuildStore, publicAccount } from 
 
 export const dynamic = 'force-dynamic'
 
-function json(data: unknown, status = 200) {
-  return NextResponse.json(data, { status, headers: { 'Cache-Control': 'no-store' } })
+function json(data: unknown, status = 200, cacheControl = 'no-store') {
+  return NextResponse.json(data, { status, headers: { 'Cache-Control': cacheControl } })
 }
 
 export async function GET() {
   try {
     if (!blobConfigured()) return json({ matrix: DEFAULT_RECRUITMENT_MATRIX })
     const store = await loadGuildStore()
-    return json({ matrix: mergeRecruitmentMatrix(store.recruitmentNeeds as StoredRecruitNeed[]) })
+    return json(
+      { matrix: mergeRecruitmentMatrix(store.recruitmentNeeds as StoredRecruitNeed[]) },
+      200,
+      'public, max-age=60, s-maxage=180, stale-while-revalidate=300',
+    )
   } catch (err) {
     console.error('recruitment GET', err)
     return json({ matrix: DEFAULT_RECRUITMENT_MATRIX })

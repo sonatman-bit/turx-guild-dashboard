@@ -143,13 +143,18 @@ function DashboardShellInner() {
     setMounted(true)
   }, [])
 
-  const fetchPublicFlags = useCallback(async () => {
+  const fetchPublicFlags = useCallback(async (forceFresh = false) => {
     try {
-      const res = await fetch('/api/raid-system?meta=1', {
-        credentials: 'same-origin',
-        headers: authHeaders(),
-        cache: 'no-store',
-      })
+      const res = await fetch(
+        forceFresh ? '/api/raid-system?meta=1' : '/api/raid-system?meta=1&public=1',
+        forceFresh
+          ? {
+              credentials: 'same-origin',
+              headers: authHeaders(),
+              cache: 'no-store',
+            }
+          : undefined,
+      )
       if (!res.ok) return
       const json = (await res.json()) as { publicModules?: PublicModuleFlags }
       if (json.publicModules) {
@@ -175,13 +180,13 @@ function DashboardShellInner() {
 
   useEffect(() => {
     if (!mounted) return
-    void fetchPublicFlags()
-  }, [mounted, user?.username, fetchPublicFlags])
+    void fetchPublicFlags(false)
+  }, [mounted, fetchPublicFlags])
 
   useEffect(() => {
     if (!mounted) return
     const onModulesUpdated = () => {
-      void fetchPublicFlags()
+      void fetchPublicFlags(true)
     }
     window.addEventListener('turx:modules-updated', onModulesUpdated)
     return () => window.removeEventListener('turx:modules-updated', onModulesUpdated)

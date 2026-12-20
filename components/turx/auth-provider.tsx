@@ -619,7 +619,7 @@ export function AuthNavbarWidget({
     const handleUpdate = () => update()
     window.addEventListener('turx:messages-updated', handleUpdate)
     window.addEventListener('turx:profile-saved', handleUpdate)
-    const interval = setInterval(update, 10 * 60_000)
+    const interval = setInterval(update, 15 * 60_000)
 
     return () => {
       window.removeEventListener('turx:messages-updated', handleUpdate)
@@ -667,7 +667,7 @@ export function AuthNavbarWidget({
     fetchAdminTasks()
     window.addEventListener('turx:admin-tasks-updated', fetchAdminTasks)
     window.addEventListener('turx:anonymous-messages-updated', fetchAdminTasks)
-    const timer = setInterval(fetchAdminTasks, 10 * 60_000)
+    const timer = setInterval(fetchAdminTasks, 15 * 60_000)
 
     return () => {
       window.removeEventListener('turx:admin-tasks-updated', fetchAdminTasks)

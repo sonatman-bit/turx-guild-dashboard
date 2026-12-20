@@ -37,34 +37,35 @@ export async function POST(request: Request) {
     if (!matches) {
       return NextResponse.json({ error: 'bad_password' }, { status: 401 })
     }
-    const profile = (found.profile || null) as OnboardingProfile | null
-    let characters = (found.characters || []) as OnboardingCharacter[]
+    const account = { ...found }
+    const profile = (account.profile || null) as OnboardingProfile | null
+    let characters = (account.characters || []) as OnboardingCharacter[]
     const mainChar = characters.find((c) => c.isMain && c.firstName?.trim() && c.lastName?.trim())
     if (mainChar && mainChar.armoryVerified !== true) {
       const synced = await syncMainCharacterArmory(characters, characters)
       if (synced.changed && synced.armoryResult?.ok) {
         characters = synced.characters
-        found.characters = synced.characters
-        promoteAccountIfArmoryVerified(found)
+        account.characters = synced.characters
+        promoteAccountIfArmoryVerified(account)
         await mutateGuildStore((s) => {
-          const target = s.users.find((u) => u.username.toLowerCase() === found.username.toLowerCase())
+          const target = s.users.find((u) => u.username.toLowerCase() === account.username.toLowerCase())
           if (target) {
             target.characters = synced.characters
             promoteAccountIfArmoryVerified(target)
           }
         }).catch(() => undefined)
       }
-    } else if (promoteAccountIfArmoryVerified(found)) {
+    } else if (promoteAccountIfArmoryVerified(account)) {
       await mutateGuildStore((s) => {
-        const target = s.users.find((u) => u.username.toLowerCase() === found.username.toLowerCase())
+        const target = s.users.find((u) => u.username.toLowerCase() === account.username.toLowerCase())
         if (target) promoteAccountIfArmoryVerified(target)
       }).catch(() => undefined)
     }
-    const token = createSessionToken(found.username)
+    const token = createSessionToken(account.username)
     return attachSessionCookie(
       NextResponse.json({
         ok: true,
-        user: publicAccount(found),
+        user: publicAccount(account),
         token,
         profileComplete: hasRequiredOnboarding(profile, characters),
         profile,

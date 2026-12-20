@@ -43,7 +43,13 @@ export async function GET(request: Request) {
         tactics: store.tacticalBossOverrides || {},
         canEdit,
       },
-      { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate' } },
+      {
+        headers: {
+          'Cache-Control': session
+            ? 'no-store, no-cache, must-revalidate'
+            : 'public, max-age=60, s-maxage=180, stale-while-revalidate=300',
+        },
+      },
     )
   } catch (err) {
     console.error('strategy/positions GET', err)

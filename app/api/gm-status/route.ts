@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server'
 import {
-  DISCORD_GUILD_ID,
   discordLabel,
   emptyStatus,
+  fetchDiscordWidgetData,
   isWowActivity,
   matchesGmIdentity,
   type GmStatusPayload,
@@ -18,26 +18,16 @@ type WidgetMember = {
   game?: { name?: string } | null
 }
 
-function json(data: GmStatusPayload, status = 200) {
+function json(data: GmStatusPayload, status = 200, cacheControl = 'no-store') {
   return NextResponse.json(data, {
     status,
-    headers: { 'Cache-Control': 'no-store' },
+    headers: { 'Cache-Control': cacheControl },
   })
 }
 
 function asPresence(value: string | undefined): PresenceState | null {
   if (value === 'online' || value === 'idle' || value === 'dnd' || value === 'offline') return value
   return null
-}
-
-async function readJson<T>(url: string): Promise<T | null> {
-  const response = await fetch(url, {
-    cache: 'no-store',
-    headers: { Accept: 'application/json' },
-    signal: AbortSignal.timeout(4000),
-  })
-  if (!response.ok) return null
-  return (await response.json()) as T
 }
 
 function fromWidget(members: WidgetMember[]): GmStatusPayload {
@@ -64,16 +54,18 @@ function fromWidget(members: WidgetMember[]): GmStatusPayload {
 
 export async function GET() {
   try {
-    const widget = await readJson<{ members?: WidgetMember[] }>(
-      `https://discord.com/api/guilds/${DISCORD_GUILD_ID}/widget.json`,
-    )
-    if (widget && Array.isArray(widget.members)) {
-      return json(fromWidget(widget.members))
+    const widget = await fetchDiscordWidgetData()
+    if (Array.isArray(widget.members) && (widget.members.length > 0 || widget.presenceCount > 0)) {
+      return json(
+        fromWidget(widget.members),
+        200,
+        'public, max-age=60, s-maxage=180, stale-while-revalidate=300',
+      )
     }
 
-    return json(emptyStatus('none'))
+    return json(emptyStatus('none'), 200, 'no-store')
   } catch (err) {
     console.error('gm-status', err)
-    return json(emptyStatus('none'))
+    return json(emptyStatus('none'), 200, 'no-store')
   }
 }

@@ -63,9 +63,10 @@ export async function GET(request: Request) {
         }).catch(() => undefined)
       }
     } else if (resolvedRole === 'OnGoing' && !found.siteRankManual) {
-      const promoted = promoteAccountIfArmoryVerified(found)
+      const candidate = { ...found }
+      const promoted = promoteAccountIfArmoryVerified(candidate)
       if (promoted) {
-        resolvedRole = resolveUserRole(found)
+        resolvedRole = resolveUserRole(candidate)
         await mutateGuildStore((s) => {
           const target = s.users.find((u) => u.username.toLowerCase() === session.username.toLowerCase())
           if (target) {

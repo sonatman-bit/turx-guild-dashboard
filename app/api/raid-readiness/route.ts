@@ -37,6 +37,18 @@ import { CLASS_SPECS, hasValidOffSpec } from '@/lib/wow-specs'
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
 
+type ReadinessSummaryBadges = {
+  badges: Record<string, CompactReadinessBadgeData>
+  offSpecBadges: Record<string, CompactReadinessBadgeData>
+}
+
+type ReadinessStoreCacheEntry = {
+  evaluated: ReturnType<typeof evaluateAllGuildRows>
+  summaryBadges?: ReadinessSummaryBadges
+}
+
+const readinessStoreCache = new WeakMap<GuildStore, ReadinessStoreCacheEntry>()
+
 type StoredChar = {
   id?: string
   firstName?: string
@@ -345,39 +357,47 @@ export async function GET(request: Request) {
     }
 
     const readiness = normalizeRaidReadinessState(store.raidReadiness)
-    const { rows, summary } = evaluateAllGuildRows(store)
+    let cacheEntry = readinessStoreCache.get(store)
+    if (!cacheEntry) {
+      cacheEntry = { evaluated: evaluateAllGuildRows(store) }
+      readinessStoreCache.set(store, cacheEntry)
+    }
+    const { rows, summary } = cacheEntry.evaluated
 
     if (summaryOnly) {
-      const badges: Record<string, CompactReadinessBadgeData> = {}
-      const offSpecBadges: Record<string, CompactReadinessBadgeData> = {}
-      for (const row of rows) {
-        const key = row.username.toLowerCase()
-        badges[key] = toCompactReadinessBadge(row)
-        // Also pre-evaluate off-spec EP if the player has a distinct off-spec and a snapshot exists
-        const snap = readiness.snapshots[key]
-        if (row.offSpec && snap && snap.found && snap.slug === row.slug) {
-          const offEval = evaluateCharacterReadiness({
-            username: row.username,
-            characterName: row.characterName,
-            slug: row.slug,
-            armoryUrl: row.armoryUrl,
-            wowClass: row.wowClass,
-            spec: row.offSpec,
-            offSpec: row.spec,
-            level: row.level,
-            snapshot: snap,
-            config: readiness.config,
-            itemCache: readiness.itemCache,
-          })
-          offSpecBadges[key] = toCompactReadinessBadge(offEval)
+      if (!cacheEntry.summaryBadges) {
+        const badges: Record<string, CompactReadinessBadgeData> = {}
+        const offSpecBadges: Record<string, CompactReadinessBadgeData> = {}
+        for (const row of rows) {
+          const key = row.username.toLowerCase()
+          badges[key] = toCompactReadinessBadge(row)
+          // Also pre-evaluate off-spec EP if the player has a distinct off-spec and a snapshot exists
+          const snap = readiness.snapshots[key]
+          if (row.offSpec && snap && snap.found && snap.slug === row.slug) {
+            const offEval = evaluateCharacterReadiness({
+              username: row.username,
+              characterName: row.characterName,
+              slug: row.slug,
+              armoryUrl: row.armoryUrl,
+              wowClass: row.wowClass,
+              spec: row.offSpec,
+              offSpec: row.spec,
+              level: row.level,
+              snapshot: snap,
+              config: readiness.config,
+              itemCache: readiness.itemCache,
+            })
+            offSpecBadges[key] = toCompactReadinessBadge(offEval)
+          }
         }
+        cacheEntry.summaryBadges = { badges, offSpecBadges }
       }
       return NextResponse.json(
         {
           ok: true,
           lastFullScanAt: readiness.lastFullScanAt,
-          badges,
-          offSpecBadges,
+          badges: cacheEntry.summaryBadges.badges,
+          offSpecBadges: cacheEntry.summaryBadges.offSpecBadges,
           canOpenReadinessPage: isOfficer || Boolean(publicMods?.raidReadiness),
         },
         { headers: { 'Cache-Control': 'no-store' } },

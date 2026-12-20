@@ -68,7 +68,7 @@ export function GuildPresenceBar() {
       }
     }
     void load()
-    const timer = window.setInterval(load, 5 * 60_000)
+    const timer = window.setInterval(load, 10 * 60_000)
     return () => {
       cancelled = true
       window.clearInterval(timer)

@@ -21,39 +21,44 @@ export async function GET(request: Request) {
     if (!session) {
       return NextResponse.json({ authenticated: false }, { status: 401 })
     }
-    const store = await loadGuildStore(true)
-    const found = store.users.find((u) => u.username.toLowerCase() === session.username.toLowerCase())
+    let store = await loadGuildStore()
+    let found = store.users.find((u) => u.username.toLowerCase() === session.username.toLowerCase())
+    if (!found) {
+      store = await loadGuildStore(true)
+      found = store.users.find((u) => u.username.toLowerCase() === session.username.toLowerCase())
+    }
     if (!found) {
       return NextResponse.json({ authenticated: false }, { status: 404 })
     }
-    const profile = (found.profile || null) as OnboardingProfile | null
-    let characters = (found.characters || []) as OnboardingCharacter[]
+    const account = { ...found }
+    const profile = (account.profile || null) as OnboardingProfile | null
+    let characters = (account.characters || []) as OnboardingCharacter[]
     const mainChar = characters.find((c) => c.isMain && c.firstName?.trim() && c.lastName?.trim())
     if (mainChar && mainChar.armoryVerified !== true) {
       const synced = await syncMainCharacterArmory(characters, characters)
       if (synced.changed && synced.armoryResult?.ok) {
         characters = synced.characters
-        found.characters = synced.characters
-        promoteAccountIfArmoryVerified(found)
+        account.characters = synced.characters
+        promoteAccountIfArmoryVerified(account)
         await mutateGuildStore((s) => {
-          const target = s.users.find((u) => u.username.toLowerCase() === found.username.toLowerCase())
+          const target = s.users.find((u) => u.username.toLowerCase() === account.username.toLowerCase())
           if (target) {
             target.characters = synced.characters
             promoteAccountIfArmoryVerified(target)
           }
         }).catch(() => undefined)
       }
-    } else if (promoteAccountIfArmoryVerified(found)) {
+    } else if (promoteAccountIfArmoryVerified(account)) {
       await mutateGuildStore((s) => {
-        const target = s.users.find((u) => u.username.toLowerCase() === found.username.toLowerCase())
+        const target = s.users.find((u) => u.username.toLowerCase() === account.username.toLowerCase())
         if (target) promoteAccountIfArmoryVerified(target)
       }).catch(() => undefined)
     }
-    const token = createSessionToken(found.username)
+    const token = createSessionToken(account.username)
     return NextResponse.json(
       {
         ok: true,
-        user: publicAccount(found),
+        user: publicAccount(account),
         token,
         profileComplete: hasRequiredOnboarding(profile, characters),
         profile,

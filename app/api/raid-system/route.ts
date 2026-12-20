@@ -11,6 +11,7 @@ import {
   cloneStarterLootItems,
   defaultAllowBelow60ForRaid,
   defaultQuotaForRaid,
+  defaultRaidSystemStore,
   deriveOutcomeFromFlags,
   eventAllowsBelow60,
   formatTierLabel,
@@ -312,20 +313,30 @@ export async function GET(request: Request) {
     }
 
     const store = await loadGuildStore()
-    const rs = normalizeRaidSystemStore(store.raidSystem)
     const caller = getCallerInfo(session?.username, store)
 
     if (metaOnly) {
+      const publicOnly = searchParams.get('public') === '1'
+      const defaultSettings = defaultRaidSystemStore().settings
+      const rawSettings = store.raidSystem?.settings
+      const publicModules = rawSettings?.publicModules ?? defaultSettings.publicModules
+      const activePhaseId = rawSettings?.activePhaseId ?? defaultSettings.activePhaseId
+      const cacheHeader =
+        publicOnly || !session
+          ? 'public, max-age=60, s-maxage=180, stale-while-revalidate=300'
+          : 'no-store'
       return NextResponse.json(
         {
-          publicModules: rs.settings.publicModules,
-          activePhaseId: rs.settings.activePhaseId,
-          isGm: caller.isGm,
-          isOfficer: caller.isOfficer,
+          publicModules,
+          activePhaseId,
+          isGm: publicOnly ? false : caller.isGm,
+          isOfficer: publicOnly ? false : caller.isOfficer,
         },
-        { headers: { 'Cache-Control': 'no-store' } },
+        { headers: { 'Cache-Control': cacheHeader } },
       )
     }
+
+    const rs = normalizeRaidSystemStore(store.raidSystem)
 
     // External (non-registered) visitors may view public Road Map settings & acknowledgement count
     if (!caller.account) {

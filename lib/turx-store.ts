@@ -1546,12 +1546,12 @@ async function fetchStoreFromBackend(forceRefresh = false): Promise<GuildStore> 
   }
 }
 
-async function readStore(forceRefresh = false): Promise<GuildStore> {
+async function readStore(forceRefresh = false, clone = false): Promise<GuildStore> {
   if (!blobConfigured()) return emptyStore()
 
   const cached = globalForStore.__turxStoreCache
   if (!forceRefresh && cached && Date.now() - cached.fetchedAt < READ_CACHE_TTL_MS) {
-    return cloneStore(cached.store)
+    return clone ? cloneStore(cached.store) : cached.store
   }
 
   // Fast ~20-byte revision check: avoids re-downloading the full guild store when nothing changed
@@ -1561,12 +1561,12 @@ async function readStore(forceRefresh = false): Promise<GuildStore> {
       const remoteRev = await redisGetRev(redis)
       if (remoteRev && remoteRev === cached.rev) {
         cached.fetchedAt = Date.now()
-        return cloneStore(cached.store)
+        return clone ? cloneStore(cached.store) : cached.store
       }
     } catch (err) {
       if (!forceRefresh) {
         console.warn('Redis rev check failed, serving stale warm cache:', err)
-        return cloneStore(cached.store)
+        return clone ? cloneStore(cached.store) : cached.store
       }
       throw err
     }
@@ -1574,7 +1574,7 @@ async function readStore(forceRefresh = false): Promise<GuildStore> {
 
   if (!forceRefresh && globalForStore.__turxStoreInFlight) {
     const shared = await globalForStore.__turxStoreInFlight
-    return cloneStore(shared)
+    return clone ? cloneStore(shared) : shared
   }
 
   const promise = fetchStoreFromBackend(forceRefresh).finally(() => {
@@ -1582,7 +1582,7 @@ async function readStore(forceRefresh = false): Promise<GuildStore> {
   })
   globalForStore.__turxStoreInFlight = promise
   const store = await promise
-  return cloneStore(store)
+  return clone ? cloneStore(store) : store
 }
 
 async function sendDailyBackupEmail(dateStr: string, jsonText: string, store: GuildStore) {
@@ -1686,7 +1686,7 @@ async function writeStore(store: GuildStore) {
   if (redis) {
     const nextRev = await redisSetStore(redis, normalized)
     globalForStore.__turxStoreCache = {
-      store: cloneStore(normalized),
+      store: normalized,
       fetchedAt: Date.now(),
       rev: nextRev,
     }
@@ -1703,23 +1703,23 @@ async function writeStore(store: GuildStore) {
   })
 
   globalForStore.__turxStoreCache = {
-    store: cloneStore(normalized),
+    store: normalized,
     fetchedAt: Date.now(),
     etag: putResult.etag,
   }
 }
 
 export async function loadGuildStore(forceRefresh = false) {
-  return readStore(forceRefresh)
+  return readStore(forceRefresh, false)
 }
 
 export async function mutateGuildStore<T>(mutator: (store: GuildStore) => T | Promise<T>) {
   const redis = getRedisCredentials()
   const lockToken = redis ? await acquireRedisLock(redis) : null
   try {
-    // Always force a fresh backend read before mutating so a warm instance never overwrites newer writes
+    // Always force a fresh backend read & deep clone before mutating so a warm instance never corrupts cache or overwrites newer writes
     const warmCache = globalForStore.__turxStoreCache?.store
-    const fresh = await readStore(true)
+    const fresh = await readStore(true, true)
     const store =
       warmCache && fresh.users.length === 0 && warmCache.users.length > 0
         ? mergeGuildStores(fresh, warmCache)

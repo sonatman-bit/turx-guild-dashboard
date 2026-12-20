@@ -59,7 +59,7 @@ export function HeroLanding({ onNavigate }: { onNavigate: (tab: TabId) => void }
     }
 
     void fetchWidget()
-    const timer = setInterval(fetchWidget, 10 * 60_000)
+    const timer = setInterval(fetchWidget, 15 * 60_000)
     return () => {
       active = false
       clearInterval(timer)

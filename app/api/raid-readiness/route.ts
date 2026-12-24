@@ -43,11 +43,21 @@ type ReadinessSummaryBadges = {
 }
 
 type ReadinessStoreCacheEntry = {
-  evaluated: ReturnType<typeof evaluateAllGuildRows>
+  readiness: ReturnType<typeof normalizeRaidReadinessState>
+  evaluated?: ReturnType<typeof evaluateAllGuildRows>
   summaryBadges?: ReadinessSummaryBadges
 }
 
 const readinessStoreCache = new WeakMap<GuildStore, ReadinessStoreCacheEntry>()
+
+function getCachedReadinessEntry(store: GuildStore): ReadinessStoreCacheEntry {
+  let entry = readinessStoreCache.get(store)
+  if (!entry) {
+    entry = { readiness: normalizeRaidReadinessState(store.raidReadiness) }
+    readinessStoreCache.set(store, entry)
+  }
+  return entry
+}
 
 type StoredChar = {
   id?: string
@@ -140,7 +150,10 @@ function collectEquippedItemIds(snapshots: Iterable<StoredReadinessSnapshot | nu
   return ids
 }
 
-function evaluateAllGuildRows(store: GuildStore): {
+function evaluateAllGuildRows(
+  store: GuildStore,
+  preNormalized?: ReturnType<typeof normalizeRaidReadinessState>,
+): {
   rows: EvaluatedReadinessRow[]
   summary: {
     totalMembers: number
@@ -153,7 +166,7 @@ function evaluateAllGuildRows(store: GuildStore): {
     avgEpByRole: Record<ReadinessRoleGroup, number>
   }
 } {
-  const readiness = normalizeRaidReadinessState(store.raidReadiness)
+  const readiness = preNormalized ?? normalizeRaidReadinessState(store.raidReadiness)
   const rows: EvaluatedReadinessRow[] = []
 
   for (const account of store.users) {
@@ -286,7 +299,7 @@ export async function GET(request: Request) {
 
     // Self readiness card on Profile page: any logged-in member can view their own character's readiness
     if (selfOnly && session) {
-      const readiness = normalizeRaidReadinessState(store.raidReadiness)
+      const { readiness } = getCachedReadinessEntry(store)
       const caller = store.users.find((u) => u.username.toLowerCase() === session.username.toLowerCase())
       const target = caller ? resolveMainTarget(caller) : null
       if (!target) {
@@ -356,11 +369,10 @@ export async function GET(request: Request) {
       }
     }
 
-    const readiness = normalizeRaidReadinessState(store.raidReadiness)
-    let cacheEntry = readinessStoreCache.get(store)
-    if (!cacheEntry) {
-      cacheEntry = { evaluated: evaluateAllGuildRows(store) }
-      readinessStoreCache.set(store, cacheEntry)
+    const cacheEntry = getCachedReadinessEntry(store)
+    const readiness = cacheEntry.readiness
+    if (!cacheEntry.evaluated) {
+      cacheEntry.evaluated = evaluateAllGuildRows(store, readiness)
     }
     const { rows, summary } = cacheEntry.evaluated
 

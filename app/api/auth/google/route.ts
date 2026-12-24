@@ -15,7 +15,14 @@ export async function GET(request: Request) {
   const enabled = isGoogleAuthConfigured() && blobConfigured()
 
   if (searchParams.get('status') === '1') {
-    return NextResponse.json({ enabled }, { headers: { 'Cache-Control': 'no-store' } })
+    return NextResponse.json(
+      { enabled },
+      {
+        headers: {
+          'Cache-Control': 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400',
+        },
+      },
+    )
   }
 
   if (!enabled) {

@@ -33,9 +33,16 @@ export async function GET(request: Request) {
     )
     if (!user) return json({ error: 'Kullanıcı bulunamadı.' }, 404)
 
+    const countOnly = new URL(request.url).searchParams.get('countOnly') === '1'
     const role = resolveUserRole(user)
-    const charName = resolveUserCharacterName(user)
     const result = getUserVisibleMessages(store, user.username, role)
+    if (countOnly) {
+      return json({
+        ok: true,
+        unreadCount: result.unreadCount,
+      })
+    }
+    const charName = resolveUserCharacterName(user)
     const personalizedMessages = result.messages.map((m) => ({
       ...m,
       title: personalizeMessageText(m.title, charName),

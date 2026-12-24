@@ -59,7 +59,7 @@ export async function GET() {
       return json(
         fromWidget(widget.members),
         200,
-        'public, max-age=60, s-maxage=180, stale-while-revalidate=300',
+        'public, max-age=120, s-maxage=300, stale-while-revalidate=600',
       )
     }
 

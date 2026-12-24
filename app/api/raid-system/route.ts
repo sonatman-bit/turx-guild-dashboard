@@ -49,6 +49,7 @@ import {
   type RaidEventSignup,
   type RaiderTargetSlot,
   type RaidRoleType,
+  type RaidSystemStore,
   type RosterTemplateSize,
   type RosterTemplateSlot,
   type WowItemTooltipData,
@@ -78,6 +79,30 @@ import { CLASS_SPECS, hasValidOffSpec, roleForWowSpec } from '@/lib/wow-specs'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
+
+type RaidSystemRosterCacheEntry = {
+  guildMembers: ReturnType<typeof extractGuildMainMembers>
+  leaderboards: Map<string, ReturnType<typeof computeAttendanceLeaderboard>>
+}
+
+type RaidSystemStoreCacheEntry = {
+  rs: RaidSystemStore
+  byRoster: WeakMap<Map<string, ArmoryGuildRosterMember>, RaidSystemRosterCacheEntry>
+}
+
+const raidSystemStoreCache = new WeakMap<GuildStore, RaidSystemStoreCacheEntry>()
+
+function getCachedRaidSystemEntry(store: GuildStore): RaidSystemStoreCacheEntry {
+  let entry = raidSystemStoreCache.get(store)
+  if (!entry) {
+    entry = {
+      rs: normalizeRaidSystemStore(store.raidSystem),
+      byRoster: new WeakMap(),
+    }
+    raidSystemStoreCache.set(store, entry)
+  }
+  return entry
+}
 
 type StoredCharacter = {
   id?: string
@@ -323,7 +348,7 @@ export async function GET(request: Request) {
       const activePhaseId = rawSettings?.activePhaseId ?? defaultSettings.activePhaseId
       const cacheHeader =
         publicOnly || !session
-          ? 'public, max-age=60, s-maxage=180, stale-while-revalidate=300'
+          ? 'public, max-age=60, s-maxage=300, stale-while-revalidate=600'
           : 'no-store'
       return NextResponse.json(
         {
@@ -336,7 +361,8 @@ export async function GET(request: Request) {
       )
     }
 
-    const rs = normalizeRaidSystemStore(store.raidSystem)
+    const rsEntry = getCachedRaidSystemEntry(store)
+    const rs = rsEntry.rs
 
     // External (non-registered) visitors may view public Road Map settings & acknowledgement count
     if (!caller.account) {
@@ -363,7 +389,7 @@ export async function GET(request: Request) {
           attendanceLeaderboard: [],
           guildMembers: [],
         },
-        { headers: { 'Cache-Control': 'no-store' } },
+        { headers: { 'Cache-Control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=600' } },
       )
     }
 
@@ -405,8 +431,21 @@ export async function GET(request: Request) {
 
     const phaseId = requestedPhase || rs.settings.activePhaseId
     const armoryRosterMap = await loadTurxGuildRosterRanks().catch(() => new Map<string, ArmoryGuildRosterMember>())
-    const attendanceLeaderboard = computeAttendanceLeaderboard(store, phaseId, armoryRosterMap)
-    const guildMembers = extractGuildMainMembers(store, armoryRosterMap)
+    let rosterEntry = rsEntry.byRoster.get(armoryRosterMap)
+    if (!rosterEntry) {
+      rosterEntry = {
+        guildMembers: extractGuildMainMembers(store, armoryRosterMap),
+        leaderboards: new Map(),
+      }
+      rsEntry.byRoster.set(armoryRosterMap, rosterEntry)
+    }
+    let cachedLeaderboard = rosterEntry.leaderboards.get(phaseId)
+    if (!cachedLeaderboard) {
+      cachedLeaderboard = computeAttendanceLeaderboard(store, phaseId, armoryRosterMap)
+      rosterEntry.leaderboards.set(phaseId, cachedLeaderboard)
+    }
+    let attendanceLeaderboard = cachedLeaderboard
+    let guildMembers = rosterEntry.guildMembers
 
     // Ensure the logged-in member's own WoW Armory level is fresh if stored level is missing or < 60
     const callerChars = Array.isArray(caller.account.characters)
@@ -423,10 +462,13 @@ export async function GET(request: Request) {
         )
         if (snap.found && typeof snap.level === 'number' && snap.level > 0) {
           const ownLower = caller.account.username.toLowerCase()
-          const gmRow = guildMembers.find((m) => m.username.toLowerCase() === ownLower)
-          if (gmRow) gmRow.level = snap.level
-          const lbRow = attendanceLeaderboard.find((r) => r.username.toLowerCase() === ownLower)
-          if (lbRow) lbRow.level = snap.level
+          const nextLevel = snap.level
+          guildMembers = guildMembers.map((m) =>
+            m.username.toLowerCase() === ownLower ? { ...m, level: nextLevel } : m,
+          )
+          attendanceLeaderboard = attendanceLeaderboard.map((r) =>
+            r.username.toLowerCase() === ownLower ? { ...r, level: nextLevel } : r,
+          )
         }
       } catch {
         // Non-fatal: keep stored level

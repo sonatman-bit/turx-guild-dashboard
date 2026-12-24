@@ -22,7 +22,7 @@ export async function GET() {
     const store = await loadGuildStore()
     return NextResponse.json(
       { siteCopy: normalizeSiteCopy(store.siteCopy) },
-      { headers: { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600' } },
+      { headers: { 'Cache-Control': 'public, max-age=180, s-maxage=1800, stale-while-revalidate=3600' } },
     )
   } catch (err) {
     console.error('site-copy GET', err)

@@ -74,7 +74,9 @@ function publicUser(account: StoredAccount): UserAccount {
   return { username: account.username, email: account.email, role: roleForEmail(account.email) }
 }
 
-async function pushLocalAccountsToServer() {
+const LOCAL_SYNC_SIG_KEY = 'turx_local_synced_sig_v1'
+
+async function pushLocalAccountsToServer(force = false) {
   if (typeof window === 'undefined') return
   const accounts = getRegisteredUsers().map((account) => ({
     username: account.username,
@@ -85,12 +87,27 @@ async function pushLocalAccountsToServer() {
     characters: loadOnboardingCharacters(account.username),
   }))
   if (accounts.length === 0) return
-  await fetch('/api/auth/sync-local', {
+  const sig = JSON.stringify(accounts.map((a) => [a.username, a.email, a.passwordHash]))
+  if (!force) {
+    try {
+      if (localStorage.getItem(LOCAL_SYNC_SIG_KEY) === sig) return
+    } catch {
+      // ignore storage errors
+    }
+  }
+  const res = await fetch('/api/auth/sync-local', {
     method: 'POST',
     credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ accounts }),
-  }).catch(() => undefined)
+  }).catch(() => null)
+  if (res?.ok) {
+    try {
+      localStorage.setItem(LOCAL_SYNC_SIG_KEY, sig)
+    } catch {
+      // ignore storage errors
+    }
+  }
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
@@ -404,7 +421,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             body: JSON.stringify({ username: found.username, email: found.email, password }),
           }).catch(() => undefined)
         }
-        await pushLocalAccountsToServer()
+        await pushLocalAccountsToServer(true)
         response = await serverLogin(found?.username || username, password)
         if (response.ok) return applyServerSession(response)
         if (response.status === 401) return 'bad_password'
@@ -582,14 +599,18 @@ export function AuthNavbarWidget({
 
   useEffect(() => {
     setMounted(true)
-    fetch('/api/auth/google?status=1', { cache: 'no-store' })
+  }, [])
+
+  useEffect(() => {
+    if (!mounted || user) return
+    fetch('/api/auth/google?status=1')
       .then(async (res) => {
         if (!res.ok) return
         const data = (await res.json().catch(() => ({}))) as { enabled?: boolean }
         setGoogleEnabled(Boolean(data.enabled))
       })
       .catch(() => setGoogleEnabled(false))
-  }, [])
+  }, [mounted, user])
 
   useEffect(() => {
     if (!user) {
@@ -598,13 +619,16 @@ export function AuthNavbarWidget({
       return
     }
 
-    const update = () => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+    const refreshAvatar = () => {
       const prof = loadOnboardingProfile(user.username)
       if (prof?.selectedAvatar) {
         setUserAvatar(prof.selectedAvatar)
       }
-      fetch('/api/messages', { credentials: 'same-origin', headers: authHeaders() })
+    }
+
+    const fetchUnreadCount = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+      fetch('/api/messages?countOnly=1', { credentials: 'same-origin', headers: authHeaders() })
         .then(async (res) => {
           if (!res.ok) return
           const data = (await res.json().catch(() => ({}))) as { unreadCount?: number }
@@ -615,15 +639,15 @@ export function AuthNavbarWidget({
         .catch(() => undefined)
     }
 
-    update()
-    const handleUpdate = () => update()
-    window.addEventListener('turx:messages-updated', handleUpdate)
-    window.addEventListener('turx:profile-saved', handleUpdate)
-    const interval = setInterval(update, 15 * 60_000)
+    refreshAvatar()
+    fetchUnreadCount()
+    window.addEventListener('turx:messages-updated', fetchUnreadCount)
+    window.addEventListener('turx:profile-saved', refreshAvatar)
+    const interval = setInterval(fetchUnreadCount, 20 * 60_000)
 
     return () => {
-      window.removeEventListener('turx:messages-updated', handleUpdate)
-      window.removeEventListener('turx:profile-saved', handleUpdate)
+      window.removeEventListener('turx:messages-updated', fetchUnreadCount)
+      window.removeEventListener('turx:profile-saved', refreshAvatar)
       clearInterval(interval)
     }
   }, [user?.username])

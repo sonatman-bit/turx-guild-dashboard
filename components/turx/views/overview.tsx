@@ -15,8 +15,17 @@ function useCountdown(target: string) {
   const [now, setNow] = useState<number | null>(null)
   useEffect(() => {
     setNow(Date.now())
-    const t = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(t)
+    const t = setInterval(() => {
+      if (!document.hidden) setNow(Date.now())
+    }, 1000)
+    const onVis = () => {
+      if (!document.hidden) setNow(Date.now())
+    }
+    document.addEventListener('visibilitychange', onVis)
+    return () => {
+      clearInterval(t)
+      document.removeEventListener('visibilitychange', onVis)
+    }
   }, [])
   if (now === null) return null
   const diff = Math.max(0, new Date(target).getTime() - now)
@@ -192,8 +201,7 @@ function StreamRadar() {
               </a>
               <div className="flex items-center gap-3 p-3">
                 <span className="relative flex size-2.5 shrink-0">
-                  <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-70" />
-                  <span className="relative inline-flex size-2.5 rounded-full bg-emerald-400" />
+                  <span className="relative inline-flex size-2.5 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.8)]" />
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold">

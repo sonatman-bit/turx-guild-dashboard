@@ -604,7 +604,7 @@ export function RecruitView({ onNavigate, canOpenRoadmap = true }: RecruitViewPr
 
       {/* Alt Kısım Büyük Başvuru Çağrısı */}
       <div className="flex flex-col items-center justify-center p-8 rounded-2xl border border-gold/30 bg-gradient-to-b from-[#071422] to-card text-center gap-4 shadow-xl">
-        <Swords className="size-10 text-gold animate-pulse" />
+        <Swords className="size-10 text-gold" />
         <div className="space-y-1">
           <h3 className="font-display text-xl font-bold text-foreground">Sıra Sende, TURX Kadrosuna Katıl!</h3>
           <p className="text-xs text-muted-foreground max-w-md">

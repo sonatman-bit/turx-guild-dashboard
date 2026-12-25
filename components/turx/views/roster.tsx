@@ -388,7 +388,7 @@ export function RosterView() {
               className={cn(
                 'size-2.5 rounded-full shrink-0 transition-colors',
                 m.bnet.inGame
-                  ? 'bg-emerald-400 shadow-[0_0_8px_rgb(52,211,153/0.9)] animate-pulse'
+                  ? 'bg-emerald-400 shadow-[0_0_8px_rgb(52,211,153/0.9)]'
                   : m.bnet.online
                     ? 'bg-emerald-400 shadow-[0_0_6px_rgb(52,211,153/0.8)]'
                     : 'bg-red-500/80 shadow-[0_0_6px_rgb(239,68,68/0.5)]',

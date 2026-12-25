@@ -540,7 +540,7 @@ export function RosterTemplatePanel({
                               {/* Officer Hover Action Pill (never crowds or wraps box text) */}
                               {isOfficer && (
                                 <div
-                                  className="absolute top-1 right-1 flex items-center gap-0.5 rounded-md border border-border/80 bg-[#06111e]/95 px-1 py-0.5 opacity-0 shadow-md backdrop-blur-sm transition group-hover:opacity-100"
+                                  className="absolute top-1 right-1 flex items-center gap-0.5 rounded-md border border-border/80 bg-[#06111e]/95 px-1 py-0.5 opacity-0 shadow-md transition group-hover:opacity-100"
                                   onClick={(e) => e.stopPropagation()}
                                 >
                                   <span

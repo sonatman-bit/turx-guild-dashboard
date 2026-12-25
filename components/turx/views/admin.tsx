@@ -1601,8 +1601,7 @@ interface AdminMainChangeRequestDto {
             <span className="relative flex size-9 shrink-0 items-center justify-center rounded-lg border border-red-400/50 bg-red-500/20 text-red-200">
               <MessageSquareLock className="size-4.5" />
               <span className="absolute -top-1 -right-1 flex size-2.5">
-                <span className="absolute inline-flex size-full animate-ping rounded-full bg-red-400 opacity-85" />
-                <span className="relative inline-flex size-2.5 rounded-full bg-red-500" />
+                <span className="relative inline-flex size-2.5 rounded-full bg-red-500 shadow-[0_0_6px_rgba(239,68,68,0.85)]" />
               </span>
             </span>
             <div className="min-w-0">
@@ -1739,7 +1738,7 @@ interface AdminMainChangeRequestDto {
       {/* Compact, Sleek Segmented Tab Navigation Bar */}
       <nav
         aria-label="GM Kontrol Merkezi Sekmeleri"
-        className="overflow-x-auto rounded-2xl border border-border/80 bg-[#071422]/90 p-1.5 shadow-[0_6px_24px_rgba(0,0,0,0.3)] backdrop-blur-sm"
+        className="overflow-x-auto rounded-2xl border border-border/80 bg-[#071422]/95 p-1.5 shadow-[0_6px_24px_rgba(0,0,0,0.3)]"
       >
         <div className="grid min-w-[920px] grid-cols-8 gap-1">
           {(
@@ -1840,7 +1839,7 @@ interface AdminMainChangeRequestDto {
                     className={cn(
                       'inline-flex min-w-[18px] items-center justify-center rounded-full px-1.5 py-0.5 font-mono text-[10px] leading-none font-bold',
                       item.urgent
-                        ? 'bg-red-500 text-white shadow-[0_0_8px_rgba(239,68,68,0.8)] animate-pulse'
+                        ? 'bg-red-500 text-white shadow-[0_0_8px_rgba(239,68,68,0.8)]'
                         : item.highlight
                           ? 'bg-amber-400/25 text-amber-200 ring-1 ring-amber-400/50'
                           : active
@@ -2115,7 +2114,7 @@ interface AdminMainChangeRequestDto {
                         <span className="text-red-300">
                           ⚠️ Silinmesi Gereken Kullanıcılar ({persistedAudit!.flaggedUsers.length})
                         </span>
-                        <Badge className="border-red-500/60 bg-red-500/20 text-red-200 text-[10px] animate-pulse">
+                        <Badge className="border-red-500/60 bg-red-500/20 text-red-200 text-[10px]">
                           Manuel Onay Bekliyor
                         </Badge>
                       </>
@@ -3288,7 +3287,7 @@ interface AdminMainChangeRequestDto {
             </div>
 
             {adminMessagesLoading && adminMessages.length === 0 ? (
-              <div className="py-8 text-center text-xs text-muted-foreground animate-pulse">
+              <div className="py-8 text-center text-xs text-muted-foreground motion-safe:animate-pulse">
                 Mesajlar ve okundu raporları yükleniyor...
               </div>
             ) : adminMessages.length === 0 ? (
@@ -3542,7 +3541,7 @@ interface AdminMainChangeRequestDto {
           </div>
 
           {anonymousLoading && anonymousMessages.length === 0 ? (
-            <div className="py-10 text-center text-xs text-muted-foreground animate-pulse">
+            <div className="py-10 text-center text-xs text-muted-foreground motion-safe:animate-pulse">
               Anonim mesajlar yükleniyor...
             </div>
           ) : filteredAnonymousMessages.length === 0 ? (
@@ -3578,7 +3577,7 @@ interface AdminMainChangeRequestDto {
                       <div className="flex flex-wrap items-center gap-2">
                         {!msg.isRead ? (
                           <span className="inline-flex items-center gap-1.5 rounded-full border border-red-400/70 bg-red-500/20 px-2.5 py-0.5 text-[10px] font-black tracking-wider text-red-200 uppercase">
-                            <span className="size-1.5 rounded-full bg-red-400 animate-ping" />
+                            <span className="size-1.5 rounded-full bg-red-400 shadow-[0_0_6px_rgba(248,113,113,0.8)]" />
                             Okunmamış
                           </span>
                         ) : (

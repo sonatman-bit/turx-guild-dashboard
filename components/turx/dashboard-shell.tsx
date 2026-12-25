@@ -143,6 +143,19 @@ function DashboardShellInner() {
     setMounted(true)
   }, [])
 
+  useEffect(() => {
+    if (!mounted) return
+    const syncVisibility = () => {
+      document.documentElement.classList.toggle('turx-page-hidden', document.hidden)
+    }
+    syncVisibility()
+    document.addEventListener('visibilitychange', syncVisibility)
+    return () => {
+      document.removeEventListener('visibilitychange', syncVisibility)
+      document.documentElement.classList.remove('turx-page-hidden')
+    }
+  }, [mounted])
+
   const fetchPublicFlags = useCallback(async (forceFresh = false) => {
     try {
       const res = await fetch(

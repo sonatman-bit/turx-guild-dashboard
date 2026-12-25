@@ -1088,7 +1088,7 @@ export function AuthNavbarWidget({
               <span className="absolute -bottom-0.5 -right-0.5 size-3 rounded-full border-2 border-card bg-success z-10" />
               {unreadCount > 0 && (
                 <span
-                  className="absolute -top-1 -right-1 z-20 flex size-4 items-center justify-center rounded-full bg-destructive text-[10px] font-black text-white shadow-[0_0_8px_rgba(239,68,68,0.8)] animate-pulse"
+                  className="absolute -top-1 -right-1 z-20 flex size-4 items-center justify-center rounded-full bg-destructive text-[10px] font-black text-white shadow-[0_0_8px_rgba(239,68,68,0.8)]"
                   title={`${unreadCount} okunmamış mesaj`}
                 >
                   {unreadCount > 9 ? '9+' : unreadCount}
@@ -1127,8 +1127,8 @@ export function AuthNavbarWidget({
                   'relative flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border transition cursor-pointer',
                   adminCenter.totalCount > 0
                     ? adminCenter.highPriorityCount > 0
-                      ? 'border-red-500/80 bg-red-500/20 text-red-200 hover:bg-red-500/30 shadow-[0_0_14px_rgba(239,68,68,0.45)] animate-pulse'
-                      : 'border-gold/70 bg-gold/20 text-gold hover:bg-gold/30 shadow-[0_0_12px_rgba(212,175,55,0.4)] animate-pulse'
+                      ? 'border-red-500/80 bg-red-500/20 text-red-200 hover:bg-red-500/30 shadow-[0_0_14px_rgba(239,68,68,0.45)]'
+                      : 'border-gold/70 bg-gold/20 text-gold hover:bg-gold/30 shadow-[0_0_12px_rgba(212,175,55,0.4)]'
                     : 'border-border/80 bg-background/50 text-muted-foreground hover:border-gold/40 hover:text-gold',
                 )}
                 title={
@@ -1142,14 +1142,10 @@ export function AuthNavbarWidget({
                     <span className="relative flex size-2.5 shrink-0">
                       <span
                         className={cn(
-                          'absolute inline-flex size-full animate-ping rounded-full opacity-80',
-                          adminCenter.highPriorityCount > 0 ? 'bg-red-400' : 'bg-gold',
-                        )}
-                      />
-                      <span
-                        className={cn(
                           'relative inline-flex size-2.5 rounded-full',
-                          adminCenter.highPriorityCount > 0 ? 'bg-red-500' : 'bg-gold',
+                          adminCenter.highPriorityCount > 0
+                            ? 'bg-red-500 shadow-[0_0_6px_rgba(239,68,68,0.85)]'
+                            : 'bg-gold shadow-[0_0_6px_rgba(212,175,55,0.85)]',
                         )}
                       />
                     </span>
@@ -1169,7 +1165,7 @@ export function AuthNavbarWidget({
                 className="relative flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-gold/15 border border-gold/50 text-gold hover:bg-gold/25 transition cursor-pointer shadow-[0_0_10px_rgba(212,175,55,0.25)]"
                 title={`${unreadCount} okunmamış lonca mesajı (Profile Git)`}
               >
-                <Bell className="size-3.5 text-gold animate-bounce" />
+                <Bell className="size-3.5 text-gold" />
                 <span className="text-xs font-bold">{unreadCount}</span>
               </button>
             )}

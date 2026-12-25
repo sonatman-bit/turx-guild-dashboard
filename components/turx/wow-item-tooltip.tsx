@@ -184,7 +184,7 @@ export function WowItemHeaderWithTooltip({
           <div
             role="tooltip"
             style={{ top: pos.top, left: pos.left }}
-            className="pointer-events-none fixed z-[120] w-[325px] max-w-[92vw] rounded-lg border border-[#8d9cb0]/80 bg-[#080d18]/97 p-3.5 text-[12px] leading-snug shadow-[0_14px_45px_rgba(0,0,0,0.85),inset_0_0_0_1px_rgba(255,255,255,0.08)] backdrop-blur-md animate-in fade-in zoom-in-95 duration-100"
+            className="pointer-events-none fixed z-[120] w-[325px] max-w-[92vw] rounded-lg border border-[#8d9cb0]/80 bg-[#080d18]/97 p-3.5 text-[12px] leading-snug shadow-[0_14px_45px_rgba(0,0,0,0.85),inset_0_0_0_1px_rgba(255,255,255,0.08)] animate-in fade-in zoom-in-95 duration-100"
           >
             {/* Header with icon + Quality colored title */}
             <div className="flex items-start gap-3">

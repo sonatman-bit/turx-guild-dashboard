@@ -347,9 +347,16 @@ export function NarratedTacticsPlayer({ guide, rosterCount, rosterLabel }: Narra
     let rafId = 0
     let lastTs = performance.now()
 
+    let lastUiCommit = 0
+
     const tick = (now: number) => {
       const dt = Math.min(0.1, (now - lastTs) / 1000)
       lastTs = now
+
+      if (typeof document !== 'undefined' && document.hidden) {
+        rafId = requestAnimationFrame(tick)
+        return
+      }
 
       const audio = audioRef.current
       const usingAudioClock =
@@ -357,21 +364,32 @@ export function NarratedTacticsPlayer({ guide, rosterCount, rosterLabel }: Narra
 
       if (usingAudioClock) {
         const t = audio.currentTime
-        setCurrentSec(t)
         if (t >= guide.totalDurationSec) {
+          currentSecRef.current = t
+          setCurrentSec(t)
           setIsPlaying(false)
           audio.pause()
           return
         }
+        currentSecRef.current = t
+        if (now - lastUiCommit >= 33) {
+          lastUiCommit = now
+          setCurrentSec(t)
+        }
       } else {
         const nextT = currentSecRef.current + dt * playbackRateRef.current
         if (nextT >= guide.totalDurationSec) {
+          currentSecRef.current = guide.totalDurationSec
           setCurrentSec(guide.totalDurationSec)
           setIsPlaying(false)
           if (audio && !audio.paused) audio.pause()
           return
         }
-        setCurrentSec(nextT)
+        currentSecRef.current = nextT
+        if (now - lastUiCommit >= 33) {
+          lastUiCommit = now
+          setCurrentSec(nextT)
+        }
       }
 
       rafId = requestAnimationFrame(tick)
@@ -1318,7 +1336,7 @@ export function NarratedTacticsPlayer({ guide, rosterCount, rosterLabel }: Narra
 
             {/* CONTEXTUAL TOP-LEFT BOSS/GHOST HEALTH BAR */}
             {hasStarted && activeHealthBar && (
-              <div className="pointer-events-none absolute top-1.5 left-1.5 z-10 w-44 rounded-md border border-border/80 bg-[#040c16]/85 p-1.5 backdrop-blur-sm sm:w-52">
+              <div className="pointer-events-none absolute top-1.5 left-1.5 z-10 w-44 rounded-md border border-border/80 bg-[#040c16]/94 p-1.5 sm:w-52">
                 <div className="mb-1 flex items-center justify-between text-[10px] font-bold text-foreground">
                   <span className="truncate">{activeHealthBar.title}</span>
                   <span className="ml-2 font-mono text-amber-300">%{activeHealthBar.pct}</span>
@@ -1351,7 +1369,7 @@ export function NarratedTacticsPlayer({ guide, rosterCount, rosterLabel }: Narra
                 className="pointer-events-none absolute inset-x-0 top-3 z-10 flex justify-center"
                 style={{ opacity: activeBannerOpacity }}
               >
-                <div className="rounded-lg border border-gold/40 bg-[#040b15]/80 px-4 py-1 text-center shadow-lg backdrop-blur-sm">
+                <div className="rounded-lg border border-gold/40 bg-[#040b15]/92 px-4 py-1 text-center shadow-lg">
                   <span className="font-display text-sm font-bold tracking-wide text-gold sm:text-base">
                     {frame.activeStep.stepBannerTitle}
                   </span>
@@ -1361,7 +1379,7 @@ export function NarratedTacticsPlayer({ guide, rosterCount, rosterLabel }: Narra
 
             {/* FIGHT SUMMARY OVERLAY CHECKLIST */}
             {hasStarted && frame.activeStep.summaryItems && frame.activeStep.summaryItems.length > 0 && (
-              <div className="pointer-events-none absolute inset-0 z-20 flex flex-col justify-center bg-[#040911]/92 px-5 py-4 backdrop-blur-[2px] sm:px-8">
+              <div className="pointer-events-none absolute inset-0 z-20 flex flex-col justify-center bg-[#040911]/96 px-5 py-4 sm:px-8">
                 <div className="mb-2.5 flex items-center justify-between border-b border-border/70 pb-1.5">
                   <span className="font-display text-sm font-bold text-gold sm:text-base">
                     Savaş Özeti — {guide.bossName}
@@ -1401,7 +1419,7 @@ export function NarratedTacticsPlayer({ guide, rosterCount, rosterLabel }: Narra
 
             {/* COMPACT CORNER HUD: Fight Time & Slim Cast Bar */}
             <div className="pointer-events-none absolute top-1.5 right-1.5 flex flex-col items-end gap-1">
-              <div className="rounded-md border border-border/70 bg-[#040c16]/75 px-2 py-0.5 backdrop-blur-sm">
+              <div className="rounded-md border border-border/70 bg-[#040c16]/90 px-2 py-0.5">
                 <span className="mr-1 text-[9px] font-semibold text-muted-foreground uppercase">Süre</span>
                 <span className="font-mono text-xs font-bold text-foreground">
                   {formatClock(frame.fightTimeSec)}
@@ -1409,7 +1427,7 @@ export function NarratedTacticsPlayer({ guide, rosterCount, rosterLabel }: Narra
               </div>
 
               {activeCast && (
-                <div className="w-36 overflow-hidden rounded-md border border-border/75 bg-[#040c16]/85 p-1 backdrop-blur-sm sm:w-44">
+                <div className="w-36 overflow-hidden rounded-md border border-border/75 bg-[#040c16]/94 p-1 sm:w-44">
                   <div className="mb-0.5 flex items-center justify-between text-[9px] font-bold text-foreground">
                     <span className="truncate">{activeCast.spellName}</span>
                     <span className="ml-1 font-mono text-amber-300">{activeCast.remaining.toFixed(1)}s</span>
@@ -1428,7 +1446,7 @@ export function NarratedTacticsPlayer({ guide, rosterCount, rosterLabel }: Narra
 
             {/* INITIAL PLAY OVERLAY */}
             {!hasStarted && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[#040a13]/72 px-4 text-center backdrop-blur-[2px]">
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[#040a13]/88 px-4 text-center">
                 <div className="rounded-full border border-gold/45 bg-gold/10 px-3 py-1 text-[11px] font-bold tracking-wider text-gold uppercase">
                   WoWF Guides Tarzı · Türkçe Sesli 2D Demo
                 </div>

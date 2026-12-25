@@ -451,7 +451,6 @@ function OffSpecWarningLight({ title, size = 'sm' }: { title?: string; size?: 's
       title={title || 'Off-Spec ile raide dahil edildi'}
       aria-label={title || 'Off-Spec ile raide dahil edildi'}
     >
-      <span className="absolute inline-flex size-full animate-ping rounded-full bg-amber-400 opacity-90" />
       <span className={cn('relative inline-flex rounded-full bg-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.95)]', dim)} />
     </span>
   )
@@ -4311,8 +4310,7 @@ function EventWorkspace({
                         ) : (
                           <Badge className="inline-flex items-center gap-1.5 border-amber-400/60 bg-amber-500/15 text-[10px] font-bold tracking-wide text-amber-200 uppercase">
                             <span className="relative flex size-1.5 shrink-0">
-                              <span className="absolute inline-flex size-full animate-ping rounded-full bg-amber-400 opacity-85" />
-                              <span className="relative inline-flex size-1.5 rounded-full bg-amber-400" />
+                              <span className="relative inline-flex size-1.5 rounded-full bg-amber-400 shadow-[0_0_6px_rgba(251,191,36,0.85)]" />
                             </span>
                             Taslak
                           </Badge>

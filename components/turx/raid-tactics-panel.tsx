@@ -566,7 +566,7 @@ function TacticalArenaBoard({
       {customMarkers.length > 0 && (
         <div
           onPointerDown={(e) => e.stopPropagation()}
-          className="absolute top-2.5 right-2.5 z-30 max-w-[210px] rounded-xl border border-gold/40 bg-[#050d17]/88 p-2.5 shadow-[0_8px_28px_rgb(0_0_0/0.75)] backdrop-blur-md sm:max-w-[255px]"
+          className="absolute top-2.5 right-2.5 z-30 max-w-[210px] rounded-xl border border-gold/40 bg-[#050d17]/95 p-2.5 shadow-[0_8px_28px_rgb(0_0_0/0.75)] sm:max-w-[255px]"
         >
           <div className="mb-1.5 flex items-center justify-between gap-2 border-b border-white/10 pb-1">
             <span className="font-display text-[10px] font-bold tracking-wider text-gold uppercase">
@@ -604,11 +604,11 @@ function TacticalArenaBoard({
       )}
 
       <div className="pointer-events-none absolute right-2.5 bottom-2.5 left-2.5 flex flex-wrap items-center justify-between gap-2">
-        <span className="rounded-lg border border-white/15 bg-[#050d17]/85 px-2.5 py-1 text-[10px] font-medium text-silver backdrop-blur-sm sm:text-xs">
+        <span className="rounded-lg border border-white/15 bg-[#050d17]/94 px-2.5 py-1 text-[10px] font-medium text-silver sm:text-xs">
           {boss.arenaLegend}
         </span>
         {interactiveDrag && (
-          <span className="hidden rounded-lg border border-neon/30 bg-[#050d17]/85 px-2 py-1 text-[10px] text-neon backdrop-blur-sm sm:inline-flex">
+          <span className="hidden rounded-lg border border-neon/30 bg-[#050d17]/94 px-2 py-1 text-[10px] text-neon sm:inline-flex">
             Oyuncu & işaret ikonlarını sürükleyerek yerleştirebilirsiniz
           </span>
         )}
@@ -1693,7 +1693,7 @@ export function RaidTacticsPanel({ config }: { config: RaidGuideConfig }) {
                     <div className="flex flex-wrap items-center gap-1.5">
                       {saveState === 'saving' && (
                         <Badge className="border-neon/40 bg-neon/10 text-[10px] text-neon">
-                          <Save className="size-3 animate-pulse" />
+                          <Save className="size-3" />
                           Kaydediliyor...
                         </Badge>
                       )}

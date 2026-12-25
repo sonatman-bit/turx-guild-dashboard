@@ -101,17 +101,23 @@
   }
   body {
     @apply bg-background text-foreground font-sans antialiased;
+  }
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
     background-image:
       radial-gradient(1200px 600px at 85% -10%, rgb(0 242 254 / 0.08), transparent 60%),
       radial-gradient(900px 500px at -10% 110%, rgb(212 175 55 / 0.06), transparent 60%),
       linear-gradient(180deg, #08121e 0%, #0a2540 140%);
-    background-attachment: fixed;
   }
 }
 
 @layer components {
   .panel {
-    @apply rounded-xl border border-border bg-card/80 backdrop-blur-sm;
+    @apply rounded-xl border border-border bg-card/95;
   }
   .text-glow-cyan {
     text-shadow: 0 0 18px rgb(0 242 254 / 0.55);
@@ -121,34 +127,35 @@
   }
   .glow-border {
     position: relative;
-    isolation: isolate;
+    border-color: rgb(0 242 254 / 0.35);
+    box-shadow:
+      0 0 0 1px rgb(212 175 55 / 0.22),
+      0 0 24px rgb(0 242 254 / 0.12),
+      inset 0 1px 0 rgb(0 242 254 / 0.22);
+    transition: border-color 200ms ease, box-shadow 200ms ease;
   }
-  .glow-border::before {
-    content: '';
-    position: absolute;
-    inset: -1px;
-    border-radius: inherit;
-    padding: 1px;
-    background: linear-gradient(90deg, var(--neon), var(--gold), var(--azure), var(--neon));
-    background-size: 300% 100%;
-    animation: border-flow 6s linear infinite;
-    -webkit-mask:
-      linear-gradient(#000 0 0) content-box,
-      linear-gradient(#000 0 0);
-    -webkit-mask-composite: xor;
-    mask-composite: exclude;
-    z-index: -1;
-  }
-}
-
-@keyframes border-flow {
-  to {
-    background-position: 300% 0;
+  .glow-border:hover {
+    border-color: rgb(212 175 55 / 0.55);
+    box-shadow:
+      0 0 0 1px rgb(0 242 254 / 0.35),
+      0 0 28px rgb(212 175 55 / 0.18),
+      inset 0 1px 0 rgb(212 175 55 / 0.32);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .glow-border::before {
-    animation: none;
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
+}
+
+html.turx-page-hidden *,
+html.turx-page-hidden *::before,
+html.turx-page-hidden *::after {
+  animation-play-state: paused !important;
 }

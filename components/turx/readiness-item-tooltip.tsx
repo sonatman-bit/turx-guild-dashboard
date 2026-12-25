@@ -217,7 +217,7 @@ export function ReadinessItemTooltipTrigger({
               left: coords.left,
               borderColor: q.border,
             }}
-            className="pointer-events-none fixed z-[9999] w-[310px] rounded-xl border bg-[#060d18]/98 p-3 text-[11px] leading-snug text-slate-100 shadow-[0_16px_42px_rgba(0,0,0,0.88)] backdrop-blur-md"
+            className="pointer-events-none fixed z-[9999] w-[310px] rounded-xl border bg-[#060d18]/98 p-3 text-[11px] leading-snug text-slate-100 shadow-[0_16px_42px_rgba(0,0,0,0.88)]"
           >
             {/* Header */}
             <div className="flex items-start gap-2.5">

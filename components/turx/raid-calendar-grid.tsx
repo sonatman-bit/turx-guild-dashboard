@@ -558,7 +558,7 @@ export function RaidCalendarGrid({
                                 className={cn(
                                   'w-full cursor-pointer rounded-lg border px-2 py-1.5 text-left transition-all',
                                   isPastOrArchived
-                                    ? 'border-rose-500/35 bg-rose-950/40 text-rose-200/75 opacity-75 backdrop-blur-[1px] hover:border-rose-400/55 hover:opacity-100'
+                                    ? 'border-rose-500/35 bg-rose-950/55 text-rose-200/75 opacity-75 hover:border-rose-400/55 hover:opacity-100'
                                     : 'border-emerald-400/75 bg-gradient-to-r from-emerald-500/20 via-emerald-500/15 to-teal-500/15 text-emerald-100 shadow-[0_0_16px_rgba(16,185,129,0.32)] hover:border-emerald-300 hover:shadow-[0_0_22px_rgba(16,185,129,0.5)]',
                                   isSelected &&
                                     (isPastOrArchived
@@ -572,8 +572,7 @@ export function RaidCalendarGrid({
                                       <Archive className="size-2.5 shrink-0 text-rose-400/80" />
                                     ) : (
                                       <span className="relative flex size-2 shrink-0">
-                                        <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-70" />
-                                        <span className="relative inline-flex size-2 rounded-full bg-emerald-400" />
+                                        <span className="relative inline-flex size-2 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.8)]" />
                                       </span>
                                     )}
                                     <span className="truncate text-[11px] font-bold leading-tight">

@@ -186,7 +186,7 @@ export function ReadinessEpPill({
             style={{ top: pos.top, left: pos.left }}
             onMouseEnter={cancelClose}
             onMouseLeave={scheduleClose}
-            className="fixed z-[130] w-[285px] max-w-[92vw] rounded-xl border border-gold/40 bg-[#081222]/98 p-3 text-[11px] leading-snug text-foreground shadow-[0_14px_45px_rgba(0,0,0,0.85),inset_0_0_0_1px_rgba(255,255,255,0.06)] backdrop-blur-md animate-in fade-in zoom-in-95 duration-100"
+            className="fixed z-[130] w-[285px] max-w-[92vw] rounded-xl border border-gold/40 bg-[#081222]/98 p-3 text-[11px] leading-snug text-foreground shadow-[0_14px_45px_rgba(0,0,0,0.85),inset_0_0_0_1px_rgba(255,255,255,0.06)] animate-in fade-in zoom-in-95 duration-100"
           >
             <div className="flex items-center justify-between gap-2 border-b border-border/60 pb-2">
               <div className="flex items-center gap-1.5">

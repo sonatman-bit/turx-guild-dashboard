@@ -81,15 +81,15 @@ function AddonCard({
           <Badge
             className={
               addon.required
-                ? 'border-gold/60 bg-[#08121e]/85 text-gold backdrop-blur-sm'
-                : 'border-neon/40 bg-[#08121e]/85 text-neon backdrop-blur-sm'
+                ? 'border-gold/60 bg-[#08121e]/95 text-gold'
+                : 'border-neon/40 bg-[#08121e]/95 text-neon'
             }
           >
             {addon.required ? 'Zorunlu' : 'Tavsiye Edilen'}
           </Badge>
-          <Badge className="border-white/15 bg-[#08121e]/80 text-silver backdrop-blur-sm">{addon.category}</Badge>
+          <Badge className="border-white/15 bg-[#08121e]/92 text-silver">{addon.category}</Badge>
         </div>
-        <span className="absolute right-2.5 bottom-2.5 inline-flex items-center gap-1 rounded-md border border-white/15 bg-[#08121e]/80 px-2 py-1 text-[11px] font-medium text-silver opacity-0 backdrop-blur-sm transition group-hover:opacity-100">
+        <span className="absolute right-2.5 bottom-2.5 inline-flex items-center gap-1 rounded-md border border-white/15 bg-[#08121e]/92 px-2 py-1 text-[11px] font-medium text-silver opacity-0 transition group-hover:opacity-100">
           <Maximize2 className="size-3 text-neon" />
           Büyüt
         </span>
@@ -366,10 +366,10 @@ export function StrategyView() {
                     />
                     <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#071422]/85 via-transparent to-transparent" />
                     <div className="absolute right-2.5 bottom-2.5 left-2.5 flex items-center justify-between gap-2">
-                      <Badge className="border-[#f16436]/50 bg-[#08121e]/85 text-[#ff9b7a] backdrop-blur-sm">
+                      <Badge className="border-[#f16436]/50 bg-[#08121e]/95 text-[#ff9b7a]">
                         CurseForge App
                       </Badge>
-                      <span className="rounded bg-[#08121e]/80 px-2 py-0.5 text-[10px] font-medium text-silver backdrop-blur-sm">
+                      <span className="rounded bg-[#08121e]/92 px-2 py-0.5 text-[10px] font-medium text-silver">
                         Windows · macOS · Linux
                       </span>
                     </div>

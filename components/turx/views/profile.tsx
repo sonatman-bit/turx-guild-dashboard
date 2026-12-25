@@ -640,7 +640,7 @@ function ProfileMessagesInbox() {
       </div>
 
       {loading ? (
-        <div className="py-4 text-center text-xs text-muted-foreground animate-pulse">
+        <div className="py-4 text-center text-xs text-muted-foreground motion-safe:animate-pulse">
           Mesajlar yükleniyor...
         </div>
       ) : messages.length === 0 ? (
@@ -724,7 +724,7 @@ function ProfileMessagesInbox() {
                       </>
                     ) : (
                       <>
-                        <span className="size-2 rounded-full bg-gold animate-ping" />
+                        <span className="size-2 rounded-full bg-gold shadow-[0_0_6px_rgba(212,175,55,0.8)]" />
                         <span>Okundu İşaretle</span>
                       </>
                     )}

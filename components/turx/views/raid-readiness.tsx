@@ -1925,7 +1925,7 @@ export function RaidReadinessView({
         </div>
 
         {hasUnsavedChanges && isOfficer && (
-          <Badge className="border-amber-400/60 bg-amber-500/20 text-amber-200 animate-pulse">
+          <Badge className="border-amber-400/60 bg-amber-500/20 text-amber-200">
             Matriste kaydedilmemiş değişiklik var
           </Badge>
         )}

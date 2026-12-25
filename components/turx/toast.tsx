@@ -77,7 +77,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                 role="status"
                 onClick={() => dismiss(t.id)}
                 className={cn(
-                  'pointer-events-auto relative flex w-full max-w-md cursor-pointer items-center gap-4 rounded-2xl border-2 px-5 py-4 backdrop-blur-md animate-in zoom-in-95 fade-in duration-200',
+                  'pointer-events-auto relative flex w-full max-w-md cursor-pointer items-center gap-4 rounded-2xl border-2 px-5 py-4 animate-in zoom-in-95 fade-in duration-200',
                   styles.card,
                 )}
               >

@@ -192,8 +192,7 @@ function NavList({
                     aria-label={`${unreadAnonymousCount} okunmamış anonim mesaj`}
                   >
                     <span className="relative flex size-2 shrink-0">
-                      <span className="absolute inline-flex size-full animate-ping rounded-full bg-red-400 opacity-85" />
-                      <span className="relative inline-flex size-2 rounded-full bg-red-500" />
+                      <span className="relative inline-flex size-2 rounded-full bg-red-500 shadow-[0_0_6px_rgba(239,68,68,0.85)]" />
                     </span>
                     <span className="tabular-nums">{unreadAnonymousCount > 99 ? '99+' : unreadAnonymousCount}</span>
                   </span>
@@ -308,7 +307,7 @@ export function Sidebar({
 
   return (
     <>
-      <aside className="sticky top-11 hidden h-[calc(100dvh-2.75rem)] w-72 shrink-0 border-r border-sidebar-border bg-sidebar/90 backdrop-blur lg:block">
+      <aside className="sticky top-11 hidden h-[calc(100dvh-2.75rem)] w-72 shrink-0 border-r border-sidebar-border bg-sidebar/98 lg:block">
         <SidebarBody
           active={active}
           onSelect={onSelect}
@@ -373,7 +372,7 @@ export function Header({
   onUnreadAnonymousCountChange?: (count: number) => void
 }) {
   return (
-    <header className="sticky top-11 z-40 border-b border-border bg-background/80 backdrop-blur-md">
+    <header className="sticky top-11 z-40 border-b border-border bg-background/95">
       <div className="flex h-16 items-center gap-3 px-4 md:px-6">
         <button
           onClick={onOpenMobile}

@@ -136,7 +136,7 @@ export function HeroLanding({ onNavigate }: { onNavigate: (tab: TabId) => void }
               <button
                 type="button"
                 onClick={() => onNavigate('profile')}
-                className="inline-flex cursor-pointer items-center gap-2.5 rounded-xl border border-gold/40 bg-[#081524]/80 px-6 py-3.5 text-sm font-semibold text-gold backdrop-blur transition-all hover:border-gold hover:bg-gold/15"
+                className="inline-flex cursor-pointer items-center gap-2.5 rounded-xl border border-gold/40 bg-[#081524]/92 px-6 py-3.5 text-sm font-semibold text-gold transition-all hover:border-gold hover:bg-gold/15"
               >
                 <UserCheck className="size-4 text-emerald-400" />
                 <span>Hoş geldin, {user.username}</span>
@@ -145,7 +145,7 @@ export function HeroLanding({ onNavigate }: { onNavigate: (tab: TabId) => void }
               <button
                 type="button"
                 onClick={openTurxAuthModal}
-                className="inline-flex cursor-pointer items-center gap-2.5 rounded-xl border border-white/20 bg-[#0a1829]/70 px-6 py-3.5 text-sm font-semibold tracking-wider text-silver backdrop-blur transition-all hover:border-gold/60 hover:bg-gold/10 hover:text-gold uppercase"
+                className="inline-flex cursor-pointer items-center gap-2.5 rounded-xl border border-white/20 bg-[#0a1829]/90 px-6 py-3.5 text-sm font-semibold tracking-wider text-silver transition-all hover:border-gold/60 hover:bg-gold/10 hover:text-gold uppercase"
               >
                 <LogIn className="size-4" />
                 <span>ÜYE GİRİŞİ</span>
@@ -156,7 +156,7 @@ export function HeroLanding({ onNavigate }: { onNavigate: (tab: TabId) => void }
 
         {/* Right Column: Live Discord Widget Card */}
         <div className="lg:col-span-5 xl:col-span-5">
-          <div className="relative overflow-hidden rounded-2xl border border-gold/25 bg-[#0b1420]/95 p-5 shadow-2xl backdrop-blur-xl">
+          <div className="relative overflow-hidden rounded-2xl border border-gold/25 bg-[#0b1420]/97 p-5 shadow-2xl">
             {/* Discord Header */}
             <div className="flex items-center justify-between border-b border-white/10 pb-4">
               <div className="flex items-center gap-3">

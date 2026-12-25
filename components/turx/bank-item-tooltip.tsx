@@ -195,7 +195,7 @@ export function BankItemTooltipTrigger({
               left: coords.left,
               borderColor: q.border,
             }}
-            className="pointer-events-none fixed z-[9999] w-[315px] max-w-[92vw] rounded-xl border bg-[#060d18]/98 p-3 text-[11px] leading-snug text-slate-100 shadow-[0_16px_42px_rgba(0,0,0,0.9)] backdrop-blur-md"
+            className="pointer-events-none fixed z-[9999] w-[315px] max-w-[92vw] rounded-xl border bg-[#060d18]/98 p-3 text-[11px] leading-snug text-slate-100 shadow-[0_16px_42px_rgba(0,0,0,0.9)]"
           >
             {/* Header */}
             <div className="flex items-start gap-2.5">

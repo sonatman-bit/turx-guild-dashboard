@@ -44,9 +44,6 @@ function StatusDot({
 
   return (
     <span className="relative inline-flex size-2.5 shrink-0" aria-hidden>
-      {active && (
-        <span className={cn('absolute inset-0 animate-ping rounded-full opacity-60', tone)} />
-      )}
       <span className={cn('relative size-2.5 rounded-full', tone)} />
     </span>
   )
@@ -81,7 +78,7 @@ export function GuildPresenceBar() {
     status.game === true ? status.gameName || 'WoW çevrimiçi' : status.game === false ? 'Oyunda değil' : 'Oyun durumu alınamadı'
 
   return (
-    <div className="sticky top-0 z-50 h-11 border-b border-border bg-[#071019]/95 text-xs backdrop-blur-md">
+    <div className="sticky top-0 z-50 h-11 border-b border-border bg-[#071019]/98 text-xs">
       <div className="flex h-full items-center gap-3 overflow-x-auto px-3 md:px-6">
         <p className="flex shrink-0 items-center gap-2 text-foreground">
           <span className="font-display font-black tracking-wider text-gold">{GM_CHARACTER}</span>

@@ -163,7 +163,45 @@ interface MemberItem {
   class: WowClass
   spec: string
   rank: GuildRank
-  joinDate: string
+  createdAt: string | null
+  createdAtEstimated: boolean
+}
+
+function formatMemberJoinDate(
+  createdAt: string | null,
+  estimated: boolean,
+): { label: string; title: string } {
+  if (!createdAt) {
+    return {
+      label: '—',
+      title: 'Kayıt tarihi kaydedilmeden önce oluşturulmuş hesap',
+    }
+  }
+  const date = new Date(createdAt)
+  if (Number.isNaN(date.getTime())) {
+    return {
+      label: '—',
+      title: 'Kayıt tarihi kaydedilmeden önce oluşturulmuş hesap',
+    }
+  }
+  const shortDate = date.toLocaleDateString('tr-TR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  })
+  const fullDateTime = date.toLocaleString('tr-TR', {
+    day: '2-digit',
+    month: 'long',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+  return {
+    label: estimated ? `~${shortDate}` : shortDate,
+    title: estimated
+      ? `İlk kayıtlı işlem: ${fullDateTime} (kayıt tarihi özelliği öncesindeki eski hesap)`
+      : `Kayıt tarihi: ${fullDateTime}`,
+  }
 }
 
 interface AdminApplication {
@@ -593,6 +631,8 @@ interface AdminMainChangeRequestDto {
           members?: Array<{
             username: string
             role: GuildRank
+            createdAt?: string | null
+            createdAtEstimated?: boolean
             characters?: Array<{ firstName?: string; lastName?: string; wowClass?: WowClass; spec?: string; isMain?: boolean }>
           }>
         }
@@ -608,7 +648,8 @@ interface AdminMainChangeRequestDto {
               class: (mainChar?.wowClass || 'Warrior') as WowClass,
               spec: mainChar?.spec || '—',
               rank: m.role || 'OnGoing',
-              joinDate: 'Kayıtlı',
+              createdAt: typeof m.createdAt === 'string' && m.createdAt ? m.createdAt : null,
+              createdAtEstimated: Boolean(m.createdAtEstimated),
             }
           })
           setMembers(items)
@@ -2451,7 +2492,25 @@ interface AdminMainChangeRequestDto {
                         <option value="OnGoing">OnGoing</option>
                       </select>
                     </td>
-                    <td className="py-3 px-4 text-xs text-muted-foreground font-mono">{member.joinDate}</td>
+                    <td className="py-3 px-4 text-xs font-mono whitespace-nowrap tabular-nums">
+                      {(() => {
+                        const formatted = formatMemberJoinDate(member.createdAt, member.createdAtEstimated)
+                        return (
+                          <span
+                            title={formatted.title}
+                            className={cn(
+                              member.createdAt
+                                ? member.createdAtEstimated
+                                  ? 'text-muted-foreground cursor-help'
+                                  : 'text-silver/90'
+                                : 'text-muted-foreground/60',
+                            )}
+                          >
+                            {formatted.label}
+                          </span>
+                        )
+                      })()}
+                    </td>
                     <td className="py-3 px-4 text-right">
                       {member.rank !== 'Guild Master' && (
                         <button

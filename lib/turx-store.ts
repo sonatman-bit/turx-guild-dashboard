@@ -57,6 +57,8 @@ export type StoredAccount = {
   onboardingComplete?: boolean
   staffInterests?: string[]
   links?: AccountLinks
+  /** ISO timestamp when this account was registered on the site. */
+  createdAt?: string
   /** Set when GM or Officer explicitly assigns a site rank from Admin panel. */
   siteRankManual?: boolean
   /** ISO timestamp when this account was auto-promoted from OnGoing -> Turx upon WoW Armory verification. */
@@ -1218,9 +1220,18 @@ export function mergeGuildStores(current: GuildStore, incoming: Partial<GuildSto
     if (!prev) {
       userMap.set(key, u)
     } else {
+      const mergedCreatedAt = (() => {
+        const t1 = prev.createdAt ? Date.parse(prev.createdAt) : Number.NaN
+        const t2 = u.createdAt ? Date.parse(u.createdAt) : Number.NaN
+        const v1 = Number.isFinite(t1)
+        const v2 = Number.isFinite(t2)
+        if (v1 && v2) return t1 <= t2 ? prev.createdAt : u.createdAt
+        return v1 ? prev.createdAt : v2 ? u.createdAt : undefined
+      })()
       userMap.set(key, {
         ...prev,
         ...u,
+        ...(mergedCreatedAt ? { createdAt: mergedCreatedAt } : {}),
         role: prev.role && prev.role !== 'Turx' ? prev.role : u.role || prev.role,
         profile: u.profile && Object.keys(u.profile).length > 0 ? u.profile : prev.profile,
         characters: Array.isArray(u.characters) && u.characters.length > 0 ? u.characters : prev.characters,
@@ -1753,6 +1764,7 @@ export type ImportableAccount = {
   profile?: Record<string, unknown> | null
   characters?: unknown[]
   staffInterests?: string[]
+  createdAt?: string
 }
 
 export function upsertMissingAccount(store: GuildStore, incoming: ImportableAccount) {
@@ -1788,6 +1800,10 @@ export function upsertMissingAccount(store: GuildStore, incoming: ImportableAcco
   }
   if (existing) {
     let updated = false
+    if (!existing.createdAt && typeof incoming.createdAt === 'string' && incoming.createdAt.trim()) {
+      existing.createdAt = incoming.createdAt.trim()
+      updated = true
+    }
     if (!existing.profile && incomingProfile) {
       existing.profile = incomingProfile
       updated = true
@@ -1814,8 +1830,150 @@ export function upsertMissingAccount(store: GuildStore, incoming: ImportableAcco
     characters: incomingChars,
     staffInterests: Array.isArray(incoming.staffInterests) ? incoming.staffInterests : [],
     links: buildLinks(undefined, incomingProfile),
+    createdAt:
+      typeof incoming.createdAt === 'string' && incoming.createdAt.trim()
+        ? incoming.createdAt.trim()
+        : new Date().toISOString(),
   })
   return 'added'
+}
+
+const MIN_VALID_ACCOUNT_TS = Date.UTC(2024, 0, 1)
+
+function parseAccountTimestamp(raw: unknown): number | null {
+  if (typeof raw !== 'string') return null
+  const trimmed = raw.trim()
+  if (!trimmed) return null
+  const maxValid = Date.now() + 86_400_000
+
+  // 13-digit epoch ms (e.g., application id = Date.now().toString())
+  if (/^\d{13}$/.test(trimmed)) {
+    const ms = Number(trimmed)
+    if (Number.isFinite(ms) && ms >= MIN_VALID_ACCOUNT_TS && ms <= maxValid) return ms
+  }
+
+  // DD.MM.YYYY or DD.MM.YYYY HH:mm (Turkish formatted dates)
+  const trMatch = trimmed.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})(?:\s+(\d{1,2}):(\d{2}))?$/)
+  if (trMatch) {
+    const day = Number(trMatch[1])
+    const month = Number(trMatch[2])
+    const year = Number(trMatch[3])
+    const hour = trMatch[4] ? Number(trMatch[4]) : 0
+    const minute = trMatch[5] ? Number(trMatch[5]) : 0
+    const ms = Date.UTC(year, month - 1, day, hour, minute)
+    if (Number.isFinite(ms) && ms >= MIN_VALID_ACCOUNT_TS && ms <= maxValid) return ms
+  }
+
+  const parsed = Date.parse(trimmed)
+  if (Number.isFinite(parsed) && parsed >= MIN_VALID_ACCOUNT_TS && parsed <= maxValid) {
+    return parsed
+  }
+  return null
+}
+
+/**
+ * Resolves the registration date of an account.
+ * Uses exact `account.createdAt` when stored; for legacy accounts created before
+ * `createdAt` existed, falls back to the earliest recorded timestamp belonging
+ * to that user in the guild store (flagged with `estimated: true`).
+ */
+export function resolveAccountCreatedAt(
+  store: GuildStore,
+  account: StoredAccount,
+): { createdAt: string | null; estimated: boolean } {
+  const exact = parseAccountTimestamp(account.createdAt)
+  if (exact !== null) {
+    return { createdAt: new Date(exact).toISOString(), estimated: false }
+  }
+
+  const userKey = account.username.trim().toLowerCase()
+  let earliest: number | null = null
+  const consider = (raw: unknown) => {
+    const ts = parseAccountTimestamp(raw)
+    if (ts !== null && (earliest === null || ts < earliest)) {
+      earliest = ts
+    }
+  }
+
+  consider(account.armoryPromotedAt)
+
+  if (Array.isArray(account.characters)) {
+    for (const ch of account.characters) {
+      if (ch && typeof ch === 'object') {
+        consider((ch as { armoryCheckedAt?: unknown }).armoryCheckedAt)
+      }
+    }
+  }
+
+  for (const app of store.applications || []) {
+    if (app.accountName?.trim().toLowerCase() === userKey) {
+      consider(app.date)
+      consider(app.id)
+    }
+  }
+
+  for (const poll of store.polls || []) {
+    for (const vote of poll.votes || []) {
+      if (vote.username?.trim().toLowerCase() === userKey) {
+        consider(vote.at)
+      }
+    }
+  }
+
+  for (const state of Object.values(store.raidStates || {})) {
+    for (const signup of state.signups || []) {
+      if (signup.username?.trim().toLowerCase() === userKey) {
+        consider(signup.createdAt)
+        consider(signup.confirmedAt)
+      }
+    }
+  }
+
+  for (const ev of store.raidSystem?.events || []) {
+    for (const signup of ev.signups || []) {
+      if (signup.username?.trim().toLowerCase() === userKey) {
+        consider(signup.signedAt)
+      }
+    }
+  }
+
+  for (const adj of store.raidSystem?.adjustments || []) {
+    if (adj.username?.trim().toLowerCase() === userKey) {
+      consider(adj.createdAt)
+    }
+  }
+
+  for (const ack of store.raidSystem?.roadmapAcks || []) {
+    if (ack.username?.trim().toLowerCase() === userKey) {
+      consider(ack.acknowledgedAt)
+    }
+  }
+
+  for (const req of store.bankRequests || []) {
+    if (req.username?.trim().toLowerCase() === userKey) {
+      consider(req.createdAt)
+    }
+  }
+
+  for (const req of store.mainChangeRequests || []) {
+    if (req.username?.trim().toLowerCase() === userKey) {
+      consider(req.createdAt)
+    }
+  }
+
+  for (const msg of store.messages || []) {
+    if (msg.senderUsername?.trim().toLowerCase() === userKey) {
+      consider(msg.createdAt)
+    }
+    if (msg.readBy && typeof msg.readBy === 'object') {
+      consider(msg.readBy[userKey])
+    }
+  }
+
+  if (earliest !== null) {
+    return { createdAt: new Date(earliest).toISOString(), estimated: true }
+  }
+  return { createdAt: null, estimated: false }
 }
 
 export function resolveUserCharacterName(user: Pick<StoredAccount, 'username' | 'characters' | 'profile'>): string {

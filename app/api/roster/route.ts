@@ -9,7 +9,7 @@ import {
   matchesGmIdentity,
   matchDiscordMember,
 } from '@/lib/guild-presence'
-import { blobConfigured, loadGuildStore, publicAccount } from '@/lib/turx-store'
+import { blobConfigured, loadGuildStore, publicAccount, resolveAccountCreatedAt } from '@/lib/turx-store'
 import {
   emptyArmory,
   foreverArmorySlug,
@@ -205,12 +205,15 @@ export async function GET(request: Request) {
 
       // Battle.net online status: true if actively in-game OR if connected and online on Discord
       const bnetOnline = inGame || (bnetConnected && discordOnline)
+      const createdInfo = isGmOrOfficer || isSelf ? resolveAccountCreatedAt(store, account) : null
 
       return {
         username: pub.username,
         role: pub.role,
-        // Only return email if viewer is GM/Officer or own profile
+        // Only return email & registration date if viewer is GM/Officer or own profile
         email: isGmOrOfficer || isSelf ? pub.email : undefined,
+        createdAt: createdInfo?.createdAt ?? undefined,
+        createdAtEstimated: createdInfo ? createdInfo.estimated : undefined,
         profile: sanitizedProfile,
         bnet: {
           tag: showBnet ? bnetTag : '',

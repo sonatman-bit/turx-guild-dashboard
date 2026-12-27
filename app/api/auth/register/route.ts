@@ -47,6 +47,7 @@ export async function POST(request: Request) {
           },
           characters: [],
           onboardingComplete: false,
+          createdAt: new Date().toISOString(),
         }
         store.users.push(account)
         if (store.deletedUsers?.[username.toLowerCase()]) {

@@ -39,6 +39,9 @@ import {
   AlertTriangle,
   Loader2,
   Edit3,
+  ArrowUp,
+  ArrowDown,
+  ArrowUpDown,
 } from 'lucide-react'
 import { useAuth } from '../auth-provider'
 import { ArmoryRankMapperPanel } from '../armory-rank-mapper-panel'
@@ -154,6 +157,27 @@ function RoleBadge({ role }: { role: 'TANK' | 'HEALER' | 'MELEE' | 'RANGED' }) {
       <Swords className="size-3" /> {role === 'RANGED' ? 'Ranged' : 'Melee'}
     </Badge>
   )
+}
+
+type MemberSortKey = 'accountName' | 'mainCharacter' | 'classSpec' | 'rank' | 'createdAt'
+type SortDirection = 'asc' | 'desc'
+
+const MEMBER_RANK_ORDER: Record<string, number> = {
+  'Guild Master': 0,
+  'Görevli': 1,
+  Officer: 1,
+  'Raid Leader': 2,
+  Turx: 3,
+  Raider: 3,
+  OnGoing: 4,
+  Alt: 5,
+  Sosyal: 6,
+  Member: 7,
+}
+
+function getMemberRankOrder(rank: GuildRank): number {
+  if (isGuildMasterRole(rank)) return 0
+  return MEMBER_RANK_ORDER[rank] ?? 99
 }
 
 interface MemberItem {
@@ -564,6 +588,50 @@ interface AdminMainChangeRequestDto {
 
   // 1. Üye Matrisi (Hesap/Profil tabanlı, ana karakter detaylı)
   const [members, setMembers] = useState<MemberItem[]>([])
+  const [memberSort, setMemberSort] = useState<{ key: MemberSortKey; dir: SortDirection } | null>(null)
+
+  const toggleMemberSort = (key: MemberSortKey) => {
+    setMemberSort((prev) => {
+      if (prev && prev.key === key) {
+        return { key, dir: prev.dir === 'asc' ? 'desc' : 'asc' }
+      }
+      return { key, dir: key === 'createdAt' ? 'desc' : 'asc' }
+    })
+  }
+
+  const sortedMembers = useMemo(() => {
+    if (!memberSort) return members
+    const { key, dir } = memberSort
+    const mult = dir === 'asc' ? 1 : -1
+    const cmpText = (a: string, b: string) =>
+      a.localeCompare(b, 'tr-TR', { sensitivity: 'base', numeric: true })
+
+    return [...members].sort((a, b) => {
+      let diff = 0
+      if (key === 'accountName') {
+        diff = cmpText(a.accountName, b.accountName) * mult
+      } else if (key === 'mainCharacter') {
+        const aMissing = !a.mainCharacter || a.mainCharacter === '—'
+        const bMissing = !b.mainCharacter || b.mainCharacter === '—'
+        if (aMissing !== bMissing) return aMissing ? 1 : -1
+        diff = cmpText(a.mainCharacter, b.mainCharacter) * mult
+      } else if (key === 'classSpec') {
+        diff = cmpText(a.class, b.class) * mult
+        if (diff === 0) diff = cmpText(a.spec, b.spec) * mult
+      } else if (key === 'rank') {
+        diff = (getMemberRankOrder(a.rank) - getMemberRankOrder(b.rank)) * mult
+      } else if (key === 'createdAt') {
+        const aTs = a.createdAt ? Date.parse(a.createdAt) : Number.NaN
+        const bTs = b.createdAt ? Date.parse(b.createdAt) : Number.NaN
+        const aValid = Number.isFinite(aTs)
+        const bValid = Number.isFinite(bTs)
+        if (aValid !== bValid) return aValid ? -1 : 1
+        if (aValid && bValid) diff = (aTs - bTs) * mult
+      }
+      if (diff !== 0) return diff
+      return cmpText(a.accountName, b.accountName)
+    })
+  }, [members, memberSort])
   const [mainChangeRequests, setMainChangeRequests] = useState<AdminMainChangeRequestDto[]>([])
   const [mainChangeBusyId, setMainChangeBusyId] = useState<string | null>(null)
   const [mainChangeNotes, setMainChangeNotes] = useState<Record<string, string>>({})
@@ -2435,16 +2503,51 @@ interface AdminMainChangeRequestDto {
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-border text-xs text-muted-foreground uppercase tracking-wider">
-                  <th className="py-3 px-4">Hesap / Profil İsmi</th>
-                  <th className="py-3 px-4">Ana Karakter (Ad Soyad)</th>
-                  <th className="py-3 px-4">Sınıf & Spec</th>
-                  <th className="py-3 px-4">Site Rütbesi</th>
-                  <th className="py-3 px-4">Kayıt Tarihi</th>
+                  {(
+                    [
+                      ['accountName', 'Hesap / Profil İsmi'],
+                      ['mainCharacter', 'Ana Karakter (Ad Soyad)'],
+                      ['classSpec', 'Sınıf & Spec'],
+                      ['rank', 'Site Rütbesi'],
+                      ['createdAt', 'Kayıt Tarihi'],
+                    ] as const
+                  ).map(([colKey, label]) => {
+                    const isActive = memberSort?.key === colKey
+                    const ariaSort = isActive
+                      ? memberSort.dir === 'asc'
+                        ? 'ascending'
+                        : 'descending'
+                      : 'none'
+                    return (
+                      <th key={colKey} aria-sort={ariaSort} className="py-3 px-4">
+                        <button
+                          type="button"
+                          onClick={() => toggleMemberSort(colKey)}
+                          className={cn(
+                            'group inline-flex items-center gap-1.5 uppercase tracking-wider transition cursor-pointer select-none hover:text-gold',
+                            isActive && 'text-gold',
+                          )}
+                          title={`${label} sütununa göre sırala`}
+                        >
+                          <span>{label}</span>
+                          {isActive ? (
+                            memberSort.dir === 'asc' ? (
+                              <ArrowUp className="size-3.5 shrink-0 text-gold" />
+                            ) : (
+                              <ArrowDown className="size-3.5 shrink-0 text-gold" />
+                            )
+                          ) : (
+                            <ArrowUpDown className="size-3.5 shrink-0 opacity-40 transition group-hover:opacity-90" />
+                          )}
+                        </button>
+                      </th>
+                    )
+                  })}
                   <th className="py-3 px-4 text-right">Aksiyonlar</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/60 text-sm">
-                {members.map((member) => (
+                {sortedMembers.map((member) => (
                   <tr key={member.id} className="hover:bg-muted/20 transition">
                     <td className="py-3 px-4 font-bold text-silver">
                       {isGm ? (

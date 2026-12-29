@@ -850,6 +850,91 @@ function ProfileMessagesInbox() {
   )
 }
 
+function WhatsAppIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91S17.5 2 12.04 2zm5.79 14.01c-.24.68-1.42 1.3-1.95 1.38-.5.08-1.13.11-1.82-.11-.42-.13-.96-.31-1.65-.61-2.9-1.25-4.79-4.18-4.93-4.37-.14-.19-1.17-1.56-1.17-2.98 0-1.42.74-2.12 1-2.41.26-.29.58-.36.77-.36.19 0 .38 0 .55.01.18.01.42-.07.65.49.24.58.82 2 .89 2.15.07.14.12.31.02.5-.1.19-.14.31-.29.48-.14.17-.3.38-.43.51-.14.14-.29.3-.13.59.17.29.74 1.22 1.59 1.98 1.09.97 2.01 1.27 2.3 1.42.29.14.46.12.63-.07.17-.19.72-.84.91-1.13.19-.29.38-.24.65-.14.26.1 1.68.79 1.97.94.29.14.48.22.55.34.07.11.07.67-.17 1.35z" />
+    </svg>
+  )
+}
+
+function ProfileWhatsAppCard({
+  inviteUrl,
+  unlocked,
+}: {
+  inviteUrl: string | null
+  unlocked: boolean
+}) {
+  if (!unlocked) {
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/80 bg-background/50 p-3.5 md:col-span-2">
+        <div className="flex items-center gap-3.5 min-w-0">
+          <div className="relative flex size-11 shrink-0 items-center justify-center rounded-2xl border border-[#25D366]/30 bg-[#25D366]/10 text-[#25D366]/70">
+            <WhatsAppIcon className="size-5" />
+            <span className="absolute -bottom-1 -right-1 flex size-5 items-center justify-center rounded-full border border-gold/50 bg-card text-gold">
+              <Lock className="size-2.5" />
+            </span>
+          </div>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-display text-sm font-bold text-silver">
+                TURX Lonca WhatsApp Grubu
+              </span>
+              <Badge className="border-border bg-white/5 text-[10px] text-muted-foreground">
+                <Lock className="size-2.5 mr-1" /> Üyelere Özel
+              </Badge>
+            </div>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              Profil ve WoW Armory (TURX) doğrulamasını tamamladığınızda lonca WhatsApp davet bağlantısı bu alanda otomatik olarak açılır.
+            </p>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  if (!inviteUrl) return null
+
+  return (
+    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-[#25D366]/45 bg-gradient-to-r from-[#25D366]/[0.14] via-[#128C7E]/[0.08] to-background/70 p-3.5 shadow-[0_0_22px_rgba(37,211,102,0.12)] md:col-span-2">
+      <div className="flex items-center gap-3.5 min-w-0 flex-1">
+        <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#25D366] to-[#128C7E] text-white shadow-[0_0_20px_rgba(37,211,102,0.4)] ring-1 ring-[#4ade80]/50">
+          <WhatsAppIcon className="size-6" />
+        </div>
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="font-display text-sm sm:text-base font-bold text-[#4ade80]">
+              TURX Lonca WhatsApp Grubu
+            </h3>
+            <Badge className="border-[#25D366]/45 bg-[#25D366]/15 text-[#4ade80] text-[10px]">
+              <ShieldCheck className="size-3 mr-1" /> Üyelere Özel
+            </Badge>
+          </div>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Raid duyuruları ve lonca sohbeti için gruba katılabilirsiniz. Lütfen davet bağlantısını lonca dışıyla paylaşmayın.
+          </p>
+        </div>
+      </div>
+
+      <a
+        href={inviteUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#25D366] px-4 py-2.5 text-xs font-bold text-[#041a0d] shadow-md shadow-[#25D366]/25 transition hover:bg-[#20bd5a] hover:shadow-[0_0_16px_rgba(37,211,102,0.4)]"
+      >
+        <WhatsAppIcon className="size-4 shrink-0" />
+        <span>WhatsApp Grubuna Katıl</span>
+        <ExternalLink className="size-3.5 shrink-0" />
+      </a>
+    </div>
+  )
+}
+
 function AvatarPickerModal({
   open,
   onClose,
@@ -965,6 +1050,7 @@ export function ProfileView() {
   const [characters, setCharacters] = useState<GuildCharacter[]>([])
   const [staffInterests, setStaffInterests] = useState<StaffRoleId[]>([])
   const [oauthReady, setOauthReady] = useState({ discord: false, bnet: false, twitch: false })
+  const [whatsappInviteUrl, setWhatsappInviteUrl] = useState<string | null>(null)
 
   // 5-step guided flow state
   const [activeStep, setActiveStep] = useState<WizardStep>(1)
@@ -1132,6 +1218,7 @@ export function ProfileView() {
     if (!user) {
       setProfile(emptyProfile(''))
       setCharacters([])
+      setWhatsappInviteUrl(null)
       setReady(false)
       initialStepResolvedRef.current = false
       return
@@ -1179,6 +1266,7 @@ export function ProfileView() {
           characters?: GuildCharacter[]
           staffInterests?: StaffRoleId[]
           oauth?: { discord?: boolean; bnet?: boolean; twitch?: boolean }
+          whatsappInviteUrl?: string | null
         }
         if (!response.ok || cancelled) return
         const serverProf: UserProfileData = data.profile
@@ -1202,6 +1290,11 @@ export function ProfileView() {
             twitch: Boolean(data.oauth.twitch),
           })
         }
+        setWhatsappInviteUrl(
+          typeof data.whatsappInviteUrl === 'string' && data.whatsappInviteUrl.trim()
+            ? data.whatsappInviteUrl.trim()
+            : null,
+        )
         if (!hasVerifiedTurxMain(serverChars)) {
           setActiveStep(1)
         }
@@ -1393,6 +1486,7 @@ export function ProfileView() {
         armoryResult?: ArmoryVerificationResult | null
         error?: string
         field?: string
+        whatsappInviteUrl?: string | null
       }
       if (!response.ok) {
         if (response.status === 409 && data.field === 'nickname') {
@@ -1410,6 +1504,13 @@ export function ProfileView() {
       }
       const syncedChars = Array.isArray(data.characters) ? data.characters : nextCharacters
       setCharacters(syncedChars)
+      if ('whatsappInviteUrl' in data) {
+        setWhatsappInviteUrl(
+          typeof data.whatsappInviteUrl === 'string' && data.whatsappInviteUrl.trim()
+            ? data.whatsappInviteUrl.trim()
+            : null,
+        )
+      }
       saveOnboardingSnapshot(user.username, nextProfile, syncedChars)
       commitOnboardingStatus(user.username, nextProfile, syncedChars)
       await refreshProfileGate()
@@ -2228,6 +2329,11 @@ export function ProfileView() {
       </div>
     )
   }
+
+  const whatsappUnlocked = Boolean(
+    whatsappInviteUrl &&
+      (profileComplete || (step1Done && formatSiteRankLabel(user.role) !== 'OnGoing')),
+  )
 
   const stepStatus = (s: WizardStep): 'done' | 'error' | 'optional' | 'pending' => {
     if (s === 1) return step1Done ? 'done' : showStep1Errors ? 'error' : 'pending'
@@ -3501,6 +3607,9 @@ export function ProfileView() {
                 <span className="text-[11px] font-medium text-red-400">{fieldErrors.phoneNumber}</span>
               )}
             </div>
+
+            {/* TURX Lonca WhatsApp Grubu (Üyelere Özel) */}
+            <ProfileWhatsAppCard inviteUrl={whatsappInviteUrl} unlocked={whatsappUnlocked} />
 
             {/* Avatar Selector */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl border border-border bg-background/50 md:col-span-2">

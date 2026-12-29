@@ -29,6 +29,17 @@ import { roleForWowSpec } from '@/lib/wow-specs'
 
 export const dynamic = 'force-dynamic'
 
+const WHATSAPP_INVITE_URL =
+  process.env.TURX_WHATSAPP_INVITE_URL?.trim() ||
+  'https://chat.whatsapp.com/HcABiqMKh6BJq0sIGJng2Y'
+
+function whatsappInviteForMember(profileComplete: boolean, role: string): string | null {
+  if (profileComplete || role !== 'OnGoing') {
+    return WHATSAPP_INVITE_URL
+  }
+  return null
+}
+
 function json(data: unknown, status = 200) {
   return NextResponse.json(data, { status, headers: { 'Cache-Control': 'no-store' } })
 }
@@ -110,14 +121,16 @@ export async function GET(request: Request) {
       kickLogin,
       youtubeHandle,
     } as unknown as OnboardingProfile
+    const profileComplete = hasRequiredOnboarding(profile, characters)
     return json({
       profile,
       characters,
       links,
       oauth: oauthConfigured(),
       staffInterests: sanitizeStaffInterests(found.staffInterests),
-      profileComplete: hasRequiredOnboarding(profile, characters),
+      profileComplete,
       role: resolvedRole,
+      whatsappInviteUrl: whatsappInviteForMember(profileComplete, resolvedRole),
     })
   } catch (err) {
     console.error('profile GET', err)
@@ -325,6 +338,7 @@ export async function PUT(request: Request) {
       characters: verifiedCharacters,
       armoryResult,
       role: updatedRole,
+      whatsappInviteUrl: whatsappInviteForMember(profileComplete, updatedRole),
     })
   } catch (err) {
     if (err instanceof Error && err.message === 'NOT_FOUND') {
